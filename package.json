@@ -1,0 +1,20 @@
+{
+  "name": "intex-srca",
+  "version": "0.1.0",
+  "description": "SRCA (Solomon Rise and Care) web platform: public site, staff admin/CRM, and offline field app. BYU IS INTEX Fall 2026.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2",
+    "express-session": "^1.18.1",
+    "pg": "^8.13.1"
+  }
+}

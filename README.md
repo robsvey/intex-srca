@@ -1,0 +1,85 @@
+# SRCA Platform: INTEX Fall 2026
+
+Web platform for **Solomon Rise and Care (SRCA)**, a nonprofit working in the Solomon Islands.
+
+It's one Node/Express app with three parts:
+
+| Part | Who uses it | What it does |
+|---|---|---|
+| **Public site** | NGO partners and donors | Verified results, impact map, accountability page, partner inquiry form |
+| **Admin** (`/admin`) | SRCA staff (US) | Login with roles, inquiry CRM, field-entry review queue, page editing |
+| **Field app** (`/field`) | Field officers (Solomon Islands) | Installable PWA that records visits and photos offline and syncs later |
+
+## Tech stack
+
+- **Node.js + Express** for the server
+- **EJS** for page templates
+- **PostgreSQL** for the database (`pg` package)
+- **AWS** for hosting: Elastic Beanstalk (app), RDS PostgreSQL (database), Secrets Manager (credentials)
+
+## Run it locally
+
+1. Install [Node.js](https://nodejs.org) 20 or newer and PostgreSQL.
+2. Clone the repo and install packages:
+   ```bash
+   git clone <repo-url>
+   cd intex-srca
+   npm install
+   ```
+3. Copy the env file and fill in your local database info:
+   ```bash
+   cp .env.example .env
+   ```
+4. Create a local database called `srca` and run the SQL in `db/migrations/` in order.
+5. Start the app:
+   ```bash
+   npm run dev
+   ```
+6. Open http://localhost:3000. Check http://localhost:3000/db-check to confirm the database connection.
+
+## Folder structure
+
+```
+index.js              App entry point (middleware, routes, server)
+routes/               One file per area: public.js, later admin.js and field.js
+views/                EJS templates
+  partials/           Shared header and footer
+public/               Static files: css/, js/, images
+db/
+  db.js               PostgreSQL connection pool
+  migrations/         Numbered SQL files, run in order
+.env.example          Template for local environment variables
+```
+
+## How we work (team rules)
+
+1. **Never push straight to `main`.** `main` deploys to AWS.
+2. Make a branch for each Trello card:
+   ```bash
+   git checkout main
+   git pull
+   git checkout -b feature/inquiry-form
+   ```
+3. Commit, push your branch, and open a **pull request**. Another teammate reviews and merges it.
+4. **Database changes go in a new numbered SQL file** (`002_add_consent.sql`). Never edit a file that has already been run on RDS.
+5. **Never commit secrets.** No passwords or API keys in code. `.env` is gitignored for this reason.
+6. After a merge, open the live site and check that it still works.
+
+## Deployment (AWS)
+
+- **App:** Elastic Beanstalk, Node.js platform, load-balanced across 2 Availability Zones
+- **Database:** RDS PostgreSQL in private subnets, with credentials in Secrets Manager
+- **Environment variables** (set in Elastic Beanstalk → Configuration → Environment properties): `NODE_ENV=production`, `SESSION_SECRET`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSL=true`
+- Beanstalk runs `npm start` and sets `PORT` automatically.
+- The load balancer health check uses `/health`.
+
+Live URL: _add once deployed_
+
+## Team
+
+| Name | Role |
+|---|---|
+| | Product Owner |
+| | Scrum Master |
+| | Developer |
+| | Developer |
