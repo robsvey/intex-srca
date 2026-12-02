@@ -1,0 +1,84 @@
+# .github/workflows/deploy.yml
+# Auto-deploys to AWS Elastic Beanstalk (srca-prod, Sydney) on every merge to main.
+# Uses GitHub OIDC -> short-lived AWS role. No AWS keys are stored in GitHub.
+name: Deploy to AWS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}        # lets you re-run a deploy by hand from the Actions tab
+
+permissions:
+  id-token: write              # needed to request the OIDC token for AWS
+  contents: read
+
+concurrency:
+  group: deploy-prod           # never run two deploys at the same time
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2
+  EB_APP: srca
+  EB_ENV: srca-prod
+  EB_BUCKET: elasticbeanstalk-ap-southeast-2-243530875466
+  ROLE_ARN: arn:aws:iam::243530875466:role/srca-github-deploy
+  SITE_URL: https://risesolomons.org
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22 (same as Beanstalk)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (fails fast if package-lock is broken)
+        run: npm ci
+
+      - name: Sanity check - app files load without syntax errors
+        run: node --check index.js && for f in routes/*.js db/*.js; do node --check "$f"; done
+
+      - name: Log in to AWS (temporary credentials)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Build bundle (same as git archive locally; Linux paths, no .env, no node_modules)
+        run: |
+          VERSION="gh-$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          git archive -o deploy.zip HEAD
+
+      - name: Upload bundle and create application version
+        run: |
+          aws s3 cp deploy.zip "s3://$EB_BUCKET/$EB_APP/$VERSION.zip"
+          aws elasticbeanstalk create-application-version \
+            --application-name "$EB_APP" --version-label "$VERSION" \
+            --description "${GITHUB_SHA::7}: $(git log -1 --pretty=%s | cut -c1-150)" \
+            --source-bundle S3Bucket="$EB_BUCKET",S3Key="$EB_APP/$VERSION.zip" \
+            --process
+
+      - name: Deploy to Beanstalk
+        run: |
+          aws elasticbeanstalk wait environment-updated --environment-names "$EB_ENV"
+          aws elasticbeanstalk update-environment --environment-name "$EB_ENV" --version-label "$VERSION"
+          aws elasticbeanstalk wait environment-updated --environment-names "$EB_ENV"
+
+      - name: Verify deploy
+        run: |
+          read STATUS HEALTH LABEL < <(aws elasticbeanstalk describe-environments \
+            --environment-names "$EB_ENV" --query 'Environments[0].[Status,Health,VersionLabel]' --output text)
+          echo "Status=$STATUS Health=$HEALTH Version=$LABEL"
+          [ "$LABEL" = "$VERSION" ] || { echo "::error::Beanstalk is not running $VERSION (rolled back?)"; exit 1; }
+          for i in 1 2 3 4 5 6; do
+            curl -fsS "$SITE_URL/health" && echo " <- live site healthy" && exit 0
+            sleep 10
+          done
+          echo "::error::$SITE_URL/health did not return OK"; exit 1
