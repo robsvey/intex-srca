@@ -1,0 +1,13 @@
+<div class="hero-media">
+  <figure class="field-portrait">
+    <%- include('photo',{key:'wash-installation',eager:true,size:'(max-width: 700px) 94vw, 52vw'}) %>
+    <figcaption>
+      <span>The installation crew with a rainwater tank.</span>
+      <a href="/work/water">Water and housing ↗</a>
+    </figcaption>
+  </figure>
+  <details class="hero-map-switch">
+    <summary><span class="map-symbol" aria-hidden="true">⌖</span><span class="when-photo">Explore the island map</span><span class="when-map">Back to the photograph</span><span aria-hidden="true">↔</span></summary>
+    <%- include('atlas') %>
+  </details>
+</div>

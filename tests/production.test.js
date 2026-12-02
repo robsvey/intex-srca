@@ -102,9 +102,33 @@ test('inquiries deduplicate on retry and generate human-editable CRM work',async
   const contactLink='href="/admin/crm/'+id+'"';
   assert.ok((await (await request('/admin/crm?q=QC%40example.net&type=Donor',{cookie:admin.cookie})).text()).includes(contactLink));
   assert.ok(!(await (await request('/admin/crm?q=QC%40example.net&type=University',{cookie:admin.cookie})).text()).includes(contactLink));
-  assert.equal((await request('/admin/crm/'+id,{cookie:admin.cookie})).status,200);
+  const detail=await request('/admin/crm/'+id,{cookie:admin.cookie});
+  assert.equal(detail.status,200);
+  assert.match(await detail.text(),/Giving range \(USD\)<\/dt><dd>Prefer to discuss/);
+  const inQueue=async queue=>(await (await request('/admin/crm?q=qc%40example.net&queue='+queue,{cookie:admin.cookie})).text()).includes(contactLink);
+  await db.query("UPDATE inquiry SET owner_staff_id=$2,submitted_at=now()-interval '20 days' WHERE inquiry_id=$1",[id,admin.id]);
+  assert.equal(await inQueue('mine'),true);
+  assert.equal(await inQueue('unassigned'),false);
+  assert.equal(await inQueue('due'),true);
+  await db.query("UPDATE inquiry SET owner_staff_id=NULL,pipeline_stage='Closed' WHERE inquiry_id=$1",[id]);
+  assert.equal(await inQueue('mine'),false);
+  assert.equal(await inQueue('unassigned'),true);
+  assert.equal(await inQueue('due'),false);
   assert.equal((await request('/admin/crm/'+id,{method:'POST',cookie:admin.cookie,form:{action:'note',note:'Follow up next week'}})).status,303);
   assert.match(await (await request('/admin/crm/'+id,{cookie:admin.cookie})).text(),/Follow up next week/);
+});
+test('paging a filtered inbox keeps its filters and shows different records',async()=>{
+  const {rows:[contact]}=await db.query('SELECT contact_id FROM contact LIMIT 1');
+  await db.query(`INSERT INTO inquiry(contact_id,owner_staff_id,inquiry_type,message,consent_to_contact,source_page)
+    SELECT $1,$2,'Other','Pagination fixture',true,'/contact' FROM generate_series(1,27)`,[contact.contact_id,viewer.id]);
+  const list='/admin/crm?type=Other&queue=mine';
+  const first=await (await request(list,{cookie:viewer.cookie})).text();
+  const second=await (await request(list+'&page=2',{cookie:viewer.cookie})).text();
+  const contacts=body=>Array.from(body.matchAll(/class="contact-cell" href="([^"]+)"/g),match=>match[1]);
+  assert.equal(contacts(first).length,25);
+  assert.equal(contacts(second).length,2);
+  assert.equal(new Set([...contacts(first),...contacts(second)]).size,27);
+  assert.match(first,/rel="next" href="\/admin\/crm\?type=Other&amp;queue=mine&amp;page=2"/);
 });
 test('ten visits with photos survive replay and publish only with separate reviews',async()=>{
   const {rows:[p]}=await db.query('SELECT project_id,pillar_id FROM project LIMIT 1');
@@ -118,6 +142,8 @@ test('ten visits with photos survive replay and publish only with separate revie
   const {rows:[story]}=await db.query('SELECT story_id FROM story WHERE field_entry_id=$1',[record.id]);
   const storyPath='/admin/stories/'+story.story_id;
   const decisionForm='action="/admin/field/'+record.id+'"';
+  const selected=await request('/admin/field?entry='+record.id,{cookie:admin.cookie});
+  assert.match(await selected.text(),new RegExp('id="report-'+record.id+'" open'));
   const fieldQueue=async queue=>(await request('/admin/field?queue='+queue,{cookie:admin.cookie})).text();
   assert.ok((await fieldQueue('pending')).includes(decisionForm));
   assert.ok(!(await fieldQueue('public')).includes(decisionForm));

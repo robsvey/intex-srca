@@ -1,13 +1,36 @@
 <section class="surface">
   <div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'crm'}) %></span><h2>Inquiry directory</h2>
   <% if(user.role==='admin'){ %><a class="text-link push" href="/admin/export/crm">Export all CSV ↓</a><% } %></div>
-  <form class="filters" method="get" role="search" aria-label="Find inquiries">
-    <label class="search-field">Find a contact<span><%- include('../icon',{name:'search'}) %><input type="search" name="q" value="<%=typeof filter.q==='string'?filter.q:''%>" maxlength="80" placeholder="Name, organization or email"></span></label>
-    <% [['stage','Stage',stages.map(s=>[s,s])],['type','Type',roleTypes.map(s=>[s,s])],['owner','Owner',staff.map(s=>[s.staff_id,s.first_name+' '+s.last_name])],['pillar','Pillar',pillars.map(p=>[p.pillar_id,p.pillar_name])]].forEach(([name,label,choices])=>{ %>
-    <label><%=label%><select name="<%=name%>"><option value="">All</option><% choices.forEach(([v,t])=>{ %><option value="<%=v%>" <%=String(v)===filter[name]?'selected':''%>><%=t%></option><% }) %></select></label><% }) %>
-    <button>Apply filters</button><% if(['q','stage','type','owner','pillar'].some(k=>filter[k])){ %><a class="text-link" href="/admin/crm">Clear filters</a><% } %>
+  <nav class="inbox-views" aria-label="Inquiry views">
+    <% [['','All inquiries'],['mine','Assigned to me'],['unassigned','Unassigned'],['due','Follow-up due']].forEach(([queue,label])=>{ %>
+      <a href="<%=office.listUrl('/admin/crm',filter,{queue,owner:queue==='mine'||queue==='unassigned'?'':filter.owner})%>" <%-queue===filter.queue?'aria-current="page"':''%>><%=label%></a>
+    <% }) %>
+  </nav>
+  <% const choices=[
+    ['stage','Stage',stages.map(s=>[s,s])],['type','Type',roleTypes.map(s=>[s,s])],
+    ['owner','Owner',staff.map(s=>[s.staff_id,s.first_name+' '+s.last_name])],
+    ['pillar','Pillar',pillars.map(p=>[p.pillar_id,p.pillar_name])]
+  ].filter(([name])=>name!=='owner'||!['mine','unassigned'].includes(filter.queue));
+  const activeCount=choices.filter(([name])=>filter[name]).length; %>
+  <form class="query-tools" method="get" role="search" aria-label="Find inquiries">
+    <% if(filter.queue){ %><input type="hidden" name="queue" value="<%=filter.queue%>"><% } %>
+    <div class="query-line">
+      <label class="search-field">Find a contact<span><%- include('../icon',{name:'search'}) %>
+        <input type="search" name="q" value="<%=filter.q%>" maxlength="80" placeholder="Name, organization or email">
+      </span></label>
+      <button>Apply filters</button>
+    </div>
+    <details class="query-filter" <%=activeCount?'open':''%>><summary>Filter options<% if(activeCount){ %> <span class="count"><%=activeCount%></span><% } %></summary>
+      <div class="filter-options">
+        <% choices.forEach(([name,label,options])=>{ %><label><%=label%><select name="<%=name%>" aria-label="<%=label%>"><option value="">All</option>
+          <% options.forEach(([v,t])=>{ %><option value="<%=v%>" <%=String(v)===filter[name]?'selected':''%>><%=t%></option><% }) %>
+        </select></label><% }) %>
+      </div>
+    </details>
+    <% if(activeCount||filter.q){ %><a class="text-link" href="<%=office.listUrl('/admin/crm',{queue:filter.queue})%>">Clear filters</a><% } %>
   </form>
-  <% if(rows.length){ %><div class="directory"><table><caption><%=rows.length===250?'Latest 250 inquiries':rows.length+' '+(rows.length===1?'inquiry':'inquiries')%></caption><thead><tr><th>Contact</th><th>Inquiry type</th><th>Stage</th><th>Owner</th></tr></thead><tbody><% rows.forEach(r=>{ %>
+  <% if(rows.length){ %><div class="directory"><table><caption><%='Showing '+((page-1)*office.pageSize+1)+'–'+((page-1)*office.pageSize+rows.length)%></caption><thead><tr><th>Contact</th><th>Inquiry type</th><th>Stage</th><th>Owner</th></tr></thead><tbody><% rows.forEach(r=>{ %>
     <tr><td><a class="contact-cell" href="/admin/crm/<%=r.inquiry_id%>"><span class="avatar"><%=(r.first_name||'').slice(0,1)+(r.last_name||'').slice(0,1)%></span><span><strong><%=r.first_name%> <%=r.last_name%></strong><small><%=r.org_name||r.email%></small></span></a></td><td data-label="Type"><%=r.inquiry_type%></td><td data-label="Stage"><%- include('../pill',{label:r.pipeline_stage}) %><% if(r.stale){ %><small>Follow up due</small><% } %></td><td data-label="Owner"><%=r.owner||'Unassigned'%></td></tr>
   <% }) %></tbody></table></div><% }else{ %><div class="empty"><strong>No inquiries found</strong><p><%=Object.values(filter).some(Boolean)?'Try another contact or clear your filters.':'When someone submits an inquiry on the public site, it appears here.'%></p></div><% } %>
+  <%- include('../pagination',{label:'Inquiry pages',base:'/admin/crm',filters:filter}) %>
 </section>

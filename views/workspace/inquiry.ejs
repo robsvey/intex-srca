@@ -2,6 +2,14 @@
 <header class="page-title contact-title"><span class="avatar"><%=item.first_name.slice(0,1)+item.last_name.slice(0,1)%></span><div><h1><%=item.first_name%> <%=item.last_name%></h1><p><%=item.email%><% if(item.org_name||item.country){ %> · <%=item.org_name||item.country%><% } %></p></div><%- include('pill',{label:item.pipeline_stage}) %></header>
 <div class="contact-grid"><div class="stack">
 <section class="surface"><div class="surface-head"><h2>Inquiry</h2><small class="push"><%=office.day.format(item.submitted_at)%></small></div><div class="inset"><strong><%=item.inquiry_type%></strong><p class="prose"><%=item.message%></p></div></section>
+<section class="surface"><div class="surface-head"><h2>What they’re interested in</h2></div>
+  <dl class="interest-facts">
+    <% const details=[['Programs',interests.programs.join(', ')],['Contribution',interests.contributions.join(', ')],['Giving range (USD)',item.giving_range],['University',item.university],['Academic program',item.program]];
+    details.filter(([,value])=>value).forEach(([label,value])=>{ %>
+      <div><dt><%=label%></dt><dd><%=value%></dd></div>
+    <% }); if(!details.some(([,value])=>value)){ %><div><dd>No preferences were recorded with this inquiry.</dd></div><% } %>
+  </dl>
+</section>
 <% if(user.role!=='viewer'){ %><section class="surface"><div class="surface-head"><h2>Reply draft</h2></div><div class="inset">
 <% if(ai){ %><form method="post" action="/admin/crm/<%=item.inquiry_id%>/ai"><button class="secondary">Suggest a reply</button></form><% } %>
 <form method="post"><label>Message to <%=item.first_name%><textarea rows="5" name="draft" required><%=item.draft_reply||''%></textarea></label><div class="actions"><button name="action" value="draft">Save draft</button><button class="secondary" name="action" value="send" <%=!delivery||!item.consent_to_contact?'disabled':''%>>Approve &amp; queue email</button></div><% if(!item.consent_to_contact||!delivery){ %><small><%=!item.consent_to_contact?'This contact has not given permission for a reply.':'Email delivery is paused. You can still save a draft.'%></small><% } %></form></div></section><% } %>

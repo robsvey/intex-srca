@@ -1,2 +1,15 @@
-<% if(!log.length){ %><p class="empty">Team activity will appear here as staff use the workspace.</p><% }else{ %>
-<ol class="activity-list"><% log.forEach(l=>{ %><li><span class="activity-dot" aria-hidden="true"></span><div><strong><%=office.pretty(l.action)%></strong><small><%=l.first_name%> · <%=office.pretty(l.table_name)%></small></div><time datetime="<%=l.created_at.toISOString()%>"><%=office.day.format(l.created_at)%><small><%=office.time.format(l.created_at)%></small></time></li><% }) %></ol><% } %>
+<% if(!log.length){ %>
+  <p class="empty">Team activity will appear here as staff use the workspace.</p>
+<% }else{ let previousDay=''; %>
+  <ol class="activity-stream">
+  <% log.forEach(l=>{ const day=office.day.format(l.created_at); %>
+    <li>
+      <% if(day!==previousDay){ %><h3 class="stream-date"><%=day%></h3><% previousDay=day; } %>
+      <div class="stream-event">
+        <span class="avatar" aria-hidden="true"><%=l.first_name.slice(0,1)%></span>
+        <div><strong><%=office.activityTitle(l)%></strong><small><%=l.first_name%></small></div>
+        <time datetime="<%=l.created_at.toISOString()%>" aria-label="<%=day%> at <%=office.time.format(l.created_at)%> Honiara time"><%=office.time.format(l.created_at)%></time>
+      </div>
+    </li>
+  <% }) %></ol>
+<% } %>

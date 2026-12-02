@@ -10,6 +10,10 @@ It's one Node/Express app with three parts:
 | **Admin** (`/admin`) | SRCA staff (US) | Login with roles, inquiry CRM, field-entry review queue, page editing |
 | **Field app** (`/field`) | Field officers (Solomon Islands) | Installable PWA that records visits and photos offline and syncs later |
 
+## UI design references
+
+Use Mobbin MCP as the primary reference library for UI work on the donor site, staff workspace and field notebook. Search for the particular task or component, inspect the screens, and note which patterns informed the change in the pull request. Adapt them to SRCA’s photography, language, accessibility and connectivity needs.
+
 ## Production application
 
 Open the [public site](https://risesolomons.org/), [staff workspace](https://risesolomons.org/admin), or [field notebook](https://risesolomons.org/field). Staff can sign in and select **Annotate this page** to leave feedback for the team. See the [production release and verification instructions](docs/PRODUCTION_RELEASE.md).

@@ -70,7 +70,10 @@ router.post('/inquiries',limit,wrap(async(req,res)=>{
   if(saved) require('../lib/assistant').triage(saved).catch(()=>{});
   res.redirect(303,['Donor','Institutional funder'].includes(b.type)?'/thanks?giving=1':'/thanks');
 }));
-router.get('/thanks',(req,res)=>res.render('message',{title:req.query.giving==='1'?'Your giving request is in':'Thank you for reaching out',publicPage:true,message:'Your inquiry has been saved. The partnerships team will review it and follow up using the contact information you provided.'}));
+router.get('/thanks',(req,res)=>{
+  const giving=req.query.giving==='1';
+  res.render('site/thanks',{publicPage:true,giving,photos:editorial.photos,title:giving?'Your giving request is in':'Thank you for reaching out'});
+});
 router.get('/milestone/:token',wrap(async(req,res)=>{
   const {rows:[team]}=await db.query("SELECT c.title FROM university_application a JOIN university_call c ON c.id=a.call_id WHERE token_hash=$1 AND decision='Approved' AND token_expires>now()",[tokenHash(req.params.token)]);
   if(!team)fail(404,'This team link is unavailable.');

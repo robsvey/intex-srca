@@ -1,8 +1,18 @@
-<section class="repair-spread frame">
-  <div class="spread-heading"><h2>A home, before and after repair.</h2><p>Alongside water installations, SRCA’s crews work on family homes. These two photographs from the team show the change in the walls, roof and entrance.</p></div>
+<section class="repair-spread frame" data-comparison>
+  <div class="spread-heading"><h2>A home, before and after repair.</h2><p>Alongside water installations, SRCA’s crews work on family homes. Look at the roof, walls and entrance in these photographs from the team.</p></div>
+  <fieldset class="photo-views" hidden>
+    <legend>Photo view</legend>
+    <% [['both','Both photos'],['before','Before'],['after','After']].forEach(([value,label])=>{ %>
+      <label><input type="radio" name="repair-view" value="<%=value%>" <%=value==='both'?'checked':''%>><span><%=label%></span></label>
+    <% }) %>
+  </fieldset>
   <div class="repair-pair">
-    <% [['repair-before','Before repair'],['repair-after','After repair']].forEach(([key,caption])=>{ %>
-      <figure><a href="/assets/<%=key%>.webp" aria-label="Open full-size photograph: <%=caption%>"><%- include('photo',{key}) %></a><figcaption><%=caption%></figcaption></figure>
+    <% [['before','Timber walls beneath a corrugated roof.'],['after','A red roof, covered veranda and exterior steps.']].forEach(([phase,caption])=>{ const key='repair-'+phase;
+      const label=phase==='before'?'Before repair':'After repair'; %>
+      <figure data-phase="<%=phase%>">
+        <a href="/assets/<%=key%>.webp" aria-label="Open full-size photograph: <%=label%>"><%- include('photo',{key}) %></a>
+        <figcaption><strong><%=label%></strong><span><%=caption%></span></figcaption>
+      </figure>
     <% }) %>
   </div>
 </section>

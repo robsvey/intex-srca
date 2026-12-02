@@ -25,8 +25,10 @@ function saved(req,res,path,message){
   res.redirect(303,path);
 }
 function view(res,section,values={}){return res.render('workspace/admin',{section,title:office.areas[section],stages,roleTypes,pages,...values});}
-async function recentActivity(limit){
-  const {rows}=await db.query('SELECT a.action,a.table_name,a.created_at,s.first_name FROM audit_log a JOIN staff s USING(staff_id) ORDER BY audit_id DESC LIMIT $1',[limit]);
+async function recentActivity(limit,includeSignIns=true){
+  const {rows}=await db.query(`SELECT a.action,a.table_name,a.created_at,s.first_name
+    FROM audit_log a JOIN staff s USING(staff_id) WHERE ($2 OR a.action NOT IN ('login','password login'))
+    ORDER BY audit_id DESC LIMIT $1`,[limit,includeSignIns]);
   return rows;
 }
 router.get('/admin',read,wrap(async(req,res)=>{
@@ -34,29 +36,53 @@ router.get('/admin',read,wrap(async(req,res)=>{
     (SELECT count(*) FROM field_entry WHERE review_status='pending') pending,
     (SELECT count(*) FROM field_entry WHERE review_status='approved' AND public_verified) published,
     (SELECT count(*) FROM team_annotation WHERE NOT resolved) notes`);
-  view(res,'overview',{counts,log:await recentActivity(5)});
+  const [{rows:waiting},log]=await Promise.all([
+    db.query(`SELECT * FROM (
+      (SELECT 'crm' kind,i.inquiry_id id,concat_ws(' ',c.first_name,c.last_name) label,i.inquiry_type detail,i.submitted_at waiting_since
+       FROM inquiry i JOIN contact c USING(contact_id) WHERE i.pipeline_stage='New' ORDER BY i.submitted_at,i.inquiry_id LIMIT 5)
+      UNION ALL
+      (SELECT 'field',f.field_entry_id,coalesce(p.project_name,b.business_name,'Field visit'),replace(f.entry_type,'_',' '),f.synced_at
+       FROM field_entry f LEFT JOIN project p USING(project_id) LEFT JOIN business b USING(business_id)
+       WHERE f.review_status='pending' ORDER BY f.synced_at,f.field_entry_id LIMIT 5)
+    ) work ORDER BY waiting_since,kind,id LIMIT 5`),
+    recentActivity(5,false)
+  ]);
+  view(res,'overview',{counts,waiting,log});
 }));
 router.get('/admin/crm',read,wrap(async(req,res)=>{
   const value=k=>typeof req.query[k]==='string'?req.query[k].slice(0,80):'';
-  const {rows}=await db.query(`SELECT i.*,c.first_name,c.last_name,c.email,c.org_name,concat_ws(' ',s.first_name,s.last_name) owner,
-    (i.first_response_at IS NULL AND (SELECT count(*) FROM generate_series(i.submitted_at::date+1,current_date,'1 day'::interval) d WHERE extract(isodow FROM d)<6)>5) stale
+  const filter=Object.fromEntries(['q','stage','type','owner','pillar'].map(key=>[key,value(key).trim()]));
+  filter.queue=['mine','unassigned','due'].includes(req.query.queue)?req.query.queue:'';
+  if(['mine','unassigned'].includes(filter.queue))filter.owner='';
+  const page=office.pageNumber(req.query.page);
+  const result=await db.query(`SELECT * FROM (
+    SELECT i.inquiry_id,i.inquiry_type,i.pipeline_stage,i.owner_staff_id,i.submitted_at,c.first_name,c.last_name,c.email,c.org_name,
+      concat_ws(' ',s.first_name,s.last_name) owner,
+      (i.pipeline_stage<>'Closed' AND i.first_response_at IS NULL AND
+       (SELECT count(*) FROM generate_series(i.submitted_at::date+1,current_date,'1 day'::interval) d WHERE extract(isodow FROM d)<6)>5) stale
     FROM inquiry i JOIN contact c USING(contact_id) LEFT JOIN staff s ON s.staff_id=i.owner_staff_id
     WHERE ($1='' OR pipeline_stage=$1) AND ($2='' OR inquiry_type=$2) AND ($3='' OR owner_staff_id::text=$3)
-    AND ($4='' OR EXISTS(SELECT 1 FROM inquiry_pillar ip WHERE ip.inquiry_id=i.inquiry_id AND ip.pillar_id::text=$4))
-    AND ($5='' OR strpos(lower(concat_ws(' ',c.first_name,c.last_name,c.email,c.org_name)),lower($5))>0)
-    ORDER BY submitted_at DESC,inquiry_id DESC LIMIT 250`,[value('stage'),value('type'),value('owner'),value('pillar'),value('q').trim()]);
+      AND ($4='' OR EXISTS(SELECT 1 FROM inquiry_pillar ip WHERE ip.inquiry_id=i.inquiry_id AND ip.pillar_id::text=$4))
+      AND ($5='' OR strpos(lower(concat_ws(' ',c.first_name,c.last_name,c.email,c.org_name)),lower($5))>0)
+    ) contacts WHERE ($6='' OR ($6='mine' AND owner_staff_id=$7) OR ($6='unassigned' AND owner_staff_id IS NULL) OR ($6='due' AND stale))
+    ORDER BY submitted_at DESC,inquiry_id DESC LIMIT $8 OFFSET $9`,
+    [filter.stage,filter.type,filter.owner,filter.pillar,filter.q,filter.queue,req.user.id,office.pageSize+1,(page-1)*office.pageSize]);
+  const rows=result.rows.slice(0,office.pageSize);
   const {rows:staff}=await db.query("SELECT staff_id,first_name,last_name FROM staff WHERE is_active AND password_hash LIKE '$2%' ORDER BY first_name");
   const {rows:pillars}=await db.query('SELECT * FROM pillar ORDER BY pillar_id');
-  view(res,'crm',{rows,staff,pillars,filter:req.query});
+  view(res,'crm',{rows,staff,pillars,filter,page,more:result.rows.length>office.pageSize});
 }));
 router.get('/admin/crm/:id(\\d+)',read,wrap(async(req,res)=>{
   const {rows:[item]}=await db.query('SELECT i.*,c.first_name,c.last_name,c.email,c.org_name,c.country FROM inquiry i JOIN contact c USING(contact_id) WHERE inquiry_id=$1',[id(req.params.id)]);
   if(!item)fail(404,'Inquiry unavailable.');
+  const {rows:[interests]}=await db.query(`SELECT
+    ARRAY(SELECT p.pillar_name FROM inquiry_pillar ip JOIN pillar p USING(pillar_id) WHERE ip.inquiry_id=$1 ORDER BY p.pillar_id) programs,
+    ARRAY(SELECT s.support_type_name FROM inquiry_support i JOIN support_type s USING(support_type_id) WHERE i.inquiry_id=$1 ORDER BY s.support_type_id) contributions`,[item.inquiry_id]);
   const {rows:notes}=await db.query('SELECT note_text,created_at FROM contact_note WHERE contact_id=$1 ORDER BY created_at DESC',[item.contact_id]);
   const {rows:people}=await db.query('SELECT first_name,last_name,email,role_title FROM additional_contact WHERE contact_id=$1 ORDER BY additional_contact_id',[item.contact_id]);
   const {rows:staff}=await db.query("SELECT staff_id,first_name,last_name FROM staff WHERE is_active AND password_hash LIKE '$2%' ORDER BY first_name");
   const {rows:[suggestion]}=await db.query('SELECT a.*,p.pillar_name,s.first_name owner FROM ai_triage a LEFT JOIN pillar p ON p.pillar_id=a.suggested_pillar_id LEFT JOIN staff s ON s.staff_id=a.suggested_owner_id WHERE a.inquiry_id=$1',[item.inquiry_id]);
-  res.render('workspace/inquiry',{suggestion,delivery:require('../lib/mail').enabled(),title:'Inquiry '+item.inquiry_id,item,staff,notes,people,stages,roleTypes,ai:!!process.env.BEDROCK_MODEL_ID});
+  res.render('workspace/inquiry',{suggestion,interests,delivery:require('../lib/mail').enabled(),title:'Inquiry '+item.inquiry_id,item,staff,notes,people,stages,roleTypes,ai:!!process.env.BEDROCK_MODEL_ID});
 }));
 router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
   const n=id(req.params.id),b=req.body;
@@ -96,14 +122,16 @@ router.post('/admin/crm/:id/ai',write,wrap(async(req,res)=>{
 }));
 router.get('/admin/field',read,wrap(async(req,res)=>{
   const queue=['pending','approved','rejected','public'].includes(req.query.queue)?req.query.queue:'';
-  const {rows}=await db.query(`SELECT f.*,coalesce(p.project_name,b.business_name) target,s.first_name officer,
+  const entry=req.query.entry?id(req.query.entry):null;
+  const page=office.pageNumber(req.query.page);
+  const result=await db.query(`SELECT f.*,coalesce(p.project_name,b.business_name) target,s.first_name officer,
     (f.review_status='pending' AND f.synced_at<now()-interval '7 days') stale,
     ARRAY(SELECT photo_id FROM photo ph WHERE ph.field_entry_id=f.field_entry_id) photos
     FROM field_entry f LEFT JOIN project p USING(project_id) LEFT JOIN business b USING(business_id) JOIN staff s ON s.staff_id=f.recorded_by
-    WHERE ($1='' OR f.review_status=$1 OR ($1='public' AND f.review_status='approved' AND f.public_verified))
-    ORDER BY (f.review_status='pending') DESC, f.synced_at DESC,f.field_entry_id DESC LIMIT 150`,[queue]);
+    WHERE ($2::int IS NULL OR f.field_entry_id=$2) AND ($1='' OR f.review_status=$1 OR ($1='public' AND f.review_status='approved' AND f.public_verified))
+    ORDER BY (f.review_status='pending') DESC, f.synced_at DESC,f.field_entry_id DESC LIMIT $3 OFFSET $4`,[queue,entry,office.pageSize+1,(page-1)*office.pageSize]);
   const {rows:conflicts}=await db.query('SELECT x.*,f.note,f.monthly_revenue,f.hours_worked,f.employees,f.people_served,f.operating_cost FROM entry_conflict x JOIN field_entry f USING(field_entry_id) WHERE NOT resolved ORDER BY x.created_at');
-  view(res,'field',{rows,conflicts,queue});
+  view(res,'field',{rows:result.rows.slice(0,office.pageSize),conflicts,queue,entry,page,more:result.rows.length>office.pageSize});
 }));
 router.post('/admin/field/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id),b=req.body;
