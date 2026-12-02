@@ -2,7 +2,9 @@
 
 > **For AI assistants reading this:** this is the source of truth for how the SRCA app is hosted and deployed. Follow the **Rules** section. Never invent resource names, IDs, or settings that aren't here — ask the human to check AWS instead. Never ask for or print passwords; all secrets live in AWS Secrets Manager.
 
-Last updated: Dec 2, 2026 · Owner: Robbie (AWS account owner) · Repo: `github.com/robsvey/intex-srca`
+Last updated: Dec 2, 2026 (auto-deploy, HTTPS, team access) · Owner: Robbie (AWS account owner) · Repo: `github.com/robsvey/intex-srca`
+
+> **TL;DR for deploying:** merge a PR into `main` → GitHub Actions deploys it to `https://risesolomons.org` automatically in ~5 minutes. Don't upload zips by hand unless Actions is broken (§7).
 
 ---
 
@@ -12,8 +14,8 @@ One Node.js/Express app (EJS views, PostgreSQL via `pg`) serves three parts: the
 
 ## 2. Request flow (how traffic moves)
 
-1. Visitor → `risesolomons.org` (DNS in Route 53; HTTPS setup in progress, see §10)
-2. → **Application Load Balancer** (public subnets, both AZs; checks `GET /health`)
+1. Visitor → `https://risesolomons.org` or `www.risesolomons.org` (domain registered and DNS hosted in Route 53)
+2. → **Application Load Balancer** (public subnets, both AZs). Port 443 serves HTTPS with a free Amazon (ACM) certificate; port 80 **redirects to HTTPS** (301). The ALB checks `GET /health`.
 3. → **EC2 instance** running the app (public subnet; security group only accepts traffic from the ALB)
 4. → **RDS PostgreSQL** on port 5432 (private subnet; security group only accepts traffic from the app servers; not publicly accessible)
 5. App reads `DB_USER`, `DB_PASSWORD`, `SESSION_SECRET` from Secrets Manager via Beanstalk environment secrets.
@@ -27,7 +29,12 @@ One Node.js/Express app (EJS views, PostgreSQL via `pg`) serves three parts: the
 | Management Account | 606169268018 | Organization policies & billing only. Don't use for app work. |
 
 - Team members sign in through the **AWS access portal** (IAM Identity Center invite email) and choose **Ready Set Build**.
-- Teammates are in the IAM Identity Center group **`srca-developers`**, assigned the **`SRCA-Developer`** permission set on Ready Set Build only (least privilege).
+- Teammates (Joey, Nate) are in the IAM Identity Center group **`srca-developers`**, assigned the **`SRCA-Developer`** permission set on **Ready Set Build only**:
+  - `ReadOnlyAccess` + `PowerUserAccess`: can view everything and create/change/deploy AWS resources (Beanstalk, RDS, S3, Route 53, ACM, SSM, CloudShell…)
+  - Inline rule: may pass only the two Beanstalk roles (`aws-elasticbeanstalk-ec2-role`, `aws-elasticbeanstalk-service-role`)
+  - **Cannot** create or change IAM users, roles, or permissions, or touch the management/identity accounts. Only Robbie changes access (least privilege).
+  - After any access change, sign out of the AWS access portal and back in.
+- New teammates: Robbie invites them in IAM Identity Center (Identity Delegated Admin account, **us-east-1**) and adds them to `srca-developers`.
 - **Set up MFA on first sign-in.**
 - Region is restricted by an organization policy to Sydney + three US regions. **Always use `ap-southeast-2` (Sydney)** for app resources.
 
@@ -49,7 +56,10 @@ One Node.js/Express app (EJS views, PostgreSQL via `pg`) serves three parts: the
 | Setting | Value |
 |---|---|
 | Application / environment | `srca` / `srca-prod` |
-| Default URL | `http://srca-intex.ap-southeast-2.elasticbeanstalk.com` |
+| Live URL | **`https://risesolomons.org`** (also `https://www.risesolomons.org`) |
+| Default AWS URL | `http://srca-intex.ap-southeast-2.elasticbeanstalk.com` (don't share; use the domain) |
+| HTTPS | ACM certificate for `risesolomons.org` (Amazon-issued, auto-renews while its Route 53 validation record exists); HTTP→HTTPS 301 redirect |
+| Deploy bucket | `elasticbeanstalk-ap-southeast-2-243530875466` (versions uploaded by GitHub Actions under `srca/`) |
 | Platform | Node.js 22 on Amazon Linux 2023 |
 | Type | Load balanced (ALB), min 1 / max 2 instances, `t3.micro`, both public subnets |
 | Health check | `/health` (does **not** touch the database on purpose, so a DB blip doesn't make the ALB kill healthy servers) |
@@ -74,6 +84,13 @@ One Node.js/Express app (EJS views, PostgreSQL via `pg`) serves three parts: the
 | `srca/db/app-password` | `DB_PASSWORD` for the app |
 | `srca/app/session-secret` | `SESSION_SECRET` for signing session cookies |
 
+### CI/CD (GitHub → AWS)
+| Resource | Value |
+|---|---|
+| Workflow | `.github/workflows/deploy.yml` ("Deploy to AWS") |
+| AWS login method | GitHub OIDC (`oidc-provider/token.actions.githubusercontent.com`) — temporary credentials, **no AWS keys stored in GitHub** |
+| Deploy role | `arn:aws:iam::243530875466:role/srca-github-deploy` — trust limited to `repo:robsvey/intex-srca:ref:refs/heads/main`; policy `AdministratorAccess-AWSElasticBeanstalk` |
+
 ### Beanstalk environment properties
 - Plain: `NODE_ENV=production`, `DB_HOST` (RDS endpoint), `DB_PORT=5432`, `DB_NAME=srca`, `DB_SSL=true`
 - From Secrets Manager (`aws:elasticbeanstalk:application:environmentsecrets`): `DB_USER`, `DB_PASSWORD`, `SESSION_SECRET`
@@ -97,23 +114,38 @@ One Node.js/Express app (EJS views, PostgreSQL via `pg`) serves three parts: the
 - **Locally:** run in pgAdmin Query Tool or `psql -U postgres -d srca -f db\migrations\00X_....sql`.
 - **On RDS:** RDS is private, so migrations run *on the Beanstalk instance* via **SSM Run Command** (`AWS-RunShellScript`): the script reads `srca/db/master` from Secrets Manager, runs `psql` with `PGSSLMODE=require`, and prints a verification. Only Robbie runs RDS migrations unless agreed otherwise.
 
-## 7. How to deploy (every change)
+## 7. How to deploy (every change) — automatic
+
+**Merging into `main` deploys to production automatically.** There is no manual upload step.
 
 1. `git checkout main && git pull && git checkout -b feature/<card-name>`
 2. Code, test locally (`npm run dev`, check `/health` and the pages you changed).
 3. `git status` — **make sure `.env` is not listed** — then commit and `git push -u origin feature/<card-name>`.
 4. Open a **pull request** on GitHub; **a different teammate reviews and merges**. Never push to `main` directly.
-5. Build the bundle from merged `main`:
-   ```powershell
-   git checkout main
-   git pull
-   git archive -o ..\srca-deploy.zip HEAD
-   ```
-   ⚠️ **Do not use PowerShell `Compress-Archive`** — it writes backslash paths and Beanstalk rejects the bundle ("source bundle appears to use backslashes").
-6. AWS console → Sydney → **Elastic Beanstalk → srca-prod → Upload and deploy** → choose the zip → **new version label** (`v3`, `v4`, … labels can't be reused).
-7. Wait for **Ready / Green**, then check the live site, `/health`, and the feature you changed.
+5. The merge starts **GitHub Actions → "Deploy to AWS"** (repo → **Actions** tab). It:
+   1. checks out `main`, runs `npm ci`, and syntax-checks `index.js`, `routes/`, `db/`
+   2. logs in to AWS with the temporary OIDC role (no stored keys)
+   3. builds the bundle with `git archive` (Linux paths, no `.env`, no `node_modules`)
+   4. uploads it and creates a Beanstalk version labeled `gh-<date>-<time>-<commit>`
+   5. deploys to `srca-prod` and waits until it finishes
+   6. verifies Beanstalk is running that version and `https://risesolomons.org/health` returns OK
+6. **Green ✅** = live (~5 min). **Red ❌** = open the run to see which step failed. Beanstalk keeps the previous version running, so the site stays up.
+7. Check the live site and the feature you changed.
 
-If a deploy fails, Beanstalk keeps the previous version running.
+**Because merges deploy immediately, `main` must always work.** Review every PR; don't merge half-finished features (hide them behind a route nobody links to, or keep them on the branch).
+
+**Re-deploy without a code change:** Actions → Deploy to AWS → **Run workflow** (on `main`).
+
+**Only one deploy runs at a time;** a second merge waits for the first deploy to finish.
+
+### Manual fallback (only if GitHub Actions is down)
+```powershell
+git checkout main
+git pull
+git archive -o ..\srca-deploy.zip HEAD
+```
+Then AWS console → Sydney → **Elastic Beanstalk → srca-prod → Upload and deploy** → choose the zip → **new unique version label**.
+⚠️ **Never use PowerShell `Compress-Archive`** — it writes backslash paths and Beanstalk rejects the bundle.
 
 ## 8. Local development setup
 
@@ -127,7 +159,11 @@ If a deploy fails, Beanstalk keeps the previous version running.
 
 | Symptom | Likely cause / fix |
 |---|---|
-| Deploy fails: "source bundle has issues" | Zip made with `Compress-Archive`. Rebuild with `git archive`. |
+| GitHub Actions deploy is red at "npm ci" | `package-lock.json` out of sync — run `npm install` locally, commit the updated lock file. |
+| Actions red at "Sanity check" | Syntax error in a JS file — the log names the file and line. |
+| Actions red at "Log in to AWS" | OIDC role trust/permissions changed, or the workflow ran from a branch other than `main`. Ask Robbie. |
+| Actions red at "Verify deploy" | New version failed health checks and Beanstalk rolled back, or `/health` isn't responding. Check Beanstalk **Events/Logs**; fix and merge again. |
+| Manual deploy fails: "source bundle has issues" | Zip made with `Compress-Archive`. Rebuild with `git archive`. |
 | Local `/db-check`: "client password must be a string" | `.env` password empty or `.env` not saved (compare file size to `.env.example`). |
 | `psql` not recognized (Windows) | Use full path, e.g. `& "C:\Program Files\PostgreSQL\18\bin\psql.exe"` |
 | Users get logged out / login doesn't stick on AWS | Needs `app.set("trust proxy", 1)` before session middleware and the Postgres session store (already in `index.js` — don't remove). |
@@ -137,7 +173,9 @@ If a deploy fails, Beanstalk keeps the previous version running.
 
 ## 10. Open items
 
-- [ ] **HTTPS + custom domain:** `risesolomons.org` is registered in Route 53 (auto-renew off). Next: ACM certificate (Sydney), ALB HTTPS listener, HTTP→HTTPS redirect, Route 53 alias for apex + `www`.
+- [x] **HTTPS + custom domain:** `risesolomons.org` (Route 53, auto-renew off) serves HTTPS with HTTP→HTTPS redirect for apex and `www`.
+- [ ] Confirm the HTTPS listener is saved in **Beanstalk's configuration** (Configuration → Load balancer), not only on the ALB in EC2 — otherwise an environment rebuild can remove it.
+- [x] **Auto-deploy from GitHub** (OIDC role + `deploy.yml`) — AWS side done; workflow file merged via PR `ci/auto-deploy`.
 - [ ] Apply `003_fixes_and_seed.sql` to RDS after merge.
 - [ ] **S3 bucket for photos** (uploads can't live on EC2 disk — instances get replaced and there can be two). Private bucket; app role gets access to that bucket only.
 - [ ] **Amazon SES** for auto-reply/notification email from the domain, with SPF/DKIM/DMARC.
@@ -152,10 +190,11 @@ If a deploy fails, Beanstalk keeps the previous version running.
 3. **Ask Robbie before creating anything that costs money** (new instances, NAT gateways, larger DB sizes, extra environments). The team shares AWS costs.
 4. **Don't touch** the Management Account, organization policies (SCPs), or IAM Identity Center settings.
 5. Work in **Sydney (ap-southeast-2)** and the **Ready Set Build** account only.
-6. All code changes go through **branch → PR → teammate merge**. No direct pushes to `main`.
-7. Don't edit migrations that already ran on RDS; add a new numbered one.
-8. Keep the `/health` route fast and database-free.
-9. Low-bandwidth rule from the client: pages used in the Solomon Islands stay **under 1 MB on first load** and readable within 5 s on slow 3G.
+6. All code changes go through **branch → PR → teammate merge**. No direct pushes to `main`. **Merging = deploying to the live site**, so only merge code that works.
+7. Don't edit `.github/workflows/deploy.yml` or the `srca-github-deploy` role without Robbie.
+8. Don't edit migrations that already ran on RDS; add a new numbered one.
+9. Keep the `/health` route fast and database-free (the deploy check and the load balancer both use it).
+10. Low-bandwidth rule from the client: pages used in the Solomon Islands stay **under 1 MB on first load** and readable within 5 s on slow 3G.
 
 ## 12. IS 404 deliverables (where each comes from)
 
@@ -163,7 +202,8 @@ If a deploy fails, Beanstalk keeps the previous version running.
 |---|---|
 | Beanstalk, load balanced, multi-AZ | ✅ `srca-prod` |
 | VPC not overlapping 10.10.0.0/16 | ✅ `10.20.0.0/16` |
-| Custom DNS + HTTPS with redirect | ⏳ §10 |
+| Custom DNS + HTTPS with redirect | ✅ `https://risesolomons.org` (HTTP→HTTPS 301) |
+| CI/CD (bonus talking point) | ✅ GitHub Actions + OIDC auto-deploy on merge to `main` |
 | Merged PR from feature branch | ✅ `feature/aws-ready` (save the link) |
 | PostgreSQL on RDS/Aurora | ✅ `srca-db` |
 | DB creds as Beanstalk env props, values in Secrets Manager | ✅ §4 |
