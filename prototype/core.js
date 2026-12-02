@@ -50,8 +50,8 @@ const types = [
 ];
 const pages = {
   home: [
-    "Opportunity begins close to home.",
-    "Across the Solomon Islands, local teams help families keep children in school, improve access to clean water and build livelihoods.",
+    "900 islands. One family at a time.",
+    "Every gold dot is a place where our field staff recorded results this year. Tap one.",
   ],
   about: [
     "Rooted in the Solomon Islands",
@@ -243,7 +243,8 @@ let route = [],
 const actions = {},
   forms = {};
 const routeId = () => route.join("/");
-const approved = () => db.entries.filter((x) => x.status === "Approved");
+const publicRecordActive = (e) => !!e && !e.deleted && !e.deletedAt && !e.deleted_at && !e.is_deleted && !e.isDeleted && !e.withdrawn && !e.withdrawn_at;
+const approved = () => db.entries.filter((x) => x.status === "Approved" && publicRecordActive(x));
 const business = () =>
   approved()
     .filter((x) => x.kind === "Monthly business metrics")
@@ -580,6 +581,8 @@ function render() {
       previousRoute || "Direct inquiry link",
     );
   if (dialog.open) dialog.close();
+  document.body.classList.toggle("publicSite", !["admin", "field", "flows", "access"].includes(route[0]));
+  document.body.dataset.page = route[0];
   root.innerHTML =
     '<a class="skipLink" href="#main-content" data-skip-main>Skip to main content</a>' +
     reviewbar() +

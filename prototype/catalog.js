@@ -104,7 +104,7 @@ function initWalkthrough() {
     const source = "ST-" + id;
     db.entries.push(
       entry(source, "Story", project, "Approved", {
-        image: id === "fees-update" ? ASSETS.classroom : ASSETS.carpentry,
+        image: id === "fees-update" ? ASSETS["classroom-detail"] : ASSETS.workshop,
         receipt:
           id === "fees-update"
             ? "Classroom materials.webp"
@@ -209,7 +209,7 @@ function initWalkthrough() {
     [
       "legal",
       "Registration and oversight",
-      "SRCA is a Solomon Islands–registered NGO. The registration number and governing documents will appear here after client verification.",
+      "Solomon Rise & Care Association is registered in the Solomon Islands under the Charitable Trust Act, CT 134 of 2026.",
       "Governance note",
     ],
     [
@@ -255,7 +255,7 @@ function projectUrl(name) {
 }
 function safePublicStory(e) {
   return !!(
-    e &&
+    publicRecordActive(e) &&
     e.status === "Approved" &&
     e.purpose === "Public story/photo" &&
     e.receiptKind !== "paper" &&

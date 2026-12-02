@@ -412,6 +412,8 @@ forms.reviewdecision = (d) => {
     return done("An approved monthly report exists. Compare both submissions.");
   }
   e.status = d.decision;
+  e.reviewedAt = new Date().toISOString();
+  e.reviewerRole = role;
   e.reason = d.reason;
   log(e.kind + " · " + e.status);
   done("Review decision saved.");
@@ -448,7 +450,7 @@ forms.merge = (d) => {
   e.incomingFigures = Object.fromEntries(
     ["revenue", "cost", "employees", "hours"].map((k) => [k, e[k]]),
   );
-  Object.assign(e, d, { status: "Approved" });
+  Object.assign(e, d, { status: "Approved", reviewedAt: new Date().toISOString(), reviewerRole: role });
   log("Resolved competing business metrics");
   done("Public business profile updated.");
 };

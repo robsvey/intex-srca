@@ -1,9 +1,25 @@
 // Review-only controls make waiting, failure and recovery states reachable without a server.
 function initReviewData() {
+  const home = db.content.home;
+  if (home?.title === "Opportunity begins close to home." && home.versions?.length === 1 &&
+      home.body === "Across the Solomon Islands, local teams help families keep children in school, improve access to clean water and build livelihoods.") {
+    [home.title, home.body] = pages.home;
+    Object.assign(home.versions[0], {title:home.title, body:home.body});
+  }
   const [title, body] = pages.impact;
   db.content.impact ||= {title, body, versions: [{title, body, date: "2026-12-01"}]};
   initWalkthrough();
   seedFlowExamples();
+  const legal = db.content.legal;
+  if (legal?.versions?.length === 1 && legal.body === "SRCA is a Solomon Islands–registered NGO. The registration number and governing documents will appear here after client verification.") {
+    legal.body = "Solomon Rise & Care Association is registered in the Solomon Islands under the Charitable Trust Act, CT 134 of 2026.";
+    legal.versions[0].body = legal.body;
+  }
+  // Keep existing review sessions on the object-only demo photographs.
+  for (const [id, legacy, current] of [["ST-fees-update","classroom","classroom-detail"],["ST-garden-update","carpentry","workshop"]]) {
+    const record = db.entries.find(entry => entry.id === id);
+    if (record?.image && (record.image === ASSETS[legacy] || record.image.split("&v=")[0] === "?asset=" + legacy + ".webp")) record.image = ASSETS[current];
+  }
   db.documents ||= [
     {
       id: "governance",
@@ -212,7 +228,7 @@ function homeLower() {
   return '<div class="wrap donorHome">' + localTeamBand() + publicStories() + donorInvitation() + '</div>';
 }
 function pillarDetail(p, i) {
-  const current = metrics()[i];
+  const current = proofTotals()[p];
   const btnPath = p === "jobs" ? "businesses" : "map";
   const photo = publicPhoto(p, "detail");
   return (
@@ -233,8 +249,11 @@ function pillarDetail(p, i) {
           ),
         )
         .join(""),
-    )}${box("Program goal", h(["Reduce cost barriers to school registration by verifying fee payments and recording the students supported.", "Help households access water, safe shelter and food through locally documented work.", "Support paid local employment and track progress toward sustainable operating costs."][i]))}</section><section class="resultCard"><small>Approved sample period</small><div class="big">${current}</div><h3>${metricNames[i]}</h3><p>Through 1 December 2026</p>${link("accountability", "See reporting context", "textLink")}</section></div>` +
-    (p === "water" ? publicStories() : "") +
+    )}${box("Program goal", h(["Reduce cost barriers to school registration by verifying fee payments and recording the students supported.", "Help households access water, safe shelter and food through locally documented work.", "Support paid local employment and track progress toward sustainable operating costs."][i]))}</section><section class="resultCard"><small>Approved sample period</small><div class="big">${current}</div><h3>${metricNames[i]}</h3><p>As of ${h(proofAsOf(p))}</p>${proofStamp(p)}${link("accountability", "See reporting context", "textLink")}</section></div>` +
+    (p === "water" ? '<section class="shelterPhotos"><h2>Home repairs</h2><p>Alongside its water projects, SRCA helps repair homes for widows and elderly families. These photographs come from its home repair collection.</p><div>' +
+      [["repair-before","Before repair"],["repair-after","After repair"]].map(([key,label]) =>
+        '<figure>' + brandImage(key) + '<figcaption>' + h(label) + '</figcaption></figure>').join("") +
+      '</div></section>' + publicStories() : "") +
     profiles()
       .filter(([, c]) => c.pillar === pillars[i])
       .map(([, c]) => directoryRows("Field story", projectKey(c)))
