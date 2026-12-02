@@ -7,7 +7,20 @@
 ].forEach(([label,count,url,icon])=>{ %>
   <a href="<%=url%>"><%- include('../icon',{name:icon}) %><strong><%=count%></strong><span><%=label%> <i aria-hidden="true">↗</i></span></a>
 <% }) %></div></section>
-<div class="overview-grid"><section class="surface"><div class="surface-head"><h2>Recent team activity</h2><a class="text-link push" href="/admin/operations">View all →</a></div><%- include('../activity') %></section>
+<div class="triage-grid">
+  <section class="surface next-work"><div class="surface-head"><h2>Waiting for review</h2><small class="push">Oldest first</small></div>
+    <% if(!waiting.length){ %><div class="empty"><strong>You’re caught up.</strong><p>New inquiries and synced field reports will appear here.</p></div><% } %>
+    <% waiting.forEach(w=>{ const field=w.kind==='field'; %>
+      <a class="work-item" href="<%=field?'/admin/field?entry='+w.id+'#report-'+w.id:'/admin/crm/'+w.id%>">
+        <span class="tile-icon"><%- include('../icon',{name:w.kind}) %></span>
+        <span><strong><%=w.label%></strong><small><%=field?'Field report':'Inquiry'%> · <%=office.pretty(w.detail)%></small></span>
+        <time datetime="<%=w.waiting_since.toISOString()%>"><%=office.day.format(w.waiting_since)%></time>
+        <span aria-hidden="true">→</span>
+      </a>
+    <% }) %>
+  </section>
+  <section class="surface"><div class="surface-head"><h2>Recent team activity</h2><a class="text-link push" href="/admin/operations">View all →</a></div><%- include('../activity') %></section>
+</div>
 <section class="surface"><div class="surface-head"><h2>Program tools</h2></div>
 <% [['consent','Consent register','Check photo and story permissions'],['content','Site content','Review page drafts and programs'],['university','University projects','Track applications and milestones']].forEach(([key,label,desc])=>{ %>
-<a class="shortcut" href="/admin/<%=key%>"><span class="tile-icon"><%- include('../icon',{name:key}) %></span><span><strong><%=label%></strong><small><%=desc%></small></span><span class="push" aria-hidden="true">→</span></a><% }) %></section></div>
+<a class="shortcut" href="/admin/<%=key%>"><span class="tile-icon"><%- include('../icon',{name:key}) %></span><span><strong><%=label%></strong><small><%=desc%></small></span><span class="push" aria-hidden="true">→</span></a><% }) %></section>

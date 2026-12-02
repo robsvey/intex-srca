@@ -1,0 +1,6 @@
+<% if(page>1 || more){ %>
+<nav class="pagination" aria-label="<%=label%>">
+  <span>Page <%=page%></span>
+  <% if(page>1){ %><a rel="prev" href="<%=office.listUrl(base,filters,{page:page-1})%>">← Previous</a><% } %>
+  <% if(more){ %><a rel="next" href="<%=office.listUrl(base,filters,{page:page+1})%>">Next →</a><% } %>
+</nav><% } %>

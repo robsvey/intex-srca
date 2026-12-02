@@ -66,3 +66,43 @@
 @media(prefers-reduced-motion:reduce){.pin-photo{transition:none!important}}
 @media print{.hero-actions,.giving-line,.form-progress,.sub-link,.atlas-legend{display:none}.public-site .frame{width:100%}.photo-atlas,.results-band{print-color-adjust:exact}.field-reports{break-inside:auto}}
 .verified-places{display:flex;flex-wrap:wrap;gap:7px 15px;padding:9px 16px;border-top:1px solid #829487;font-size:.78rem}.verified-places a{color:#f4cf8d}
+
+/* The opening photo and island map share the same place in the story. */
+.home-cover{grid-template-columns:.9fr 1.1fr;gap:clamp(30px,5vw,84px)}
+.hero-media{min-width:0;background:#173b31;color:#faf8ed;border-radius:3px;overflow:hidden}
+.field-portrait img{display:block;width:100%;height:clamp(250px,28vw,445px);object-fit:cover;object-position:50% 44%}
+.field-portrait figcaption{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:10px 16px;font-size:.78rem}
+.field-portrait a{color:#ffe5ab;font-weight:600}
+.hero-map-switch{margin:0}.hero-map-switch summary{list-style:none;display:flex;align-items:center;gap:9px;padding:10px 16px;min-height:44px;background:#e4e9d9;color:var(--ink);font-size:.85rem}
+.hero-map-switch summary::-webkit-details-marker{display:none}.hero-map-switch summary:hover{background:#d7e1ce}
+.hero-map-switch summary>span:last-child{margin-left:auto}.map-symbol{font:1.5rem/1 Georgia,serif}
+.hero-map-switch:not([open]) .when-map,.hero-map-switch[open] .when-photo,.hero-media:has(.hero-map-switch[open])>.field-portrait{display:none}
+.hero-map-switch[open] .atlas-sheet{max-width:505px}
+.giving-invite{display:grid;grid-template-columns:1.05fr 1fr;align-items:stretch;background:#173d32;color:#faf6e8;margin-block:clamp(20px,3.5vw,50px);overflow:hidden}
+.giving-invite>div{padding:clamp(24px,4vw,60px);align-self:center}.giving-invite h2{font:600 clamp(2rem,3.3vw,3.8rem)/1.04 Fraunces,Georgia,serif;max-width:16ch}.giving-invite p{max-width:42ch}
+.giving-invite .donate{color:#18392e;background:#f4d28e}.giving-invite .donate:hover{background:#ffe3ae}.giving-invite figure{position:relative;min-height:225px}.giving-invite img{position:absolute;width:100%;height:100%;object-fit:cover}
+.giving-context details{border-top:1px solid #b5c2b0;padding:10px 0 0}.giving-context details summary{min-height:32px}.giving-context details p{margin:5px 0 8px}
+.choice-hint{font-weight:400;color:var(--muted);font-size:.8rem;margin:0}
+.choice-field .program-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.program-choice{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:9px;border-radius:6px;padding:13px 10px}
+.program-choice strong,.program-choice small{display:block}.program-choice strong{line-height:1.25}.program-choice small{font-size:.72rem;font-weight:400;line-height:1.4;margin-top:4px;color:#516455}
+.program-choice:has(input:checked){box-shadow:inset 0 0 0 1px #33633e;background:#edf2e5}
+.request-summary{background:#edf2e7;border:1px solid #c6d2bd;border-radius:6px;padding:12px 16px}
+.request-summary>div,.request-summary dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.request-summary>div{align-items:center;border-bottom:1px solid #ced8c7;margin-bottom:7px}
+.request-summary button{padding:2px 0;min-height:34px;background:transparent;color:var(--green);text-decoration:underline;font-size:.8rem}
+.request-summary dl,.request-summary dd{margin:0}.request-summary dl>div{font-size:.83rem;padding:4px 0}.request-summary dt{color:#4b6052}.request-summary dd{text-align:right}
+.request-receipt{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(28px,6vw,100px);padding-block:clamp(32px,5vw,75px)}
+.receipt-check{display:grid;place-items:center;background:#dce9d5;width:44px;height:44px;border-radius:50%;font-size:1.35rem;margin-bottom:18px}.receipt-next{border-block:1px solid #bfcbb9;padding:16px 0;margin:18px 0 22px;max-width:54ch}.receipt-next h2{font-size:1.25rem}.receipt-next p{margin:0}
+.request-receipt figure img{width:100%;object-fit:cover;aspect-ratio:1.35}.request-receipt figcaption{margin-top:6px;font-size:.82rem;color:var(--muted)}
+@media(max-width:700px){.home-cover,.request-receipt{grid-template-columns:1fr}.home-cover{gap:18px}.field-portrait img{height:auto;aspect-ratio:1.72}.giving-invite{grid-template-columns:1fr}.giving-invite figure{min-height:0;aspect-ratio:2.45}.request-receipt figure img{aspect-ratio:1.9}.request-receipt .hero-actions{gap:12px}}
+@media(max-width:910px) and (min-width:701px),(max-width:460px){.choice-field .program-choices{grid-template-columns:1fr}.program-choice{flex-direction:row;align-items:center;padding:9px 12px}.program-choice small{margin-top:1px}}
+@media print{.giving-invite,.hero-map-switch summary{display:none}}
+.public-site .mast nav a[aria-current],.public-site .mobile-nav a[aria-current]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.42em}
+.photo-views{display:inline-flex;align-items:center;flex-wrap:wrap;gap:3px;margin:0 0 16px;padding:3px;background:#e6eadf;border:0;border-radius:9px}
+.photo-views legend{float:left;padding:6px 9px;font-size:.77rem}.photo-views label{display:inline-block;position:relative;cursor:pointer}
+.photo-views input{position:absolute;width:1px;height:1px;opacity:0;margin:0}.photo-views span{display:block;padding:8px 12px;min-height:36px;border-radius:6px;font-size:.82rem;color:#36513c}
+.photo-views input:checked+span{background:#255c43;color:white}.photo-views input:focus-visible+span{outline:3px solid #aa6523;outline-offset:2px}
+.repair-spread[data-view="before"] .repair-pair,.repair-spread[data-view="after"] .repair-pair{grid-template-columns:1fr;max-width:900px;margin-inline:auto}
+.repair-spread[data-view="before"] img,.repair-spread[data-view="after"] img{height:auto;aspect-ratio:auto}
+.repair-pair figcaption strong,.repair-pair figcaption span{display:block}.repair-pair figcaption span{font-size:.83rem;font-weight:400;color:#52624f}
+@media(max-width:540px){.repair-pair{grid-template-columns:1fr}.repair-pair img{aspect-ratio:1.8}.repair-pair figure+figure{margin-top:6px}.photo-views span{padding-inline:9px}}

@@ -4,13 +4,13 @@ const give=(from)=>'/contact?type=Donor&from='+encodeURIComponent(from);
 const heroes={about:'honiara-team',work:'field-officers',businesses:'workshop',university:'business-class',accountability:'field-officers'};
 const featured=program?features[slug]:null; %>
 <% if(slug==='home'||slug==='impact'){ %>
-  <section class="atlas-intro frame">
+  <section class="atlas-intro frame <%=slug==='home'?'home-cover':''%>">
     <div class="mission">
       <% const split=title.indexOf('. '); if(slug==='home'&&split>0){ %><h1><%=title.slice(0,split+1)%> <em><%=title.slice(split+2)%></em></h1><% }else{ %><h1><%=title%></h1><% } %>
       <p class="lead"><%=lead%></p>
       <div class="hero-actions"><a class="button donate" href="<%=give(slug)%>">Donate <span aria-hidden="true">↗</span></a><a class="text-cta" href="<%=slug==='home'?'#programs':'#records'%>"><%=slug==='home'?'Explore our work':'Read field reports'%> ↓</a></div>
     </div>
-    <%- include('atlas') %>
+    <% if(slug==='home'){ %><%- include('hero-media') %><% }else{ %><%- include('atlas') %><% } %>
   </section>
   <% if(slug==='home'){ %><section class="results-band" aria-label="Program results"><div class="frame results-inner">
     <div class="stat-source"><strong>Our reach</strong><small><%=records.length?'Approved field reports · '+records[0].day:'Founders’ program report · November 2026'%></small></div>
@@ -56,5 +56,5 @@ const featured=program?features[slug]:null; %>
 <% if(slug==='privacy'){ %><section class="frame field-reports"><h2>Your choices</h2><p>Newsletter updates are optional. A person shown in a field photo, or their guardian, can ask the team to withdraw it. Staff keep contact details and paper receipts in a private workspace.</p><a href="mailto:solomonriseandcare@gmail.com">Contact the Honiara office about your information</a></section><% } %>
 <% if(slug==='brand'){ %><section class="frame field-reports"><h2>Logo downloads</h2><div class="pathways"><% ['color','black','white'].forEach(v=>{ %><article><h3><%=v%></h3><a download href="/assets/srca-logo-full-<%=v%>.svg">Full logo (SVG)</a> · <a download href="/assets/srca-logo-icon-<%=v%>.svg">Icon (SVG)</a> · <a download href="/assets/srca-logo-full-<%=v%>-print.pdf">Print PDF</a></article><% }) %></div></section><% } %>
 <% const localStories=stories.filter(s=>!program||s.pillar_name===({education:'Education',water:'Basic Human Needs',jobs:'Job Creation'})[slug]); if(localStories.length){ %><section class="frame field-reports"><h2>Stories from the islands</h2><% localStories.forEach(s=>{ %><details class="panel"><summary><%=s.title%></summary><p><%=s.body%></p></details><% }) %></section><% } %>
-<% if(['water','education','jobs','about','impact','accountability','work'].includes(slug)){ %><section class="giving-line frame"><h2><%=featured?'Help this work continue.':'Support the work in the islands.'%></h2><a class="button donate" href="<%=give(slug)%>"><%=featured?featured.gift:'Donate'%> ↗</a></section><% } %>
+<% if(['water','education','jobs','about','impact','accountability','work'].includes(slug)){ %><%- include('giving-invitation',{featured,give}) %><% } %>
 <script src="/js/site.js" defer></script><%- include('../partials/footer') %>

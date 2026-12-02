@@ -47,7 +47,21 @@ if(inquiry){
     explanation.textContent=descriptions[selected]?.[1]||(changed?'Tell the Honiara team about your question or idea.':originalLead);
     inquiry.querySelector('[data-submit]').textContent=(['Donor','Institutional funder'].includes(selected)?'Send giving request':'Send inquiry')+' ↗';
   }
+  const summary=inquiry.querySelector('[data-request-summary]');
+  function updateSummary(){
+    const choices=name=>[...inquiry.querySelectorAll('input[name="'+name+'"]:checked')].map(input=>{
+      const label=input.closest('label');
+      return (label.querySelector('[data-choice-name]')||label).textContent.trim();
+    }).join(', ');
+    summary.querySelector('[data-summary-programs]').textContent=choices('pillar');
+    summary.querySelector('[data-summary-support]').textContent=choices('support');
+    summary.querySelector('[data-summary-giving-row]').hidden=inquiry.elements.giving.disabled;
+    summary.querySelector('[data-summary-giving]').textContent=inquiry.elements.giving.value;
+    summary.hidden=false;
+  }
+  inquiry.querySelector('[data-edit-choices]').addEventListener('click',()=>show(0,true));
   function show(target,moveFocus){
+    if(target===1) updateSummary();
     step=target;
     stages.forEach((stage,i)=>{stage.hidden=i!==step;});
     [...progress.children].forEach((node,i)=>{if(i===step)node.setAttribute('aria-current','step');else node.removeAttribute('aria-current');});
@@ -103,3 +117,16 @@ if((counts.length||heading)&&!matchMedia('(prefers-reduced-motion: reduce)').mat
   };
   document.head.append(script);
 }
+
+document.querySelectorAll('[data-comparison]').forEach(comparison=>{
+  const controls=comparison.querySelector('.photo-views');
+  const photos=comparison.querySelectorAll('[data-phase]');
+  function applyView(){
+    const view=controls.querySelector('input:checked').value;
+    comparison.dataset.view=view;
+    photos.forEach(photo=>{photo.hidden=view!=='both'&&photo.dataset.phase!==view;});
+  }
+  controls.addEventListener('change',applyView);
+  controls.hidden=false;
+  applyView();
+});
