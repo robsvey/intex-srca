@@ -1,9 +1,8 @@
 const pillarKeys = ["education", "water", "jobs"];
 const publicLinks = [
   ["about", "About"],
-  ["work", "Our Work"],
   ["impact", "Impact report"],
-  ["businesses", "Our Businesses"],
+  ["businesses", "Businesses"],
   ["accountability", "Accountability"],
 ];
 const publicPhotos = {
@@ -50,12 +49,13 @@ function publicPhoto(id, placement, owner = id) {
   const small = ASSETS[photo.key + "-small"];
   const sources = lowDataConnection() ? `src="${small}"` :
     `src="${small}" srcset="${small} 480w, ${ASSETS[photo.key]} ${photo.width}w" sizes="${sizes}"`;
-  const image = isDefault
+  const safeKey = {about:"shore-detail", jobs:"enterprise-detail"}[id];
+  const image = isDefault && safeKey ? brandImage(safeKey, "", {eager:!isCard, sizes}) : isDefault
     ? `<img width="${photo.width}" height="${photo.height}" ${sources} ${isCard ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" alt="${h(photo.alt)}">`
     : renderAsset(choice);
   if (!image) return "";
   if (isCard) return `<div class="pillarPhoto">${image}</div>`;
-  return `<figure class="programPhoto">${image}${isDefault ? `<figcaption>${h(photo.caption)}</figcaption>` : ""}</figure>`;
+  return `<figure class="programPhoto">${image}${isDefault && !safeKey ? `<figcaption>${h(photo.caption)}</figcaption>` : ""}</figure>`;
 }
 function photoCredits() {
   return heading("About", "Photo credits", "These photographs show places and everyday work in the Solomon Islands. Field stories and project results are identified separately.") +
@@ -63,10 +63,10 @@ function photoCredits() {
       const licenseUrl = photo.license === "CC BY-SA 4.0" ? "by-sa/4.0" : "by/2.0";
       return box(photo.caption, `<p>${h(photo.credit)}. Cropped and optimized for display. This version is available under the same license.</p><div class="photoSourceLinks"><a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(photo.source)}">Original photograph</a><a href="https://creativecommons.org/licenses/${licenseUrl}/">${h(photo.license)}</a></div>`);
     }).join("") +
-    box("SRCA field collection", "<p>The water tank, handwashing station and sample field images come from the materials SRCA shared for this team review.</p>");
+    box("SRCA field collection", "<p>Cropped details of the classroom, washing buckets, thatched roof and shore are from Penina Strong’s design handoff. The timber frame, water tank, handwashing station and sample field images come from the materials SRCA shared for this team review.</p>");
 }
 function pubHeader() {
-  return `<header class="pubhead"><div class="wrap">${link("home", logo())}<nav class="wideNav" aria-label="Main navigation">${publicLinks.map(([p, n]) => link(p, n, route[0] === p ? "active" : "")).join("")}</nav>${link("inquiry/Donor", '<span>Support<span class="partnerSuffix"> our work</span></span>', "primary partnerNav")}${btn("menu", icon("menu") + '<span class="sr">Menu</span>', "mobileMenu")}</div></header>`;
+  return `<header class="pubhead"><div class="wrap">${link("home", publicLogo(["home","impact"].includes(route[0]) ? "white" : "color"))}<nav class="wideNav" aria-label="Main navigation">${publicLinks.map(([p, n]) => link(p, n, route[0] === p ? "active" : "")).join("")}</nav>${link("inquiry/Donor", '<span>Support<span class="partnerSuffix"> our work</span></span>', "primary partnerNav")}${btn("menu", icon("menu") + '<span class="sr">Menu</span>', "mobileMenu")}</div></header>`;
 }
 actions.menu = () =>
   modal(
@@ -97,13 +97,13 @@ actions.setPeriod = (v) => {
   render();
 };
 function pillarCards() {
-  const counts = metrics();
+  const counts = Object.values(proofTotals());
   const labels = [
     ["student supported", "students supported"],
     ["station installed", "stations installed"],
     ["local employee", "local employees"],
   ];
-  return `<p class="muted">Figures below come from approved sample records through 1 December 2026.</p><div class="grid3 pillars">${pillarKeys.map((id, i) => link(id, publicPhoto(id, "card") + `<div class="pillarCopy"><h3>${h(pg(id).title)}</h3><p>${h(pg(id).body)}</p><div class="cardfoot">${counts[i]} ${labels[i][Number(counts[i]) === 1 ? 0 : 1]}</div></div>`, "card p" + i)).join("")}</div>`;
+  return `<p class="muted">Approved sample records · ${h(proofAsOf())}</p><div class="grid3 pillars">${pillarKeys.map((id, i) => link(id, publicPhoto(id, "card") + `<div class="pillarCopy"><h3>${h(pg(id).title)}</h3><p>${h(pg(id).body)}</p><div class="cardfoot">${counts[i]} ${labels[i][Number(counts[i]) === 1 ? 0 : 1]}</div></div>`, "card p" + i)).join("")}</div>`;
 }
 function pubHome() {
   return '<div class="homeIntro">' + donorIntro("home", "home", "Solomon Islands · Community development",
@@ -113,30 +113,18 @@ function pubHome() {
     link("map", "View impact map", "textLink") + '</div>' + pillarCards() + '</section></div>';
 }
 function numbers() {
-  return `<div class="stats light">${metrics()
+  return `<div class="stats light">${[...Object.values(proofTotals()), proofEligibleEntries().filter(e => e.project === "Food support").reduce((sum,e)=>sum+Number(e.people || 0),0)]
     .map((v, i) => `<div><b>${v}</b>${metricNames[i]}</div>`)
     .join(
       "",
-    )}</div><p class="muted">Approved sample records through 1 December 2026.</p>`;
+    )}</div><p class="muted">Approved sample records · ${h(proofAsOf())}</p>`;
 }
 function publicStories() {
   return db.storyConsent
     ? `<article class="feature">${stationStoryPhoto()}<div><small>Field story · illustrative</small><h2>${h(pg("story").title)}</h2><p>${h(pg("story").body)}</p>${link("story", "Read field story", "textLink")}</div></article>`
     : "";
 }
-const publicGeo = () =>
-  approved().filter(
-    (e) =>
-      (e.kind !== "Story" || (safePublicStory(e) && e.featured)) &&
-      [
-        "Installation",
-        "School payment",
-        "Monthly business metrics",
-        "People served",
-        "Visit",
-        "Story",
-      ].includes(e.kind),
-  );
+const publicGeo = () => proofEligibleEntries();
 function stationStoryPhoto(cl = "") {
   const choice = pg("story").asset;
   if (choice && choice !== "Default") return renderAsset(choice);
@@ -666,19 +654,8 @@ function publicView() {
     (route[0] === "home"
       ? "<main>" + pubHome() + homeLower() + "</main>"
       : `<main class="wrap inner">${publicBody()}${editablePage && !["story", "about", "impact", "businesses", "accountability", ...pillarKeys].includes(route[0]) ? renderAsset(page.asset) : ""}</main>`) +
-    `<footer><div class="wrap">${link("home", logo())}<nav aria-label="Footer">${[
-      ["brand-kit", "Brand kit"],
-      ["photo-credits", "Photo credits"],
-      ["map", "Impact map"],
-      ["board", "University projects"],
-      ["contact", "Contact"],
-      ["privacy", "Privacy"],
-      ["accountability", "Accountability"],
-    ]
-      .map(([p, n]) => link(p, n))
-      .join(
-        "",
-      )}</nav></div></footer><div class="printOnly"><img width="50" height="50" src="${ASSETS.mono}" alt=""><h1>Solomon Rise &amp; Care</h1><p>Funder brief · Sample reporting period ending 1 December 2026</p>${numbers()}<div class="pagebreak"><h2>Governance and reporting</h2>${publicContent(pg("funding")) ? "<h3>" + h(pg("funding").title) + "</h3><p>" + h(pg("funding").body) + "</p>" : ""}<p>SRCA staff review entries before including them in public results. Internal payment evidence stays private.</p>${db.documents
+    donorFooter() +
+    `<div class="printOnly"><img width="50" height="50" src="${ASSETS["srca-logo-icon-black"]}" alt=""><h1>Solomon Rise &amp; Care</h1><p>Funder brief · Approved sample records through ${h(proofAsOf())}</p>${numbers()}<div class="pagebreak"><h2>Governance and reporting</h2>${publicContent(pg("funding")) ? "<h3>" + h(pg("funding").title) + "</h3><p>" + h(pg("funding").body) + "</p>" : ""}<p>SRCA staff review entries before including them in public results. Internal payment evidence stays private.</p>${db.documents
       .filter((d) => !d.archived)
       .map((d) => "<h3>" + h(d.title) + "</h3><p>" + h(d.body) + "</p>")
       .join(

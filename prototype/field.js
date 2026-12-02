@@ -266,7 +266,8 @@ function syncEntries() {
         ? "Conflict"
         : "Pending review";
     if (e.status === "Conflict") e.base = base.id;
-    e.received = today;
+    e.syncedAt = new Date().toISOString();
+    e.received = e.syncedAt.slice(0,10);
     e.localCleanup = "Office receipt confirmed · device transfer copy cleared";
     e.queuedBytes = 0;
     delete e.transferred;
@@ -1007,6 +1008,8 @@ forms.fieldstep = () => {
     id: fieldDraft.id || uid(),
     officer: db.fieldUser,
     status: "On device",
+    createdAt: fieldDraft.createdAt || new Date().toISOString(),
+    recordedOffline: fieldDraft.recordedOffline ?? !db.online,
     reason: "",
     queuedBytes: (fieldDraft.bytes || 600) + (fieldDraft.paperBytes || 0),
   };

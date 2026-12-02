@@ -1,0 +1,131 @@
+/* The homepage map is drawn locally; its grid and pin labels remain legible without map tiles. */
+.nightHero { background: radial-gradient(ellipse at 75% 47%, var(--navy) 0%, var(--night) 78%); color: white; }
+.nightHeroInner { display: grid; grid-template-columns: minmax(0,.83fr) minmax(0,1.3fr); align-items: center; gap: 0; padding-block: clamp(32px,4.4vw,68px); }
+.nightHeroCopy { position:relative; z-index:1; padding-block: 10px; }
+.atlasKicker,.nightPeriod,.nightPlaceHead,.nightVerified,.atlasWorkDate { font-size: .77rem; line-height:1.5; }
+.atlasKicker { display:flex; gap:10px; align-items:center; color:var(--on-dark,#d9e4f2); font-weight:600; letter-spacing:.13em; text-transform:uppercase; }
+.atlasKicker i { width:26px; height:2px; background:var(--gold); }
+.nightHero h1 { color:white; font:800 clamp(3.6rem,5vw,5.3rem)/.99 var(--display,var(--font-head)); letter-spacing:-.052em; max-width:11ch; margin:21px 0; text-wrap: initial; }
+.nightHero h1 span { display:block; }
+.nightHeroCopy>p { max-width:37ch; line-height:1.65; font-size:clamp(.96rem,1.2vw,1.12rem); margin:0; color:var(--on-dark,#d9e4f2); }
+.nightNumbers { display:flex; align-items:stretch; gap:0; margin:30px 0 12px; }
+.nightNumbers>div { display:grid; align-content:start; gap:3px; padding:0 clamp(12px,1.7vw,25px); border-left:1px solid color-mix(in srgb,white 23%,transparent); }
+.nightNumbers>div:first-child { border:0; padding-left:0; }
+.nightNumbers strong { color:var(--gold); font:800 clamp(2.25rem,3.3vw,3.55rem)/1 var(--display,var(--font-head)); letter-spacing:-.045em; }
+.nightNumbers span { font-size:.82rem; color:white; }
+.nightPeriod { color:var(--on-dark-muted,#9fb3cc); }
+.nightMapPane { position:relative; min-width:0; }
+.atlasGraphic { width:100%; position:relative; aspect-ratio:800/560; isolation:isolate; }
+.atlasGraphic svg { width:100%; height:100%; display:block; overflow:visible; }
+.atlasGrid { fill:none; stroke:currentColor; opacity:.105; stroke-dasharray:2 7; }
+.atlasInset { fill:none; stroke:var(--on-dark-muted,#9fb3cc); stroke-opacity:.33; stroke-dasharray:4 5; }
+.atlasShelf { fill:none; stroke:var(--coastline,#2e6fb8); stroke-opacity:.20; stroke-width:6; stroke-linejoin:round; }
+.atlasLand { fill:var(--coastline,#2e6fb8); stroke:var(--on-dark-muted,#9fb3cc); stroke-width:.85; stroke-linejoin:round; }
+.atlasLandLabel { fill:var(--on-dark,#d9e4f2); font:600 14px var(--sans); paint-order:stroke; stroke:var(--navy); stroke-width:3px; stroke-linejoin:round; }
+.atlasOcean { fill:var(--on-dark-muted,#9fb3cc); font:500 12px var(--sans); letter-spacing:4px; }
+.atlasCompass { color:var(--on-dark-muted,#9fb3cc); fill:currentColor; text-anchor:middle; font:600 14px var(--sans); }
+.atlasPin { position:absolute; width:38px; height:38px; display:grid; place-items:center; transform:translate(-50%,-50%); padding:0; background:transparent; border:0; border-radius:50%; z-index:2; }
+.atlasPin span { display:block; width:var(--pin-size,13px); height:var(--pin-size,13px); background:var(--gold); border:2px solid var(--night); border-radius:50%; box-shadow:0 0 0 5px color-mix(in srgb,var(--gold) 29%,transparent); }
+.atlasPin:is(:hover,:focus-visible,[aria-pressed=true]) span { box-shadow:0 0 0 6px color-mix(in srgb,var(--gold) 46%,transparent),0 0 0 9px color-mix(in srgb,var(--gold) 16%,transparent); }
+.atlasPin:focus-visible { outline:2px solid var(--gold); outline-offset:0; }
+.atlasLight { background:var(--sky); color:var(--blue); }
+.atlasLight .atlasLand { fill:color-mix(in srgb,var(--gold) 23%,white); stroke:var(--navy); stroke-opacity:.5; }
+.atlasLight .atlasLandLabel { fill:var(--navy); stroke:var(--sky); }
+.atlasLight .atlasOcean,.atlasLight .atlasCompass { fill:var(--muted); }
+.atlasLight .atlasPin span { background:var(--blue); border-color:white; box-shadow:0 0 0 4px color-mix(in srgb,var(--blue) 22%,transparent); }
+.nightPlace { position:absolute; z-index:3; bottom:0; right:0; width:min(244px,90%); color:var(--ink); padding:13px 17px; background:white; border-left:3px solid var(--gold); border-radius:4px; box-shadow:0 8px 20px #071e3d38; }
+.nightPlaceHead { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.nightDismiss { width:30px; height:30px; min-height:30px; color:var(--navy); border:0; background:var(--sky); border-radius:50%; font-size:1.1rem; line-height:1; }
+.nightPlace h2 { margin:0 0 5px; font-size:1.35rem; text-wrap:initial; }
+.nightPlaceStats { display:flex; gap:4px 10px; flex-wrap:wrap; color:var(--muted); line-height:1.4; font-size:.76rem; }
+.nightPlaceStats b {color:var(--ink);}
+.nightPlaceLink { display:inline-flex; align-items:center; min-height:32px; font-size:.8rem; font-weight:700; }
+.atlasSection { padding-block:clamp(46px,5.8vw,88px); }
+.atlasSectionHead { display:flex; align-items:center; justify-content:space-between; gap:18px 30px; flex-wrap:wrap; margin-bottom:24px; }
+.atlasSection h2 { font:800 clamp(2rem,3.3vw,3.2rem)/1.06 var(--display,var(--font-head)); letter-spacing:-.042em; text-wrap:balance; }
+.nightVerified { color:var(--muted); display:inline-flex; gap:8px; align-items:center; }
+.nightVerified::before { content:""; background:var(--green); border-radius:50%; width:7px; height:7px; flex:none; }
+.nightCards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(12px,1.4vw,22px); }
+.nightCard.stat-card { position:relative; min-height:0; aspect-ratio: .88; display:flex; align-items:flex-end; background:var(--navy); border-radius:4px; overflow:hidden; }
+.nightCard .atlasPhoto,.nightCard picture,.nightCard .atlasPhoto img,.nightCard>img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.nightCard.stat-card::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,transparent 12%,color-mix(in srgb,var(--night) 28%,transparent) 38%,color-mix(in srgb,var(--night) 93%,transparent) 78%,var(--night)); }
+.nightCardBody { position:relative; z-index:1; padding:clamp(16px,2vw,28px); color:white; width:100%; }
+.nightCardBody strong { font:800 clamp(3.2rem,4.6vw,4.6rem)/.95 var(--display,var(--font-head)); letter-spacing:-.05em; }
+.nightCardBody h3 { font-size:clamp(1.1rem,1.5vw,1.48rem); color:white; margin:7px 0 4px; }
+.nightCardBody p { color:var(--on-dark,#d9e4f2); font-size:.86rem; margin:0 0 9px; }
+.nightCardBody .field-stamp { color:var(--gold); border-color:var(--gold); background:var(--night); white-space:normal; text-align:left; }
+.nightSnapshot { margin:18px 0 0; color:var(--muted); background:transparent; padding:0; border:0; font-size:.85rem; }
+.nightSnapshot summary { cursor:pointer; width:fit-content; padding:4px 0; }
+.nightSnapshot p { max-width:76ch; }
+.nightGiving { background:var(--sky); }
+.atlasPicker { display:flex; flex-wrap:wrap; gap:8px; }
+.atlasPicker .pill { border-radius:999px; padding:8px 16px; min-height:40px; line-height:1.2; font:600 .9rem var(--sans); color:var(--blue); background:transparent; border:1px solid var(--blue); }
+.atlasPicker .pill[aria-pressed=true] { background:var(--blue); color:white; }
+.atlasSpread { display:grid; align-items:stretch; grid-template-columns:1fr 1fr; background:white; }
+.atlasPhotoFrame { min-height:230px; position:relative; }
+.atlasPhotoFrame :is(picture,img) { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+.atlasSpreadText { padding:clamp(24px,4vw,57px); align-self:center; }
+.atlasSpreadText small { color:var(--muted); font-size:.75rem; letter-spacing:.06em; text-transform:uppercase; }
+.atlasSpreadText h3,.nightRoleBody h3 { font-size:clamp(1.5rem,2.3vw,2.25rem); letter-spacing:-.035em; }
+.atlasSpreadText p,.nightRoleBody p { font-size:1rem; color:var(--muted); line-height:1.65; max-width:53ch; }
+.atlasSpreadText .primary { background:var(--blue); border-color:var(--blue); color:white; }
+.nightAmount,.atlasWorkNumber strong { font:800 clamp(2.65rem,4vw,4rem)/1.15 var(--display,var(--font-head)); letter-spacing:-.05em; color:var(--blue); }
+.nightAmount { margin:10px 0; }
+.atlasWorkTabs { display:flex; gap:24px; border-bottom:1px solid var(--line); margin:0 0 22px; }
+.atlasTab { padding:10px 0; font-size:.96rem; font-weight:600; color:var(--muted); border:0; border-bottom:3px solid transparent; background:none; }
+.atlasTab[aria-pressed=true] { color:var(--navy); border-color:var(--blue); }
+.atlasTab.water[aria-pressed=true] { border-color:var(--water); }
+.atlasTab.jobs[aria-pressed=true] { border-color:var(--green); }
+.atlasWorkNumber { color:var(--muted); }
+.atlasSpreadText .atlasWorkDate { color:var(--muted); margin:2px 0 18px; font-size:.78rem; }
+.nightAside { color:var(--muted); font-size:.86rem; margin:20px 0 0; }
+.nightRole { background:var(--navy); color:white; }
+.nightRole .atlasSectionHead { justify-content:flex-start; }
+.nightRole :is(h2,h3),.nightRole p { color:white; }
+.nightRole .atlasPicker .pill { color:white; border-color:white; }
+.nightRole .atlasPicker .pill[aria-pressed=true] { color:var(--navy); background:white; }
+.nightRoleBody { display:flex; justify-content:space-between; align-items:center; gap:30px; padding:clamp(19px,3vw,34px); background:color-mix(in srgb,white 8%,var(--navy)); border-left:3px solid var(--gold); }
+.nightRoleBody p { margin:9px 0 0; color:var(--on-dark,#d9e4f2); }
+.nightRoleBody .primary { white-space:normal; text-align:center; }
+@media(max-width:850px){
+  .nightHeroInner {grid-template-columns: .86fr 1.14fr;}
+  .nightHero h1 { font-size:clamp(2.8rem,6.4vw,4rem); }
+  .nightCard.stat-card { aspect-ratio:.72; }
+  .nightCardBody {padding:15px;}
+  .atlasSpreadText {padding:24px;}
+}
+@media(max-width:680px){
+  .nightHeroInner { grid-template-columns:minmax(0,1fr); padding-block:31px 14px; }
+  .nightHero h1 { max-width:14ch; margin:16px 0 12px; font-size:clamp(2.9rem,9.5vw,3.65rem); }
+  .nightHeroCopy {padding:0;}
+  .nightHeroCopy>p { max-width:43ch; }
+  .nightNumbers { margin:20px 0 7px; }
+  .nightNumbers>div {padding:0 16px;}
+  .nightMapPane {margin-top:12px;}
+  .atlasLandLabel {font-size:20px;}
+  .atlasOcean {font-size:15px;letter-spacing:3px;}
+  .atlasPin {width:32px;height:32px;}
+  .nightPlace {position:relative; margin:0 0 10px auto; width:100%; }
+  .atlasSectionHead {align-items:flex-start; flex-direction:column; gap:12px; margin-bottom:18px;}
+  .nightCards,.atlasSpread {grid-template-columns:1fr;}
+  .nightCard.stat-card { aspect-ratio:1.45; min-height:226px; }
+  .nightCardBody { padding:20px; }
+  .nightCardBody .field-stamp {font-size:.73rem; margin-top:2px;}
+  .atlasSpreadText {padding:22px;}
+  .atlasPhotoFrame { min-height:0; aspect-ratio:1.85; }
+  .nightRoleBody { flex-direction:column; align-items:flex-start; gap:15px; }
+  .atlasPicker .pill {padding:8px 12px;}
+  .atlasWorkTabs {gap:20px;}
+}
+@media(max-width:390px){
+  .atlasOcean { letter-spacing:1px; }
+  .atlasLandLabel { font-size:19px; }
+  .nightNumbers span { font-size:.75rem; }
+}
+.nightPlacePeriod { display:block; margin:7px 0 0; font:400 .7rem/1.4 var(--sans); color:var(--muted); text-transform:none; letter-spacing:0; }
+.atlasGraphic svg { overflow:hidden; }
+.nightCards .nightCard { min-width:0; width:100%; }
+@media(max-width:680px) { .nightCards {grid-template-columns:minmax(0,1fr);} }
+.atlasMetric { display:inline-flex; width:fit-content; border:0; padding:0; color:inherit; background:transparent; line-height:1; }
+.atlasMetric:hover strong { text-decoration:underline dashed; text-decoration-thickness:1px; text-underline-offset:.12em; }
+.nightHero .atlasMetric:focus-visible {outline-color:var(--gold);}
