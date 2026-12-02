@@ -9,23 +9,49 @@ const atlasProvinces = {
   "Makira-Ulawa": [598, 419, -15, 30, "end"], "Rennell and Bellona": [461, 518, -15, 24, "end"],
   Temotu: [704, 430, 0, 42, "middle"],
 };
+// Offset the portraits from their province anchors so the coastlines remain visible.
+const atlasPortraitCenters = {
+  Western: [138,200], Guadalcanal: [349,375], Malaita: [602,184],
+  Choiseul: [145,61], Isabel: [327,96], Central: [432,216],
+  "Makira-Ulawa": [565,354], "Rennell and Bellona": [365,515], Temotu: [708,437],
+};
+function atlasProgramPhoto(place) {
+  if (place.education > 0) return ["field-officers", "Field officers"];
+  if (place.water > 0) return ["wash-installation", "Water installation"];
+  if (place.jobs > 0) return ["business-class", "Business training"];
+  return ["village-jetty", "Village waterfront"];
+}
+function atlasPortraitPin(place, selected) {
+  const [cx,cy] = atlasPortraitCenters[place.province];
+  const [photo] = atlasProgramPhoto(place);
+  return `<button type="button" class="atlasPhotoPin" data-act="atlasPlace" data-value="${h(place.province)}"
+    aria-label="View ${h(place.province)} province records" aria-pressed="${selected === place.province}" style="left:${cx/8}%;top:${cy/5.6}%">
+    <span class="atlasPortrait"><img src="${ASSETS["pin-"+photo]}" alt="" width="160" height="160" decoding="async"></span>
+    <span class="atlasPhotoName" aria-hidden="true">${h(place.province)}</span></button>`;
+}
 function nightMapGraphic({places, selected, action, light = false, program = ""}) {
   const atlasLabel = "Province locations on the Solomon Islands coastline";
   const pins = places.filter(p => atlasProvinces[p.province] && (!program || p[program] > 0));
-  const labels = Object.entries(atlasProvinces).map(([name, [x,y,dx,dy,anchor]]) =>
+  const pictured = new Set(light ? [] : pins.map(p => p.province));
+  const stems = light ? "" : pins.map(p => {
+    const [x,y] = atlasProvinces[p.province], [cx,cy] = atlasPortraitCenters[p.province];
+    return `<line pathLength="1" x1="${x}" y1="${y}" x2="${cx}" y2="${cy}"/><circle cx="${x}" cy="${y}" r="4.8"/>`;
+  }).join("");
+  const labels = Object.entries(atlasProvinces).filter(([name]) => !pictured.has(name)).map(([name, [x,y,dx,dy,anchor]]) =>
     `<text class="atlasLandLabel" x="${x+dx}" y="${y+dy}" text-anchor="${anchor}">${h(name)}</text>`).join("");
-  return `<div class="atlasGraphic ${light ? 'atlasLight' : ''}">
+  return `<div class="atlasGraphic ${light ? 'atlasLight' : 'atlasPhotoMap'}">
     <svg viewBox="0 0 800 560" role="img" aria-label="${atlasLabel}" preserveAspectRatio="xMidYMid meet">
       <g aria-hidden="true" class="atlasGrid"><path d="M0 25H800M0 199H800M0 373H800M0 547H800 M92 0V560M266 0V560M440 0V560M614 0V560M788 0V560"/></g>
       <rect class="atlasInset" x="643" y="359" width="145" height="149" rx="2"/>
       <path class="atlasShelf" d="${nightCoastline}"/><path class="atlasLand" d="${nightCoastline}"/>
-      <g aria-hidden="true">${labels}
+      <g class="atlasStems" aria-hidden="true">${stems}</g><g aria-hidden="true">${labels}
         <text x="53" y="406" class="atlasOcean">SOLOMON SEA</text>
         <text x="577" y="133" class="atlasOcean">PACIFIC OCEAN</text>
         <g class="atlasCompass" transform="translate(747 67)"><path d="M0 -16L5 7L0 3L-5 7Z"/><text y="-24">N</text></g>
       </g>
     </svg>
     ${pins.map(p => {
+      if (!light) return atlasPortraitPin(p, selected);
       const [x,y] = atlasProvinces[p.province];
       const measure = program ? p[program] : p.education + p.water + p.jobs;
       const size = light ? Math.min(27, 11 + 3 * Math.sqrt(measure)) : 13;
@@ -62,7 +88,9 @@ function homeDateLine() {
 }
 function homePlaceCard(place) {
   if (!place) return "";
-  return `<div class="nightPlace place-card" aria-live="polite"><div class="nightPlaceHead"><span>Province field records</span>${btn("atlasDismiss", '<span aria-hidden="true">×</span><span class="sr">Close place card</span>', "nightDismiss")}</div>
+  const [photo, caption] = atlasProgramPhoto(place);
+  return `<div class="nightPlace place-card" role="region" aria-label="${h(place.province)} province records"><div class="nightPlaceHead"><span>Province field records</span>${btn("atlasDismiss", '<span aria-hidden="true">×</span><span class="sr">Close place card</span>', "nightDismiss")}</div>
+    <div class="atlasPlacePhoto"><img src="${ASSETS[photo+"-small"]}" alt="${h(collectionPhotos[photo].alt)}" width="480" height="260"><small>SRCA collection · ${h(caption)}</small></div>
     <h2>${h(place.province)}</h2><div class="nightPlaceStats">${homePrograms.map(p => '<span><b>'+ h(place[p.id]) + '</b> ' + homeUnit(p,place[p.id]) + '</span>').join("")}</div>
     <small class="nightPlacePeriod">Sample · ${h(place.asOf)}</small>
     ${link("impact/" + encodeURIComponent(place.province), "Explore this place &rarr;", "nightPlaceLink")}</div>`;
@@ -121,12 +149,19 @@ function homeRolePanel() {
     ${homePicker("Your role",[["Donor","Donor"],["University","University"],["Business","Business or NGO"]],role,"atlasAudience")}</div>
     <div class="nightRoleBody"><div><h3>${title}</h3><p>${body}</p></div>${link("inquiry/"+role,label+" &rarr;","primary")}</div></div></section>`;
 }
-actions.atlasPlace = p => {atlasHomeState.province=p; render();};
+actions.atlasPlace = p => {
+  atlasHomeState.province = p;
+  render();
+  document.querySelector(".nightDismiss")?.focus({preventScroll:true});
+};
 actions.atlasDismiss = () => {
   const selected=atlasHomeState.province;
   atlasHomeState.province=undefined; render();
   [...document.querySelectorAll('[data-act="atlasPlace"]')].find(pin=>pin.dataset.value===selected)?.focus({preventScroll:true});
 };
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && event.target.closest?.(".nightPlace") && !document.querySelector("dialog[open]")) actions.atlasDismiss();
+});
 actions.atlasGift = id => {atlasHomeState.gift=id; render();};
 actions.atlasWork = id => {atlasHomeState.work=id; render();};
 actions.atlasAudience = id => {atlasHomeState.audience=id; render();};

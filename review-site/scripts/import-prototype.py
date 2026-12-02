@@ -8,8 +8,10 @@ root = Path(__file__).resolve().parents[1]
 prototype = root.parent / "prototype"
 page = (prototype / "SRCA-Review.html").read_text()
 assets = {}
-for suffix, media_type in [("webp", "image/webp"), ("jpg", "image/jpeg"), ("pdf", "application/pdf"), ("svg", "image/svg+xml"), ("woff2", "font/woff2")]:
+for suffix, media_type in [("webp", "image/webp"), ("js", "application/javascript"), ("jpg", "image/jpeg"), ("pdf", "application/pdf"), ("svg", "image/svg+xml"), ("woff2", "font/woff2")]:
     for file in sorted((prototype / "assets").glob("*." + suffix)):
+        if suffix == "js" and file.name != "gsap.min.js":
+            continue
         if suffix == "svg" and not file.name.startswith("srca-logo-"):
             continue
         data = file.read_bytes()

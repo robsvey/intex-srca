@@ -129,3 +129,38 @@
 .atlasMetric { display:inline-flex; width:fit-content; border:0; padding:0; color:inherit; background:transparent; line-height:1; }
 .atlasMetric:hover strong { text-decoration:underline dashed; text-decoration-thickness:1px; text-underline-offset:.12em; }
 .nightHero .atlasMetric:focus-visible {outline-color:var(--gold);}
+
+.atlasPhotoMap { container-type:inline-size; }
+.atlasStems line { stroke:var(--gold); stroke-width:1.25; opacity:.75; }
+.atlasStems circle { fill:var(--gold); stroke:var(--night); stroke-width:2; }
+.atlasPhotoPin {
+  --portrait-size:clamp(40px,10cqi,74px);
+  position:absolute; z-index:2; padding:0; width:max(44px,var(--portrait-size)); height:max(44px,var(--portrait-size));
+  display:grid; place-items:center; transform:translate(-50%,-50%); background:transparent; border:0; border-radius:50%; cursor:pointer;
+}
+.atlasPortrait {
+  display:block; width:var(--portrait-size); aspect-ratio:1; overflow:hidden; border:2px solid #fff;
+  border-radius:50%; background:var(--navy); box-shadow:0 0 0 3px #071e3dbb,0 3px 12px #0006;
+}
+.atlasPortrait img { display:block; width:100%; height:100%; object-fit:cover; border-radius:50%; }
+.atlasPhotoName {
+  position:absolute; top:calc(100% + 1px); left:50%; transform:translateX(-50%); white-space:nowrap;
+  padding:1px 6px; border-radius:3px; color:white; background:#071e3ded;
+  font:600 clamp(9px,1.9cqi,13px)/1.45 var(--sans); pointer-events:none;
+}
+.atlasPhotoPin:is(:hover,:focus-visible,[aria-pressed=true]) { z-index:3; }
+.atlasPhotoPin:is(:hover,:focus-visible,[aria-pressed=true]) .atlasPortrait { border-color:var(--gold); box-shadow:0 0 0 3px var(--night),0 0 0 5px #fcd1168a; }
+.atlasPhotoPin:focus-visible { outline:2px solid white; outline-offset:6px; }
+.nightHero .nightPlace {
+  position:relative; inset:auto; width:100%; margin:8px 0 12px; display:grid; align-content:center;
+  grid-template-columns:minmax(90px,30%) minmax(0,1fr); gap:4px 16px; padding:12px; text-align:left;
+}
+.nightPlace .atlasPlacePhoto { position:relative; grid-row:1/6; grid-column:1; align-self:stretch; min-height:112px; overflow:hidden; border-radius:2px; }
+.atlasPlacePhoto img { width:100%; height:100%; position:absolute; inset:0; object-fit:cover; }
+.atlasPlacePhoto small { position:absolute; bottom:0; left:0; right:0; padding:12px 6px 4px; background:linear-gradient(transparent,#071e3dee); color:white; font:500 .6rem/1.4 var(--sans); text-transform:none; letter-spacing:0; }
+.nightPlace .nightPlaceHead,.nightPlace h2,.nightPlace .nightPlaceStats,.nightPlace .nightPlacePeriod,.nightPlace .nightPlaceLink { grid-column:2; }
+.nightPlace .nightPlaceHead { grid-row:1; }
+@media(max-width:680px) {
+  .atlasPhotoMap { max-width:520px; margin-inline:auto; }
+  .nightHero .nightPlace { gap:2px 10px; }
+}

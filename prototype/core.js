@@ -51,7 +51,7 @@ const types = [
 const pages = {
   home: [
     "900 islands. One family at a time.",
-    "Every gold dot is a place where our field staff recorded results this year. Tap one.",
+    "Choose a photo on the map to explore approved field records from that province.",
   ],
   about: [
     "Rooted in the Solomon Islands",
@@ -627,6 +627,7 @@ function render() {
     );
     matching?.focus({ preventScroll: true });
   }
+  mountPublicMotion(main, render.lastScreen !== screen);
   render.lastScreen = screen;
   root.querySelectorAll("nav a").forEach((a) => {
     if (!a.hasAttribute("aria-current") && (a.matches(".active,.current") || a.hash === "#" + routeId()))
