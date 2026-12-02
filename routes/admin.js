@@ -230,9 +230,10 @@ router.post('/admin/milestones/:id/funding',admin,wrap(async(req,res)=>{
 router.get('/admin/annotations',read,wrap(async(req,res)=>{
   const {rows}=await db.query('SELECT a.*,s.first_name FROM team_annotation a JOIN staff s USING(staff_id) ORDER BY resolved,created_at DESC LIMIT 400');view(res,'annotations',{rows});
 }));
-router.post('/admin/annotations',read,wrap(async(req,res)=>{
+router.post('/admin/annotations',allowed('admin','editor','viewer','field'),wrap(async(req,res)=>{
   const path=text(req.body.path,220);
   if(!/^\/(?:[a-zA-Z0-9_-]+\/?)*$/.test(path))fail(400,'Invalid page path.');
+  if(req.user.role==='field'&&path!=='/field')fail(403,'Field notes can be added on the field notebook.');
   if(path.startsWith('/milestone/'))fail(400,'Annotate milestone screens in the side browser to keep the private link out of shared notes.');
   await db.query('INSERT INTO team_annotation(staff_id,pathname,element_label,note) VALUES($1,$2,$3,$4)',[req.user.id,path,text(req.body.element,160,false),text(req.body.note,3000)]);res.redirect(303,path);
 }));
@@ -241,6 +242,16 @@ router.get('/admin/operations',read,wrap(async(req,res)=>{
   const {rows:[stats]}=await db.query('SELECT now() db_time,(SELECT count(*) FROM mail_outbox WHERE sent_at IS NULL) waiting,(SELECT count(*) FROM entry_conflict WHERE NOT resolved) conflicts');
   const {rows:log}=await db.query('SELECT a.action,a.table_name,a.created_at,s.first_name FROM audit_log a JOIN staff s USING(staff_id) ORDER BY audit_id DESC LIMIT 25');
   view(res,'operations',{stats,log,ai:!!process.env.BEDROCK_MODEL_ID,mail:require('../lib/mail').enabled(),counts:metrics(await published())});
+}));
+router.post('/admin/operations/team-access',admin,wrap(async(req,res)=>{
+  const {first,last,email:address,role}=req.body;
+  if(!['field','viewer','editor'].includes(role))fail(400,'Choose a team access level.');
+  const password=crypto.randomBytes(20).toString('base64url');
+  await transaction(async c=>{
+    const staffId=await require('../lib/staff').createStaff(c,{address,first,last,role,password});
+    await audit(c,req.user.id,'create staff account','staff',staffId);
+  });
+  res.set('Cache-Control','private, no-store').render('workspace/staff-access',{title:'Teammate sign-in',address:email(address),password,role,privateCredential:true});
 }));
 router.post('/admin/operations/donor-update',write,wrap(async(req,res)=>{
   const {start,end}=req.body;

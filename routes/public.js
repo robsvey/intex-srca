@@ -4,13 +4,14 @@ const {rateLimit}=require('express-rate-limit');
 const {db,wrap,fail,text,id,email,uuid,transaction,tokenHash}=require('../lib/common');
 const {programs,pages,roleTypes}=require('../lib/site');
 const {published,metrics,lookups,pageCopy}=require('../lib/records');
+const editorial=require('../lib/editorial');
 const router=express.Router();
 const limit=rateLimit({windowMs:15*60e3,limit:18,standardHeaders:'draft-7',legacyHeaders:false});
 const paths={home:'/',work:'/work',water:'/work/water',education:'/work/education',jobs:'/work/jobs',about:'/about',impact:'/impact',accountability:'/accountability',businesses:'/businesses',partner:'/get-involved',contact:'/contact',university:'/university',privacy:'/privacy',brand:'/brand'};
 for(const [slug,path] of Object.entries(paths)){
   router.get(path,wrap(async(req,res)=>{
     const [copy,all]=await Promise.all([pageCopy(slug),['home','impact','accountability','education','water','jobs','businesses'].includes(slug)?published():[]]);
-    const province=typeof req.query.province==='string'?req.query.province:'';
+    const province=slug==='impact'&&typeof req.query.province==='string'?req.query.province:'';
     const records=province?all.filter(r=>r.province===province):all;
     const options=(slug==='contact')?await lookups():null;
     const calls=['contact','university'].includes(slug)?(await db.query('SELECT id,title,body FROM university_call WHERE open ORDER BY id DESC')).rows:[];
@@ -20,7 +21,7 @@ for(const [slug,path] of Object.entries(paths)){
       AND EXISTS(SELECT 1 FROM story_consent sc WHERE sc.story_id=s.story_id)
       AND NOT EXISTS(SELECT 1 FROM story_consent sc WHERE sc.story_id=s.story_id AND sc.consent_withdrawn_at IS NOT NULL) ORDER BY s.published_at DESC LIMIT 20`)).rows:[];
     const partners=slug==='about'?(await db.query('SELECT partner_name FROM partner WHERE show_publicly ORDER BY partner_name')).rows:[];
-    res.render('site/page',{slug,paths,title:copy?.title||pages[slug][0],lead:copy?.body||pages[slug][1],programs,records,mapProvinces:[...new Set(all.map(r=>r.province))],metrics:metrics(all),province,options,calls,businesses,partners,
+    res.render('site/page',{...editorial,publicPage:true,slug,paths,title:copy?.title||pages[slug][0],lead:copy?.body||pages[slug][1],programs,records,mapProvinces:[...new Set(all.map(r=>r.province))],metrics:metrics(all),province,options,calls,businesses,partners,
       stories,roleTypes,preselected:roleTypes.includes(req.query.type)?req.query.type:'Donor',call:String(req.query.call||''),requestId:crypto.randomUUID(),source:paths[req.query.from]||'/contact'});
   }));
 }
@@ -28,7 +29,7 @@ router.get('/businesses/:id',wrap(async(req,res)=>{
   const {rows:[business]}=await db.query('SELECT business_id,business_name,description,province,start_date,sustain_target_revenue FROM business WHERE business_id=$1 AND published',[id(req.params.id)]);
   if(!business)fail(404,'This profile is unavailable.');
   const reports=(await published()).filter(r=>r.business_id===business.business_id&&r.kind==='business_metrics');
-  res.render('site/business',{title:business.business_name,business,reports});
+  res.render('site/business',{publicPage:true,title:business.business_name,business,reports});
 }));
 router.get('/map',(req,res)=>res.redirect('/impact'));
 router.get('/partner',(req,res)=>res.redirect('/get-involved'));
@@ -40,7 +41,7 @@ router.post('/inquiries',limit,wrap(async(req,res)=>{
   const typesOfSupport=types(b.support),pillars=types(b.pillar);
   if(!roleTypes.includes(b.type)||b.consent!=='yes'||!typesOfSupport.length||!pillars.length) fail(400,'Choose an inquiry type, support type and pillar, and confirm permission to contact you.');
   const address=email(b.email), first=text(b.first,50), last=text(b.last,50), country=text(b.country,60), message=text(b.message,4500), key=uuid(b.requestId);
-  const org=text(b.organization,150,['Business','University','Institutional funder'].includes(b.type));
+  const org=text(b.organization||(b.type==='University'?b.university:null),150,['Business','University','Institutional funder'].includes(b.type));
   const university=text(b.university,150,b.type==='University'), program=text(b.program,150,b.type==='University');
   const giving=text(b.giving,30,['Donor','Institutional funder'].includes(b.type));
   const source=Object.values(paths).includes(b.source)?b.source:'/contact';
@@ -67,9 +68,9 @@ router.post('/inquiries',limit,wrap(async(req,res)=>{
     return n;
   });
   if(saved) require('../lib/assistant').triage(saved).catch(()=>{});
-  res.redirect(303,'/thanks');
+  res.redirect(303,['Donor','Institutional funder'].includes(b.type)?'/thanks?giving=1':'/thanks');
 }));
-router.get('/thanks',(req,res)=>res.render('message',{title:'Thank you for reaching out',message:'Your inquiry has been saved. The partnerships team will review it and follow up using the contact information you provided.'}));
+router.get('/thanks',(req,res)=>res.render('message',{title:req.query.giving==='1'?'Your giving request is in':'Thank you for reaching out',publicPage:true,message:'Your inquiry has been saved. The partnerships team will review it and follow up using the contact information you provided.'}));
 router.get('/milestone/:token',wrap(async(req,res)=>{
   const {rows:[team]}=await db.query("SELECT c.title FROM university_application a JOIN university_call c ON c.id=a.call_id WHERE token_hash=$1 AND decision='Approved' AND token_expires>now()",[tokenHash(req.params.token)]);
   if(!team)fail(404,'This team link is unavailable.');
