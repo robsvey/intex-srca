@@ -1,0 +1,94 @@
+"""Check the live schema or apply 004 through the existing Sydney Beanstalk instance."""
+import argparse
+import base64
+import json
+from pathlib import Path
+import subprocess
+import time
+
+REGION = 'ap-southeast-2'
+ACCOUNT = '243530875466'
+ROOT = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser()
+parser.add_argument('operation', choices=['check','apply'])
+parser.add_argument('--profile', default='intex-srca')
+args = parser.parse_args()
+
+def aws(*command):
+    output = subprocess.check_output(['aws', *command, '--profile', args.profile, '--region', REGION, '--output','json','--no-cli-pager'], text=True)
+    return json.loads(output)
+
+if aws('sts','get-caller-identity')['Account'] != ACCOUNT:
+    raise SystemExit('Select the Ready Set Build project before running this command.')
+env = aws('elasticbeanstalk','describe-environments','--environment-names','srca-prod')['Environments'][0]
+if env['ApplicationName'] != 'srca' or (args.operation == 'apply' and env['Status'] != 'Ready'):
+    raise SystemExit('Wait for srca-prod to be Ready.')
+instances = aws('elasticbeanstalk','describe-environment-resources','--environment-name','srca-prod')['EnvironmentResources']['Instances']
+database = aws('rds','describe-db-instances','--db-instance-identifier','srca-db')['DBInstances'][0]
+if database['PubliclyAccessible'] or not database['StorageEncrypted'] or database['DBInstanceStatus'] != 'available':
+    raise SystemExit('Unexpected RDS configuration.')
+host = database['Endpoint']['Address']
+if not host.endswith('.ap-southeast-2.rds.amazonaws.com'):
+    raise SystemExit('Unexpected database endpoint.')
+# Secrets are resolved only on the managed instance. SSM output contains schema observations.
+setup = """set -eu
+umask 077
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+export AWS_REGION=ap-southeast-2 AWS_DEFAULT_REGION=ap-southeast-2 PGDATABASE=srca PGPORT=5432 PGCONNECT_TIMEOUT=8
+export PGSSLMODE=verify-full
+export PGSSLROOTCERT="$tmpdir/ca.pem"
+command -v psql >/dev/null
+"""
+def embedded(data):
+    return base64.b64encode(data).decode('ascii')
+setup += "export PGHOST='"+host+"'\n"
+setup += "echo '"+embedded((ROOT/'infra/sydney-rds-ca.pem').read_bytes())+"' | base64 -d > \"$PGSSLROOTCERT\"\n"
+read_role = """export PGUSER=$(aws secretsmanager get-secret-value --secret-id srca/db/app-username --query SecretString --output text)
+export PGPASSWORD=$(aws secretsmanager get-secret-value --secret-id srca/db/app-password --query SecretString --output text)
+export PGOPTIONS='-c default_transaction_read_only=on'
+"""
+query = """psql -X -v ON_ERROR_STOP=1 -At <<'SQL'
+SELECT 'base_schema=' || (to_regclass('public.field_entry') IS NOT NULL);
+SELECT 'release_table=' || (to_regclass('public.srca_release') IS NOT NULL);
+SELECT 'field_columns=' || string_agg(column_name,',' ORDER BY ordinal_position) FROM information_schema.columns WHERE table_name='field_entry' AND table_schema='public';
+SELECT 'staff_columns=' || string_agg(column_name,',' ORDER BY ordinal_position) FROM information_schema.columns WHERE table_name='staff' AND table_schema='public';
+SELECT 'tables=' || string_agg(table_name,',' ORDER BY table_name) FROM information_schema.tables WHERE table_schema='public';
+SELECT 'lookup_pillars=' || count(*) FROM pillar;
+SQL
+"""
+if args.operation == 'check':
+    commands = setup + read_role + query
+else:
+    backups = aws('rds','describe-db-snapshots','--db-instance-identifier','srca-db','--snapshot-type','automated')['DBSnapshots']
+    if not any(s['Status']=='available' for s in backups):
+        raise SystemExit('No available automated RDS backup.')
+    sql = (ROOT/'db/migrations/004_production.sql').read_bytes()
+    commands = setup + """aws secretsmanager get-secret-value --secret-id srca/db/master --query SecretString --output text > "$tmpdir/master.json"
+export PGUSER=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["username"])' "$tmpdir/master.json")
+export PGPASSWORD=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["password"])' "$tmpdir/master.json")
+rm "$tmpdir/master.json"
+if [ "$(psql -XAtc "SELECT to_regclass('public.srca_release') IS NOT NULL")" = 't' ]; then
+  psql -XAtc "SELECT version FROM srca_release WHERE version='004_production'" | grep -Fx 004_production
+  exit 0
+fi
+export PGOPTIONS='-c lock_timeout=5s -c statement_timeout=60s'
+"""
+    commands += "echo '"+embedded(sql)+"' | base64 -d > \"$tmpdir/release.sql\"\n"
+    commands += """psql -X -v ON_ERROR_STOP=1 -q -f "$tmpdir/release.sql"
+psql -XAtc "SELECT version FROM srca_release WHERE version='004_production'"
+"""
+response = aws('ssm','send-command','--instance-ids',instances[0]['Id'],'--document-name','AWS-RunShellScript','--comment','SRCA production database '+args.operation,'--parameters',json.dumps({'commands':[commands]}))
+identifier = response['Command']['CommandId']
+for _ in range(65):
+    time.sleep(2)
+    result = aws('ssm','list-command-invocations','--command-id',identifier,'--details')['CommandInvocations']
+    if result and result[0]['Status'] not in ('Pending','InProgress','Delayed'):
+        invocation = result[0]
+        for item in invocation.get('CommandPlugins',[]):
+            print(item.get('Output','').strip())
+        if invocation['Status'] != 'Success':
+            raise SystemExit('Database operation '+invocation['Status'])
+        break
+else:
+    raise SystemExit('SSM is still running. Check invocation '+identifier)

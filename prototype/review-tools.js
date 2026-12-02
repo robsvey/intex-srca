@@ -6,6 +6,10 @@ function initReviewData() {
     [home.title, home.body] = pages.home;
     Object.assign(home.versions[0], {title:home.title, body:home.body});
   }
+  if (home?.versions?.length === 1 && home.body === "Every gold dot is a place where our field staff recorded results this year. Tap one.") {
+    home.body = pages.home[1];
+    home.versions[0].body = home.body;
+  }
   const [title, body] = pages.impact;
   db.content.impact ||= {title, body, versions: [{title, body, date: "2026-12-01"}]};
   initWalkthrough();

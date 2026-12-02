@@ -5,17 +5,27 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "dev": "node --watch index.js"
+    "dev": "node --watch index.js",
+    "staff:create": "node scripts/provision-staff.js",
+    "test": "sh scripts/test-release.sh"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1184.0",
+    "@aws-sdk/client-sesv2": "^3.1184.0",
+    "bcryptjs": "^3.0.3",
+    "compression": "^1.8.2",
     "connect-pg-simple": "^10.0.0",
     "dotenv": "^16.4.5",
     "ejs": "^3.1.10",
-    "express": "^4.21.2",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.5",
     "express-session": "^1.18.1",
-    "pg": "^8.13.1"
+    "helmet": "^8.3.0",
+    "otpauth": "^9.6.0",
+    "pg": "^8.13.1",
+    "sharp": "^0.35.6"
   }
 }

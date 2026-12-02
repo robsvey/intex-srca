@@ -1,6 +1,3 @@
-  </main>
-  <footer class="site-footer">
-    <p>&copy; <%= new Date().getFullYear() %> Solomon Rise and Care</p>
-  </footer>
-</body>
-</html>
+</main><footer class="site-foot"><div class="frame foot-grid"><div><a href="/"><img src="/assets/srca-logo-full-white.svg" alt="Solomon Rise & Care" width="184" height="58"></a><p>Honiara, Solomon Islands</p></div><div><strong>Our association</strong><a href="/about">About us</a><a href="/businesses">Our businesses</a><a href="/university">University projects</a><a href="/brand">Brand resources</a></div><div><strong>Get in touch</strong><a href="/contact">Contact the team</a><a href="/privacy">Privacy & consent</a><a href="/field">Field app</a><a href="/admin">Staff workspace</a></div></div></footer>
+<% if (typeof user!=='undefined' && user && user.role!=='field') { %><aside class="annotate"><button type="button" id="mark-page">Annotate this page</button><dialog id="note-dialog"><form method="post" action="/admin/annotations"><h2>Leave an annotation</h2><input type="hidden" name="path"><label>Selected area<input name="element" maxlength="160"></label><label>Your note<textarea required name="note" maxlength="3000" rows="4"></textarea></label><button>Save annotation</button><button type="button" data-cancel>Cancel</button></form></dialog></aside><script src="/js/annotations.js" defer></script><% } %>
+</body></html>
