@@ -50,6 +50,15 @@ test('public pages render, classroom field data stays private, sensitive routes 
   }
   assert.equal((await request('/admin/export/crm',{cookie:viewer.cookie})).status,403);
 });
+test('triage keeps private messages local and gives uncertain cases to staff',async()=>{
+  const {signals,reviewSuggestion}=require('../lib/assistant');
+  const data=signals({inquiry_type:'Donor',pillars:[],support:['Funding'],message:'Can the school contact private.person@example.test about tuition?'});
+  assert.doesNotMatch(JSON.stringify(data),/private.person|example.test|tuition/);
+  const guess=await reviewSuggestion(data);
+  assert.equal(guess.source,'rules');assert.equal(guess.model.pillar,'Education');
+  const ambiguous=await reviewSuggestion({...data,topics:['education','water']});
+  assert.deepEqual(ambiguous,{source:'manual',model:null});
+});
 test('inquiries deduplicate on retry and generate human-editable CRM work',async()=>{
   const {rows:[pillar]}=await db.query('SELECT pillar_id FROM pillar LIMIT 1');
   const {rows:[support]}=await db.query('SELECT support_type_id FROM support_type LIMIT 1');
