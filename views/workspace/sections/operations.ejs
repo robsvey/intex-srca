@@ -1,0 +1,31 @@
+<div class="ops-grid">
+  <section class="surface">
+    <div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'signal'}) %></span><h2>Service status</h2></div>
+    <dl class="status-list">
+      <div><dt>Database<small>PostgreSQL</small></dt><dd><%- include('../pill',{label:'Connected'}) %></dd></div>
+      <div><dt>Email delivery<small><%=stats.waiting%> messages waiting</small></dt><dd><%- include('../pill',{label:mail?'Enabled':'Paused'}) %></dd></div>
+      <div><dt>Drafting assistant<small>Donor correspondence</small></dt><dd><%- include('../pill',{label:ai?'Configured':'Manual drafting'}) %></dd></div>
+      <div><dt>Field sync<small>Conflicting field edits</small></dt><dd><% if(Number(stats.conflicts)>0){ %><a href="/admin/field#conflicts"><%=stats.conflicts%> unresolved →</a><% }else{ %><%- include('../pill',{label:'No conflicts'}) %><% } %></dd></div>
+    </dl>
+    <p class="surface-foot">Checked <%=office.day.format(stats.db_time)%> at <%=office.time.format(stats.db_time)%> · Honiara</p>
+  </section>
+  <section class="surface donor-panel"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'report'}) %></span><h2>Donor update</h2></div>
+    <div class="inset"><p>These totals cover all published reports. Choose a date range for your donor worksheet.</p>
+    <dl class="mini-stats"><% ['School-fee payments','Water installations','Employees reported'].forEach((label,i)=>{ %><div><dd><%=counts[i]%></dd><dt><%=label%></dt></div><% }) %></dl>
+    <a class="text-link" href="/impact">View the public records →</a>
+    <% if(edit){ %><form class="report-form" method="post" action="/admin/operations/donor-update">
+      <div class="pair"><label>From<input type="date" name="start" required></label><label>Through<input type="date" name="end" required></label></div>
+      <button>Prepare donor update <span aria-hidden="true">→</span></button></form><% } %>
+    </div>
+  </section>
+</div>
+<% if(user.role==='admin'){ %><details class="surface action-disclosure" id="team-access">
+  <summary><span class="tile-icon"><%- include('../icon',{name:'people'}) %></span><span><strong>Team access</strong><small>Create an individual sign-in for a teammate.</small></span></summary>
+  <form class="inset" method="post" action="/admin/operations/team-access"><div class="pair"><label>First name<input name="first" maxlength="50" required></label><label>Last name<input name="last" maxlength="50" required></label></div>
+    <div class="pair"><label>Email address<input type="email" name="email" maxlength="255" required></label>
+    <label>Access level<select name="role"><option value="viewer">Office viewer · read and annotate</option><option value="editor">Editor · edit and use both workspaces</option><option value="field">Field officer · use the notebook</option></select></label></div>
+    <button>Create individual sign-in</button>
+  </form></details><% } %>
+<section class="surface"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'log'}) %></span><h2>Recent audit activity</h2><small class="push">Honiara time</small></div>
+  <%- include('../activity') %>
+</section>

@@ -99,6 +99,9 @@ test('inquiries deduplicate on retry and generate human-editable CRM work',async
   for(let i=0;i<2;i++)assert.equal((await request('/inquiries',{method:'POST',form})).status,303);
   const result=await db.query('SELECT inquiry_id FROM inquiry WHERE client_uuid=$1',[form.requestId]);assert.equal(result.rowCount,1);
   const id=result.rows[0].inquiry_id;
+  const contactLink='href="/admin/crm/'+id+'"';
+  assert.ok((await (await request('/admin/crm?q=QC%40example.net&type=Donor',{cookie:admin.cookie})).text()).includes(contactLink));
+  assert.ok(!(await (await request('/admin/crm?q=QC%40example.net&type=University',{cookie:admin.cookie})).text()).includes(contactLink));
   assert.equal((await request('/admin/crm/'+id,{cookie:admin.cookie})).status,200);
   assert.equal((await request('/admin/crm/'+id,{method:'POST',cookie:admin.cookie,form:{action:'note',note:'Follow up next week'}})).status,303);
   assert.match(await (await request('/admin/crm/'+id,{cookie:admin.cookie})).text(),/Follow up next week/);
@@ -114,11 +117,17 @@ test('ten visits with photos survive replay and publish only with separate revie
   const {rows:[record]}=await db.query('SELECT f.field_entry_id id,f.version,p.photo_id FROM field_entry f JOIN photo p USING(field_entry_id) WHERE f.recorded_by=$1 AND f.entry_type=$2 LIMIT 1',[field.id,'story']);photo=record.photo_id;
   const {rows:[story]}=await db.query('SELECT story_id FROM story WHERE field_entry_id=$1',[record.id]);
   const storyPath='/admin/stories/'+story.story_id;
+  const decisionForm='action="/admin/field/'+record.id+'"';
+  const fieldQueue=async queue=>(await request('/admin/field?queue='+queue,{cookie:admin.cookie})).text();
+  assert.ok((await fieldQueue('pending')).includes(decisionForm));
+  assert.ok(!(await fieldQueue('public')).includes(decisionForm));
   const storyForm={action:'publish',title:'Approved story headline',body:'Public story copy.'};
   assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:storyForm})).status,409);
   assert.equal((await request('/media/'+photo)).status,404);
   assert.equal((await request('/admin/field/'+record.id,{method:'POST',cookie:admin.cookie,form:{status:'approved',version:record.version,publish:'yes',summary:'Verified public visit'}})).status,303);
   assert.equal((await request('/media/'+photo)).status,404);
+  assert.ok((await fieldQueue('public')).includes(decisionForm));
+  assert.ok(!(await fieldQueue('pending')).includes(decisionForm));
   assert.equal((await request('/admin/consent/'+photo,{method:'POST',cookie:admin.cookie,form:{action:'verify'}})).status,303);
   assert.equal((await request('/media/'+photo)).status,200);
   assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:storyForm})).status,303);

@@ -1,0 +1,10 @@
+<% if (typeof user!=='undefined' && user && typeof privateCredential==='undefined' && (user.role!=='field'||typeof fieldPage!=='undefined')) { %>
+<aside class="annotate"><button type="button" id="mark-page" aria-haspopup="dialog">Annotate this page</button>
+<dialog id="note-dialog" aria-labelledby="note-heading"><form method="post" action="/admin/annotations">
+  <h2 id="note-heading">Leave an annotation</h2>
+  <input type="hidden" name="path" <% if(typeof annotationPath!=='undefined'){ %>value="<%=annotationPath%>"<% } %>>
+  <label>Selected area<input name="element" maxlength="160"></label>
+  <label>Your note<textarea required name="note" maxlength="3000" rows="4"></textarea></label>
+  <div class="actions"><button>Save annotation</button><button type="button" data-cancel>Cancel</button></div>
+</form></dialog></aside><script src="/js/annotations.js" defer></script>
+<% } %>

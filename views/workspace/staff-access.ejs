@@ -1,4 +1,4 @@
-<%- include('../partials/header') %>
-<section class="frame workspace narrow"><h1>Teammate sign-in</h1><p>Share these details privately with your teammate. The password is displayed once.</p>
+<%- include('start',{section:'operations',detail:'Teammate sign-in'}) %>
+<section class="surface inset receipt"><h1>Teammate sign-in</h1><p>Share these details privately with your teammate. The password is displayed once.</p>
 <dl><dt>Email</dt><dd><%=address%></dd><dt>Password</dt><dd><code class="secret"><%=password%></code></dd><dt>Sign-in page</dt><dd><a href="<%=role==='field'?'/field':'/admin'%>"><%=role==='field'?'Field notebook':'Staff workspace'%></a></dd></dl>
-<a href="/admin/operations">Back to operations</a></section><%- include('../partials/footer') %>
+<a href="/admin/operations">Back to operations</a></section><%- include('end') %>
