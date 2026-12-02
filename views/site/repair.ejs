@@ -1,0 +1,8 @@
+<section class="repair-spread frame">
+  <div class="spread-heading"><h2>A home, before and after repair.</h2><p>Alongside water installations, SRCA’s crews work on family homes. These two photographs from the team show the change in the walls, roof and entrance.</p></div>
+  <div class="repair-pair">
+    <% [['repair-before','Before repair'],['repair-after','After repair']].forEach(([key,caption])=>{ %>
+      <figure><a href="/assets/<%=key%>.webp" aria-label="Open full-size photograph: <%=caption%>"><%- include('photo',{key}) %></a><figcaption><%=caption%></figcaption></figure>
+    <% }) %>
+  </div>
+</section>

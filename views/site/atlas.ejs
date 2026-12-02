@@ -1,0 +1,21 @@
+<section class="photo-atlas" aria-label="Interactive program map" data-atlas>
+  <div class="atlas-sheet">
+    <img class="coastline" src="/css/atlas.svg" width="800" height="560" alt="Map of the Solomon Islands">
+    <% atlasStops.forEach((stop,i)=>{ %>
+      <a class="map-stop stop-<%=i%>" style="--x:<%=stop.x%>%;--y:<%=stop.y%>%" href="<%=paths[stop.slug]%>" aria-label="<%=stop.province%>: <%=stop.title%>" data-stop="<%=i%>">
+        <span class="pin-photo"><img src="/assets/<%=stop.photo%>-small.webp" alt="" width="68" height="68"></span>
+        <span class="pin-name"><%=stop.province%></span>
+      </a>
+    <% }) %>
+  </div>
+  <div class="atlas-legend"><span class="locator" aria-hidden="true">⌖</span> Illustrative photo locations</div>
+  <div class="map-reader" aria-live="polite" aria-atomic="true">
+    <% atlasStops.forEach((stop,i)=>{ %>
+      <article data-place="<%=i%>" <%=i?'hidden':''%>>
+        <img src="/assets/<%=stop.photo%>-small.webp" alt="<%=photos[stop.photo]%>" width="120" height="90">
+        <div><h2><%=stop.title%></h2><p><%=stop.body%></p><a href="<%=paths[stop.slug]%>"><%=stop.link%> <span aria-hidden="true">↗</span></a></div>
+      </article>
+    <% }) %>
+  </div>
+  <% if(mapProvinces.length){ %><div class="verified-places"><strong>Published locations</strong> <% mapProvinces.filter(Boolean).forEach(province=>{ %><a href="/impact?province=<%=encodeURIComponent(province)%>#records"><%=province%></a> <% }) %></div><% } %>
+</section>

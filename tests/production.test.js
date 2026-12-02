@@ -50,6 +50,38 @@ test('public pages render, classroom field data stays private, sensitive routes 
   }
   assert.equal((await request('/admin/export/crm',{cookie:viewer.cookie})).status,403);
 });
+test('team review accepts a valid staff password and re-enabling MFA closes password-only access',async()=>{
+  const previous=process.env.STAFF_MFA_REQUIRED;
+  try{
+    process.env.STAFF_MFA_REQUIRED='false';
+    const signIn=(role,pw,next)=>request('/login',{method:'POST',form:{email:role+'@sr-ca.example',password:pw,next}});
+    assert.equal((await signIn('admin','incorrect','/admin')).status,401);
+    const officer=await signIn('field',password,'/admin');
+    assert.equal(officer.headers.get('location'),'/field');
+    const staff=await signIn('admin',password,'/admin/annotations');
+    assert.equal(staff.status,303);assert.equal(staff.headers.get('location'),'/admin/annotations');
+    const cookie=staff.headers.get('set-cookie').split(';')[0];
+    assert.equal((await request('/admin/annotations',{cookie})).status,200);
+    process.env.STAFF_MFA_REQUIRED='true';
+    assert.equal((await request('/admin/annotations',{cookie})).status,302);
+  }finally{if(previous===undefined)delete process.env.STAFF_MFA_REQUIRED;else process.env.STAFF_MFA_REQUIRED=previous;}
+});
+test('administrators can issue individual review logins and field officers can annotate the notebook',async()=>{
+  const path='/admin/operations/team-access';
+  const form={first:'Team',last:'Review',email:'reviewer@srca.example',role:'field'};
+  assert.equal((await request(path,{method:'POST',cookie:viewer.cookie,form})).status,403);
+  assert.equal((await request(path,{method:'POST',cookie:admin.cookie,form:{...form,role:'admin'}})).status,400);
+  const created=await request(path,{method:'POST',cookie:admin.cookie,form});
+  assert.equal(created.status,200);assert.match(created.headers.get('cache-control'),/no-store/);
+  const issued=(await created.text()).match(/class="secret">([^<]+)/)[1];
+  const {rows:[u]}=await db.query('SELECT password_hash FROM staff WHERE email=$1',[form.email]);
+  assert.ok(await bcrypt.compare(issued,u.password_hash));
+  assert.equal((await request(path,{method:'POST',cookie:admin.cookie,form})).status,409);
+  const note={path:'/field',element:'Queue',note:'Show when the last sync finished.'};
+  assert.equal((await request('/admin/annotations',{method:'POST',cookie:field.cookie,form:note})).status,303);
+  assert.equal((await request('/admin/annotations',{method:'POST',cookie:field.cookie,form:{...note,path:'/admin'}})).status,403);
+  assert.equal((await request('/admin/annotations',{cookie:field.cookie})).status,403);
+});
 test('triage keeps private messages local and gives uncertain cases to staff',async()=>{
   const {signals,reviewSuggestion}=require('../lib/assistant');
   const data=signals({inquiry_type:'Donor',pillars:[],support:['Funding'],message:'Can the school contact private.person@example.test about tuition?'});

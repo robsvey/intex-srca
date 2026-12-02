@@ -1,0 +1,1 @@
+<img src="/assets/<%=key%>-small.webp" srcset="/assets/<%=key%>-small.webp 480w, /assets/<%=key%>.webp <%=key==='station-work'||key==='family-washing'?640:900%>w" sizes="<%=typeof size==='string'?size:'(max-width: 760px) 94vw, 48vw'%>" width="900" height="600" alt="<%=photos[key]%>" loading="<%=typeof eager!=='undefined'&&eager?'eager':'lazy'%>" decoding="async">
