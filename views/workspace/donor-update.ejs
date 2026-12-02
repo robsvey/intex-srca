@@ -1,0 +1,17 @@
+<%- include('../partials/header') %>
+<section class="frame workspace narrow"><%- include('nav') %>
+<h1>Donor update draft</h1><p><%=start%> – <%=end%></p>
+<% if(!entries.length){ %><p class="empty">No public field reports fall in this period.</p>
+<% }else{ %>
+<label>Opening paragraph<textarea rows="4"><%=intro%></textarea></label>
+<h2>Verified field reports</h2>
+<% entries.forEach(entry=>{ %>
+<article class="panel"><h3><%=entry.target%></h3><p><%=entry.summary||entry.kind.replaceAll('_',' ')%></p>
+<% if(entry.people_served!=null){ %><p>People served: <%=entry.people_served%></p><% } %>
+<% if(entry.employees!=null){ %><p>Employees reported: <%=entry.employees%></p><% } %>
+<a href="/impact#entry-<%=entry.id%>">Source field report · <%=entry.day%></a></article>
+<% }); %>
+<% if(stories.length){ %><h2>Stories cleared for publication</h2><% stories.forEach(s=>{ %><article class="panel"><h3><%=s.title%></h3><p><%=s.body%></p><a href="/impact#entry-<%=s.field_entry_id%>">Source field report</a></article><% }); } %>
+<p>Review the wording, figures and source links before sharing.</p><button type="button" data-print>Print draft</button>
+<% } %><p><a href="/admin/operations">Back to operations</a></p></section>
+<%- include('../partials/footer') %>

@@ -58,7 +58,12 @@ SELECT 'lookup_pillars=' || count(*) FROM pillar;
 SQL
 """
 if args.operation == 'check':
-    commands = setup + read_role + query
+    commands = setup + read_role + query + """if [ "$(psql -XAtc "SELECT to_regclass('public.srca_release') IS NOT NULL")" = 't' ]; then
+  psql -XAtc "SELECT 'release=' || version FROM srca_release"
+  psql -XAtc "SELECT 'runtime_table_grants=' || bool_and(has_table_privilege(current_user,name,'SELECT,INSERT,UPDATE')) FROM unnest(ARRAY['staff','inquiry','photo','field_entry','team_annotation','mail_outbox','field_upload_part']) name"
+fi
+aws secretsmanager get-secret-value --secret-id srca/app/session-secret --query SecretString --output text | python3 -c 'import sys; print("Session key sufficient:",len(sys.stdin.read().strip())>=32)'
+"""
 else:
     backups = aws('rds','describe-db-snapshots','--db-instance-identifier','srca-db','--snapshot-type','automated')['DBSnapshots']
     if not any(s['Status']=='available' for s in backups):

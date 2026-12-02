@@ -65,19 +65,29 @@ test('inquiries deduplicate on retry and generate human-editable CRM work',async
 test('ten visits with photos survive replay and publish only with separate reviews',async()=>{
   const {rows:[p]}=await db.query('SELECT project_id,pillar_id FROM project LIMIT 1');
   for(let i=0;i<10;i++){
-    const data={clientId:crypto.randomUUID(),mutationId:crypto.randomUUID(),staffId:field.id,kind:'visit',day:'2026-12-01',village:'Testing locality',
-      project:p.project_id,pillar:p.pillar_id,note:'Internal integration test',photos:[{id:crypto.randomUUID(),data:jpeg,kind:'public',signed:true,signature,people:[{name:'Test person',minor:true,guardian:'Test guardian'}]}]};
+    const data={clientId:crypto.randomUUID(),mutationId:crypto.randomUUID(),staffId:field.id,kind:i===0?'story':'visit',day:'2026-12-01',village:'Testing locality',
+      project:p.project_id,pillar:p.pillar_id,note:'Internal integration test',photos:[{id:crypto.randomUUID(),data:jpeg,kind:'public',signed:true,storyPermission:i===0,signature,people:[{name:'Test person',minor:true,guardian:'Test guardian'}]}]};
     for(let n=0;n<2;n++){const r=await request('/api/field/sync',{method:'POST',cookie:field.cookie,body:data});assert.equal(r.status,200,await r.text());}
   }
   const counted=await db.query('SELECT count(*)::int n FROM photo p JOIN field_entry f USING(field_entry_id) WHERE recorded_by=$1',[field.id]);assert.equal(counted.rows[0].n,10);
-  const {rows:[record]}=await db.query('SELECT f.field_entry_id id,f.version,p.photo_id FROM field_entry f JOIN photo p USING(field_entry_id) WHERE f.recorded_by=$1 LIMIT 1',[field.id]);photo=record.photo_id;
+  const {rows:[record]}=await db.query('SELECT f.field_entry_id id,f.version,p.photo_id FROM field_entry f JOIN photo p USING(field_entry_id) WHERE f.recorded_by=$1 AND f.entry_type=$2 LIMIT 1',[field.id,'story']);photo=record.photo_id;
+  const {rows:[story]}=await db.query('SELECT story_id FROM story WHERE field_entry_id=$1',[record.id]);
+  const storyPath='/admin/stories/'+story.story_id;
+  const storyForm={action:'publish',title:'Approved story headline',body:'Public story copy.'};
+  assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:storyForm})).status,409);
   assert.equal((await request('/media/'+photo)).status,404);
   assert.equal((await request('/admin/field/'+record.id,{method:'POST',cookie:admin.cookie,form:{status:'approved',version:record.version,publish:'yes',summary:'Verified public visit'}})).status,303);
   assert.equal((await request('/media/'+photo)).status,404);
   assert.equal((await request('/admin/consent/'+photo,{method:'POST',cookie:admin.cookie,form:{action:'verify'}})).status,303);
   assert.equal((await request('/media/'+photo)).status,200);
-  assert.match(await (await request('/impact')).text(),/Verified public visit/);
+  assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:storyForm})).status,303);
+  const publicPage=await (await request('/impact')).text();
+  assert.match(publicPage,/Verified public visit/);assert.match(publicPage,/Approved story headline/);
+  const draft=await request('/admin/operations/donor-update',{method:'POST',cookie:admin.cookie,form:{start:'2026-12-01',end:'2026-12-31'}});
+  assert.equal(draft.status,200);assert.match(await draft.text(),new RegExp('/impact#entry-'+record.id));
   assert.equal((await request('/admin/consent/'+photo,{method:'POST',cookie:admin.cookie,form:{action:'withdraw'}})).status,303);
+  assert.doesNotMatch(await (await request('/impact')).text(),/Approved story headline/);
+  assert.equal((await request('/admin/media/'+photo,{cookie:admin.cookie})).status,404);
   assert.equal((await request('/media/'+photo)).status,404);
 });
 test('CMS publication and staff annotations persist across sessions',async()=>{
@@ -88,4 +98,28 @@ test('CMS publication and staff annotations persist across sessions',async()=>{
   assert.match(await (await request('/about')).text(),/A new headline/);
   assert.equal((await request('/admin/annotations',{method:'POST',cookie:admin.cookie,form:{path:'/about',element:'Headline',note:'Adjust line break'}})).status,303);
   assert.match(await (await request('/admin/annotations',{cookie:viewer.cookie})).text(),/Adjust line break/);
+});
+test('conflicting business reports remain available for staff to resolve',async()=>{
+  const {rows:[business]}=await db.query("SELECT business_id,pillar_id FROM business,pillar WHERE pillar_name='Job Creation' LIMIT 1");
+  const data={staffId:field.id,kind:'business_metrics',day:'2028-04-01',business:business.business_id,pillar:business.pillar_id,village:'Test village',employees:4,hours:30,revenue:500,cost:600,exchange:.12,photos:[]};
+  const first={...data,clientId:crypto.randomUUID(),mutationId:crypto.randomUUID()};
+  const second={...data,revenue:540,clientId:crypto.randomUUID(),mutationId:crypto.randomUUID()};
+  assert.equal((await request('/api/field/sync',{method:'POST',cookie:field.cookie,body:first})).status,200);
+  const conflict=await request('/api/field/sync',{method:'POST',cookie:field.cookie,body:second});assert.equal(conflict.status,409);
+  const {conflictId}=await conflict.json();
+  assert.equal((await request('/admin/conflicts/'+conflictId,{method:'POST',cookie:admin.cookie,form:{choice:'field'}})).status,303);
+  const state=await request('/api/field/mutations/'+second.mutationId,{cookie:field.cookie});assert.equal((await state.json()).status,'resolved');
+});
+test('university milestone access is private and records a disbursement only once',async()=>{
+  const {rows:[i]}=await db.query('SELECT inquiry_id FROM inquiry ORDER BY inquiry_id LIMIT 1');
+  const {rows:[c]}=await db.query("INSERT INTO university_call(title,body,open) VALUES('Test call','Test brief',true) RETURNING id");
+  const {rows:[a]}=await db.query('INSERT INTO university_application(call_id,inquiry_id) VALUES($1,$2) RETURNING id',[c.id,i.inquiry_id]);
+  const decision=await request('/admin/university/'+a.id,{method:'POST',cookie:admin.cookie,form:{decision:'Approved',score:85}});
+  const token=(await decision.text()).match(/href="(\/milestone\/[\w-]+)"/)[1];assert.ok(token);
+  assert.equal((await request(token,{method:'POST',form:{title:'Site visit',body:'Synthetic milestone report'}})).status,200);
+  const {rows:[r]}=await db.query('SELECT id FROM milestone_report WHERE application_id=$1',[a.id]);
+  assert.equal((await request('/admin/milestones/'+r.id,{method:'POST',cookie:admin.cookie,form:{status:'Accepted'}})).status,303);
+  const path='/admin/milestones/'+r.id+'/funding',form={amount:45,reference:'Test ledger reference'};
+  assert.equal((await request(path,{method:'POST',cookie:admin.cookie,form})).status,303);
+  assert.equal((await request(path,{method:'POST',cookie:admin.cookie,form})).status,409);
 });

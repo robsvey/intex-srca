@@ -32,7 +32,8 @@ router.get('/admin/crm/:id(\\d+)',read,wrap(async(req,res)=>{
   const {rows:notes}=await db.query('SELECT note_text,created_at FROM contact_note WHERE contact_id=$1 ORDER BY created_at DESC',[item.contact_id]);
   const {rows:people}=await db.query('SELECT first_name,last_name,email,role_title FROM additional_contact WHERE contact_id=$1 ORDER BY additional_contact_id',[item.contact_id]);
   const {rows:staff}=await db.query("SELECT staff_id,first_name,last_name FROM staff WHERE is_active AND password_hash LIKE '$2%' ORDER BY first_name");
-  res.render('workspace/inquiry',{nav,title:'Inquiry '+item.inquiry_id,item,staff,notes,people,stages,roleTypes,ai:!!process.env.BEDROCK_MODEL_ID});
+  const {rows:[suggestion]}=await db.query('SELECT a.*,p.pillar_name,s.first_name owner FROM ai_triage a LEFT JOIN pillar p ON p.pillar_id=a.suggested_pillar_id LEFT JOIN staff s ON s.staff_id=a.suggested_owner_id WHERE a.inquiry_id=$1',[item.inquiry_id]);
+  res.render('workspace/inquiry',{suggestion,nav,title:'Inquiry '+item.inquiry_id,item,staff,notes,people,stages,roleTypes,ai:!!process.env.BEDROCK_MODEL_ID});
 }));
 router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
   const n=id(req.params.id),b=req.body;
@@ -62,6 +63,7 @@ router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
     await audit(c,req.user.id,'update','inquiry',n);
   });res.redirect(303,'/admin/crm/'+n);
 }));
+router.post('/admin/crm/:id/triage',write,wrap(async(req,res)=>{await require('../lib/assistant').triage(id(req.params.id));res.redirect(303,'/admin/crm/'+id(req.params.id));}));
 router.post('/admin/crm/:id/ai',write,wrap(async(req,res)=>{
   const n=id(req.params.id);let draft;
   try{draft=await require('../lib/assistant').suggest(n);}catch{}
@@ -148,13 +150,16 @@ router.get('/admin/consent',read,wrap(async(req,res)=>{
   const {rows}=await db.query(`SELECT p.photo_id,p.caption,p.original_kind,p.withdrawn_at,p.consent_verified,p.signature IS NOT NULL signed,
     ARRAY(SELECT cp.full_name || CASE WHEN cp.is_minor THEN ' · guardian: '||cp.guardian_name ELSE '' END
     FROM photo_consent pc JOIN consent_person cp USING(person_id) WHERE pc.photo_id=p.photo_id) people FROM photo p ORDER BY photo_id DESC LIMIT 150`);
-  view(res,'consent',{rows});
+  const {rows:stories}=await db.query("SELECT s.story_id,s.title,s.body,s.status,f.review_status,f.public_verified FROM story s JOIN field_entry f USING(field_entry_id) ORDER BY story_id DESC LIMIT 150");
+  view(res,'consent',{rows,stories});
 }));
 router.post('/admin/consent/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id);await transaction(async c=>{
     if(req.body.action==='withdraw'){
-      await c.query('UPDATE photo SET withdrawn_at=now(), consent_verified=false WHERE photo_id=$1',[n]);
+      await c.query('UPDATE photo SET withdrawn_at=coalesce(withdrawn_at,now()), consent_verified=false,image_bytes=NULL WHERE photo_id=$1',[n]);
       await c.query('UPDATE photo_consent SET consent_withdrawn_at=current_date WHERE photo_id=$1',[n]);
+      await c.query('UPDATE story_consent SET consent_withdrawn_at=current_date WHERE person_id IN(SELECT person_id FROM photo_consent WHERE photo_id=$1)',[n]);
+      await c.query("UPDATE story SET status='withdrawn',withdrawn_at=now() WHERE story_id IN (SELECT sc.story_id FROM story_consent sc JOIN photo_consent pc USING(person_id) WHERE pc.photo_id=$1)",[n]);
     }else if(req.body.action==='verify'){
       const result=await c.query(`UPDATE photo p SET consent_verified=true WHERE photo_id=$1 AND original_kind='public' AND withdrawn_at IS NULL AND signature IS NOT NULL
         AND EXISTS(SELECT 1 FROM photo_consent WHERE photo_id=p.photo_id)
@@ -164,13 +169,30 @@ router.post('/admin/consent/:id',write,wrap(async(req,res)=>{
     await audit(c,req.user.id,'consent','photo',n);
   });res.redirect(303,'/admin/consent');
 }));
-router.get('/admin/media/:id',read,wrap(async(req,res)=>{const {rows:[p]}=await db.query('SELECT image_bytes FROM photo WHERE photo_id=$1 AND image_bytes IS NOT NULL',[id(req.params.id)]);if(!p)fail(404,'Image unavailable.');res.type('image/jpeg').send(p.image_bytes);}));
+router.post('/admin/stories/:id',write,wrap(async(req,res)=>{
+  const n=id(req.params.id),action=req.body.action;
+  await transaction(async c=>{
+    if(action==='withdraw')await c.query("UPDATE story SET status='withdrawn',withdrawn_at=now() WHERE story_id=$1",[n]);
+    else if(action==='publish'||action==='draft'){
+      const publish=action==='publish';
+      const r=await c.query(`UPDATE story s SET title=$2,body=$3,status=$4,published_at=CASE WHEN $5 THEN now() ELSE NULL END
+        FROM field_entry f WHERE s.story_id=$1 AND s.field_entry_id=f.field_entry_id AND s.withdrawn_at IS NULL
+        AND (NOT $5 OR (f.review_status='approved' AND f.public_verified
+          AND EXISTS(SELECT 1 FROM story_consent sc WHERE sc.story_id=s.story_id)
+          AND NOT EXISTS(SELECT 1 FROM story_consent sc WHERE sc.story_id=s.story_id AND sc.consent_withdrawn_at IS NOT NULL)))`,
+        [n,text(req.body.title,150),text(req.body.body,7000),publish?'published':'draft',publish]);
+      if(!r.rowCount)fail(409,'Current story consent and an approved public field record are required.');
+    }else fail(400,'Choose an editorial action.');
+    await audit(c,req.user.id,action,'story',n);
+  });res.redirect(303,'/admin/consent');
+}));
+router.get('/admin/media/:id',read,wrap(async(req,res)=>{const {rows:[p]}=await db.query('SELECT image_bytes,file_key,mime_type FROM photo WHERE photo_id=$1 AND withdrawn_at IS NULL',[id(req.params.id)]);await require('../lib/media').respond(res,p);}));
 router.get('/media/:id',wrap(async(req,res)=>{
-  const {rows:[p]}=await db.query(`SELECT p.image_bytes FROM photo p JOIN field_entry f USING(field_entry_id)
+  const {rows:[p]}=await db.query(`SELECT p.image_bytes,p.file_key,p.mime_type FROM photo p JOIN field_entry f USING(field_entry_id)
     WHERE p.photo_id=$1 AND f.review_status='approved' AND f.public_verified AND p.consent_verified AND p.withdrawn_at IS NULL AND p.original_kind='public'
     AND p.signature IS NOT NULL AND EXISTS(SELECT 1 FROM photo_consent pc WHERE pc.photo_id=p.photo_id)
     AND NOT EXISTS(SELECT 1 FROM photo_consent pc WHERE pc.photo_id=p.photo_id AND pc.consent_withdrawn_at IS NOT NULL)`,[id(req.params.id)]);
-  res.set('Cache-Control','no-store');if(!p?.image_bytes)fail(404,'Image unavailable.');res.type('image/jpeg').send(p.image_bytes);
+  res.set('Cache-Control','no-store');await require('../lib/media').respond(res,p);
 }));
 router.get('/admin/university',read,wrap(async(req,res)=>{
   const {rows:calls}=await db.query('SELECT * FROM university_call ORDER BY id DESC');
@@ -219,6 +241,28 @@ router.get('/admin/operations',read,wrap(async(req,res)=>{
   const {rows:[stats]}=await db.query('SELECT now() db_time,(SELECT count(*) FROM mail_outbox WHERE sent_at IS NULL) waiting,(SELECT count(*) FROM entry_conflict WHERE NOT resolved) conflicts');
   const {rows:log}=await db.query('SELECT a.action,a.table_name,a.created_at,s.first_name FROM audit_log a JOIN staff s USING(staff_id) ORDER BY audit_id DESC LIMIT 25');
   view(res,'operations',{stats,log,ai:!!process.env.BEDROCK_MODEL_ID,mail:require('../lib/mail').enabled(),counts:metrics(await published())});
+}));
+router.post('/admin/operations/donor-update',write,wrap(async(req,res)=>{
+  const {start,end}=req.body;
+  const isDay=value=>typeof value==='string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10)===value;
+  if(!isDay(start)||!isDay(end)||start>end)fail(400,'Choose a valid reporting period.');
+  const entries=(await published()).filter(row=>row.day>=start&&row.day<=end);
+  const {rows:stories}=await db.query(`SELECT s.title,s.body,f.field_entry_id FROM story s JOIN field_entry f USING(field_entry_id)
+    WHERE f.entry_date BETWEEN $1::date AND $2::date AND f.public_verified AND f.review_status='approved'
+    AND s.status='published' AND s.withdrawn_at IS NULL
+    AND EXISTS(SELECT 1 FROM story_consent c WHERE c.story_id=s.story_id)
+    AND NOT EXISTS(SELECT 1 FROM story_consent c WHERE c.story_id=s.story_id AND c.consent_withdrawn_at IS NOT NULL)
+    ORDER BY f.entry_date DESC,s.story_id`,[start,end]);
+  let intro='Thank you for supporting the work of Solomon Rise & Care. Here is what our field team documented during this period.';
+  if(entries.length){
+    try{
+      const generated=await require('../lib/assistant').generate('Write one short opening for a donor update from Solomon Rise & Care, using only the supplied program categories. Thank readers. Leave all figures, dates, outcomes and stories to the verified report below. Do not name people or locations.',{categories:[...new Set(entries.map(e=>e.kind))]});
+      if(generated && !/\d/.test(generated))intro=generated;
+    }catch{/* The source-linked worksheet also works without the model. */}
+  }
+  await audit(db,req.user.id,'prepare donor update','field_entry',0);
+  res.render('workspace/donor-update',{title:'Donor update draft',nav,start,end,intro,entries,stories});
 }));
 router.get('/admin/export/:kind',admin,wrap(async(req,res)=>{
   const kind=req.params.kind;

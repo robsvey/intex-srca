@@ -12,7 +12,7 @@ It's one Node/Express app with three parts:
 
 ## Production application
 
-The Express service serves the donor site, authenticated staff workspace, field PWA and staff annotations. See the [production release and verification instructions](docs/PRODUCTION_RELEASE.md).
+Open the [public site](https://risesolomons.org/), [staff workspace](https://risesolomons.org/admin), or [field notebook](https://risesolomons.org/field). Staff can sign in and select **Annotate this page** to leave feedback for the team. See the [production release and verification instructions](docs/PRODUCTION_RELEASE.md).
 
 ## Archived design review
 
@@ -29,7 +29,7 @@ The editable [prototype](prototype/README.md) includes a self-contained HTML bui
 
 ## Run it locally
 
-1. Install [Node.js](https://nodejs.org) 20 or newer and PostgreSQL.
+1. Install [Node.js](https://nodejs.org) 22 or newer and PostgreSQL.
 2. Clone the repo and install packages:
    ```bash
    git clone <repo-url>
@@ -40,7 +40,7 @@ The editable [prototype](prototype/README.md) includes a self-contained HTML bui
    ```bash
    cp .env.example .env
    ```
-4. Create a local database called `srca` and run the SQL in `db/migrations/` in order.
+4. Create an empty local database called `srca`. Apply `002_schema.sql` and `004_production.sql`. Add `003_seed.sql` only to a disposable local database when you want the classroom examples.
 5. Start the app:
    ```bash
    npm run dev
@@ -83,7 +83,7 @@ db/
 - Beanstalk runs `npm start` and sets `PORT` automatically.
 - The load balancer health check uses `/health`.
 
-Live URL: _add once deployed_
+Live HTTPS site: [risesolomons.org](https://risesolomons.org/).
 
 ## Team
 
