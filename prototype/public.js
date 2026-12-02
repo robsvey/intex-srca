@@ -49,13 +49,13 @@ function publicPhoto(id, placement, owner = id) {
   const small = ASSETS[photo.key + "-small"];
   const sources = lowDataConnection() ? `src="${small}"` :
     `src="${small}" srcset="${small} 480w, ${ASSETS[photo.key]} ${photo.width}w" sizes="${sizes}"`;
-  const safeKey = {about:"shore-detail", jobs:"enterprise-detail"}[id];
-  const image = isDefault && safeKey ? brandImage(safeKey, "", {eager:!isCard, sizes}) : isDefault
+  const editorialKey = {about:"village-jetty", jobs:"business-class", water:"wash-installation"}[id];
+  const image = isDefault && editorialKey ? brandImage(editorialKey, "", {eager:!isCard, sizes}) : isDefault
     ? `<img width="${photo.width}" height="${photo.height}" ${sources} ${isCard ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" alt="${h(photo.alt)}">`
     : renderAsset(choice);
   if (!image) return "";
   if (isCard) return `<div class="pillarPhoto">${image}</div>`;
-  return `<figure class="programPhoto">${image}${isDefault && !safeKey ? `<figcaption>${h(photo.caption)}</figcaption>` : ""}</figure>`;
+  return `<figure class="programPhoto">${image}${isDefault && !editorialKey ? `<figcaption>${h(photo.caption)}</figcaption>` : ""}</figure>`;
 }
 function photoCredits() {
   return heading("About", "Photo credits", "These photographs show places and everyday work in the Solomon Islands. Field stories and project results are identified separately.") +
@@ -63,7 +63,7 @@ function photoCredits() {
       const licenseUrl = photo.license === "CC BY-SA 4.0" ? "by-sa/4.0" : "by/2.0";
       return box(photo.caption, `<p>${h(photo.credit)}. Cropped and optimized for display. This version is available under the same license.</p><div class="photoSourceLinks"><a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(photo.source)}">Original photograph</a><a href="https://creativecommons.org/licenses/${licenseUrl}/">${h(photo.license)}</a></div>`);
     }).join("") +
-    box("SRCA field collection", "<p>Cropped details of the classroom, washing buckets, thatched roof and shore are from Penina Strong’s design handoff. The timber frame, water tank, handwashing station and sample field images come from the materials SRCA shared for this team review.</p>");
+    box("SRCA field collection", "<p>Solomon Rise &amp; Care supplied the photographs of its field officers, Honiara office, business class, water projects, homes and village waterfront. The team cleared these selections for website use in December 2026. Their use here illustrates the programs. Individual field reports and the demo’s sample businesses have their own evidence.</p>");
 }
 function pubHeader() {
   return `<header class="pubhead"><div class="wrap">${link("home", publicLogo(["home","impact"].includes(route[0]) ? "white" : "color"))}<nav class="wideNav" aria-label="Main navigation">${publicLinks.map(([p, n]) => link(p, n, route[0] === p ? "active" : "")).join("")}</nav>${link("inquiry/Donor", '<span>Support<span class="partnerSuffix"> our work</span></span>', "primary partnerNav")}${btn("menu", icon("menu") + '<span class="sr">Menu</span>', "mobileMenu")}</div></header>`;

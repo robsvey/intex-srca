@@ -20,8 +20,8 @@ const proofTypes = {
 };
 const proofPrograms = {
   education: { title: "Education", label: "Students supported", unit: "Students", photo: "classroom-detail", alt: "Sunlight through the wire-mesh window of a Solomon Islands classroom", headline: "Keeping children in the classroom", copy: "A fee receipt connects a school payment to a student. The team counts each supported student once, even when a family receives help with several installments.", extra: ["Schools reached", "Terms supported"] },
-  water: { title: "Clean water", label: "Wash stations installed", unit: "Wash stations", photo: "wash-detail", alt: "A pink wash basin and white buckets outdoors", headline: "Bringing clean water closer to home", copy: "A field officer documents each installation. A station’s identifier lets the reviewer distinguish a newly installed station from a return visit for maintenance.", extra: ["Households served", "Maintenance visits"] },
-  jobs: { title: "Jobs", label: "Local employees", unit: "Local jobs", photo: "enterprise-detail", alt: "A small blue building with a red roof and raised wooden veranda", headline: "A job first. Skills that stay.", copy: "Each business reports how many people it employs that month. The total uses the latest approved month for each business, so the same jobs are not counted again every month.", extra: ["Training completions", "New businesses"] },
+  water: { title: "Clean water", label: "Wash stations installed", unit: "Wash stations", photo: "wash-installation", alt: "An installation crew beside the water tank", headline: "Bringing clean water closer to home", copy: "A field officer documents each installation. A station’s identifier lets the reviewer distinguish a newly installed station from a return visit for maintenance.", extra: ["Households served", "Maintenance visits"] },
+  jobs: { title: "Jobs", label: "Local employees", unit: "Local jobs", photo: "business-class", alt: "A small business class in progress", headline: "A job first. Skills that stay.", copy: "Each business reports how many people it employs that month. The total uses the latest approved month for each business, so the same jobs are not counted again every month.", extra: ["Training completions", "New businesses"] },
 };
 function proofDate(value) {
   if (!value) return "";
@@ -180,11 +180,12 @@ actions.reportSelect = name => {
 actions.reportScroll = () => document.querySelector("#proofMapTitle")?.scrollIntoView({ block: "start" });
 function reportGallery() {
   const photos = [
-    ["village-path", "Thatched roof beside palm fronds", "Village homes"], ["classroom-detail", "Wire-mesh window in a classroom", "In the classroom"],
-    ["wash-detail", "Bright wash basins and buckets outdoors", "Water for daily use"], ["shore-detail", "Detail of the Solomon Islands shore", "Along the coast"],
-    ["enterprise-detail", "Small blue building with a raised veranda", "Local livelihoods"], ["school", "School buildings in Honiara", "School grounds"],
+    ["field-officers", "Field officers"], ["station-work", "Building a water station"],
+    ["family-washing", "Water at home"], ["business-class", "Small business classes"],
+    ["honiara-team", "The Honiara office"], ["village-jetty", "Getting around the islands"],
   ];
-  return '<div class="proofGallery">' + photos.map(([key, alt, label]) => '<figure>' + impactPhoto(key, alt) + '<figcaption>' + h(label) + '</figcaption></figure>').join("") + '</div>';
+  return '<div class="proofGallery">' + photos.map(([key, label]) =>
+    '<figure>' + impactPhoto(key) + '<figcaption>' + h(label) + '</figcaption></figure>').join("") + '</div>';
 }
 function impactMount(requestedProvince) {
   requestAnimationFrame(() => {
@@ -216,11 +217,11 @@ donorImpact = function () {
     '<div class="proofReportWrap proofLetter">' + chapter("01", "Letter from Honiara") + '<div><h2>A letter from the local team</h2><p>Space for the team’s account of the year in their own words.</p><span class="proofPending">Letter and signer awaiting confirmation</span></div></div>' +
     '<section class="proofPaper"><div class="proofReportWrap">' + chapter("02", "Program stories") + '<h2>What your support built</h2><p class="proofLead">Approved sample results through ' + h(proofAsOf()) + '. Additional measures appear when the team confirms them.</p>' + reportStories() + '</div></section>' +
     '<section class="proofMapSection"><div class="proofReportWrap">' + chapter("03", "The map") + '<h2 id="proofMapTitle" tabindex="-1">Where your support goes</h2><p>Explore the places behind the approved field records.</p><div id="proofMapInner">' + reportMap() + '</div>' + proofLog({light:true}) + '</div></section>' +
-    '<section class="proofReportWrap proofGalleryChapter">' + chapter("04", "The field collection") + '<h2>Faces, not just figures</h2><p>Places and details from the islands. Portraits appear here once public-use consent is confirmed.</p>' + reportGallery() + '</section>' +
+    '<section class="proofReportWrap proofGalleryChapter">' + chapter("04", "The field collection") + '<h2>Faces, not just figures</h2><p>SRCA’s field collection shows the people, places and day-to-day work behind its programs. The figures in this demo come from separate sample records.</p>' + reportGallery() + '</section>' +
     '<section class="proofReportWrap proofVoices">' + chapter("05", "From the field") + '<h2>In their own words</h2><div class="proofQuoteGrid">' +
     ["Family perspective","Field team perspective","Community partner perspective"].map(t => '<div><h3>' + t + '</h3><p>Awaiting a cleared quotation.</p></div>').join("") + '</div></section>' +
     '<section class="proofPaper"><div class="proofReportWrap">' + chapter("06", "Accountability") + '<h2>How we know these numbers are real</h2><div class="proofMethod">' +
     [["Recorded on site", "The field officer records the visit and keeps supporting evidence on the device until it can sync."], ["Checked by our team", "Staff review the evidence and resolve conflicting or duplicate entries."], ["Shown here", "Approved records feed public totals. Personal stories and photos require separate permission."]].map(([name, desc]) => '<div><h3>' + name + '</h3><p>' + desc + '</p></div>').join("") +
     '</div>' + link("accountability", "Read the accountability report →", "textLink") + '</div></section>' +
-    '<section class="proofClosing"><div><h2>The report ends.<br>The work doesn’t.</h2>' + link("inquiry/Donor", "Talk to us about giving", "primary") + '</div>' + impactPhoto("village-path", "Palm fronds beside a thatched village roof") + '</section></article>';
+    '<section class="proofClosing"><div><h2>The report ends.<br>The work doesn’t.</h2>' + link("inquiry/Donor", "Talk to us about giving", "primary") + '</div>' + impactPhoto("village-jetty") + '</section></article>';
 };

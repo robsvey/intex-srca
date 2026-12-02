@@ -23,7 +23,7 @@ actions.locateIslands = () => {
 };
 function editorialAbout() {
   return '<div class="edPage">' +
-    editorialHero('about','malaita','Our story','Hundreds of islands. One family at a time.',
+    editorialHero('about','village-jetty','Our story','Hundreds of islands. One family at a time.',
       'Solomon Rise & Care works alongside families in the Solomon Islands. Local teams help keep children in school, bring clean water closer to home and create paid work.',
       btn('locateIslands','Where are the Solomon Islands? <span aria-hidden="true">↓</span>','edLink'), true) +
     '<section class="edBand edTint"><div class="edGrid"><figure class="edAtlas">' + editorialLocator() +
@@ -31,12 +31,12 @@ function editorialAbout() {
     '<h2 id="edPlace" tabindex="-1">A nation of islands northeast of Australia</h2><p>East of Papua New Guinea, villages spread across an archipelago. Honiara, the capital, is on Guadalcanal. For many communities, the road to school or the nearest service begins with a boat trip.</p>' +
     '<dl class="edPlaceFacts"><div><dt>~840,000</dt><dd>people; about half are under 21</dd></div><div><dt>900+</dt><dd>islands in the archipelago</dd></div><div><dt>17%</dt><dd>connected to the power grid</dd></div><div><dt>2%</dt><dd>speak fluent English; Pijin is widely spoken</dd></div></dl>' +
     '<p class="edNote">Country context from the UN population estimate (2025) and SR&amp;C’s November 2026 briefing.</p></div></div></section>' +
-    '<section class="edBand"><div class="edGrid"><div class="edStoryImage">' + editorialPhoto('village-path') + '</div>' +
+    '<section class="edBand"><div class="edGrid"><figure class="originPhoto"><div class="edStoryImage">' + editorialPhoto('field-officers') + '</div><figcaption>Field officers from SRCA’s local team.</figcaption></figure>' +
     '<div><small>How it started</small><h2>It began with an 18-month mission</h2><p>Corey and Janis Lindley lived in the Solomon Islands as missionaries for The Church of Jesus Christ of Latter-day Saints. Together with Solomon Islanders, they founded the association to continue the work they began there.</p>' +
     '<p>Corey served as CFO of Nu Skin and as CFO and CEO of doTERRA. Janis founded and supports charities including Bridle Up Hope Mapleton, an equine therapy program for girls and women.</p>' +
     '<p class="edNote">The Lindleys have eight children and 31 grandchildren, according to the founders’ biography.</p></div></div></section>' +
     '<section class="edTeam"><div><small>Our team</small><h2>Run by Solomon Islanders, for Solomon Islanders.</h2><p>About 110 local employees supported the work across the islands in November 2026, according to SR&amp;C. The Honiara team coordinates school payments, water installations and local employment.</p></div>' +
-    '<div class="edTeamImage">' + editorialPhoto('coast') + '</div></section>' +
+    '<div class="edTeamImage">' + editorialPhoto('honiara-team') + '</div></section>' +
     '<section class="edBand edTint"><div class="edMeasure"><small>What we believe</small><h2>Five values guide our work</h2><div class="edValues">' +
     [['Faith in action','Gospel-centred service guides the work.'],['Compassion','Listen with empathy and act with respect.'],['Integrity','Make decisions honestly and account for them.'],['Self-reliance','Help families build skills they can keep using.'],['Family first','Strong families sustain strong communities.']].map(([name,body])=>'<article><h3>'+name+'</h3><p>'+body+'</p></article>').join('') +
     '</div></div></section><section class="edBand edDirectories"><div class="edMeasure"><h2>People and partners</h2><p class="edNote">Sample directory for team review.</p>' +
@@ -57,7 +57,7 @@ function editorialBusinessCard([id,page]) {
     link(dest,'See monthly results <span aria-hidden="true">→</span>','edLink')+'</div></article>';
 }
 function editorialBusinesses() {
-  return '<div class="edPage">'+editorialHero('businesses','rainwater','Local enterprise','Our businesses',
+  return '<div class="edPage">'+editorialHero('businesses','business-class','Local enterprise','Our businesses',
     'Paid work gives people a place to earn a living and learn a trade. Explore the enterprises and their progress toward covering their own costs.','')+
     '<section class="edBand edTint"><div class="edMeasure"><div class="edSectionHead"><h2>Why a job comes first</h2><p>After experience with more than 600 microloans, SR&amp;C’s founders chose a different starting point. A paid job lets someone learn a business before taking on its risks.</p></div><div class="edSteps">'+
     [['A real job','People start with paid work in a local business, earning a steady wage.'],['Real skills','Workers build practical skills in a trade, customer service and bookkeeping.'],['Their own business','With experience, employees can decide whether to start an enterprise of their own.']].map(([title,body],i)=>'<article><small>Step '+(i+1)+'</small><h3>'+title+'</h3><p>'+body+'</p></article>').join('')+
@@ -139,7 +139,7 @@ function editorialAccountability() {
   const totals=proofTotals();
   const targets=[['education','students in school'],['water','wash stations'],['jobs','local jobs']];
   const updates=(db.publicProgressUpdates || []).filter(r=>r.published && !r.archived);
-  return '<div class="edPage">'+editorialHero('accountability','school','Governance & reporting','Accountability',
+  return '<div class="edPage">'+editorialHero('accountability','field-officers','Governance & reporting','Accountability',
     'See where support goes, how decisions are made and how a field record becomes a public result.',
     btn('downloadFunderBrief','Download funder brief','primary'))+
     '<section class="edStatBand"><div class="edMeasure"><small>Approved sample results · '+h(proofAsOf())+'</small><div class="edStats">'+

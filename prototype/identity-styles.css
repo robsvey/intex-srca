@@ -60,3 +60,28 @@
 .staticLog .field-log__item { border-left:2px solid #fcd116; padding:0 10px; }
 .staticLog .field-log__meta, .staticLog .field-log__what { display:block; }
 .publicSite .brandCanvas img,.publicSite .brandSample img { max-width:100%; height:auto; }
+
+/* Keep faces and group portraits in view as editorial layouts change shape. */
+.publicSite [data-field-photo="field-officers"] img { object-position: 50% 30%; }
+.publicSite [data-field-photo="honiara-team"] img { object-position: 50% 42%; }
+.publicSite [data-field-photo="station-work"] img { object-position: 50% 48%; }
+.publicSite .edOverlay .edCover:has([data-field-photo]) { left: 36%; }
+.publicSite .edOverlay .edCover:has([data-field-photo])::after {
+  background: linear-gradient(90deg,var(--navy-deep),rgb(7 30 61 / .56) 19%,transparent 53%);
+}
+.publicSite .originPhoto { margin:0; }
+.publicSite .originPhoto figcaption { margin-top:8px; font-size:.85rem; color:var(--muted); }
+.publicSite .edTeamImage:has([data-field-photo="honiara-team"]) { aspect-ratio:4/3; }
+.publicSite .shelterPhotos { margin:clamp(32px,5vw,72px) 0; }
+.shelterPhotos > p { max-width:64ch; color:var(--muted); }
+.shelterPhotos > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(12px,2vw,24px); }
+.shelterPhotos figure { margin:0; }
+.shelterPhotos picture { aspect-ratio:4/3; overflow:hidden; border-radius:var(--radius-card); }
+.shelterPhotos figcaption { margin-top:8px; color:var(--navy); font-weight:600; }
+@media(max-width:710px) {
+  .publicSite .edOverlay:has([data-field-photo]) { display:flex; flex-direction:column; min-height:0; }
+  .publicSite .edOverlay .edCover:has([data-field-photo]) { position:relative; inset:auto; z-index:0; width:100%; aspect-ratio:1.85; }
+  .publicSite .edOverlay .edCover:has([data-field-photo])::after { content:none; }
+  .publicSite .edOverlay:has([data-field-photo]) .edHeroText { padding-block:28px 36px; }
+}
+@media(max-width:480px) { .shelterPhotos > div { grid-template-columns:1fr; } }

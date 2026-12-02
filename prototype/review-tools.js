@@ -250,7 +250,10 @@ function pillarDetail(p, i) {
         )
         .join(""),
     )}${box("Program goal", h(["Reduce cost barriers to school registration by verifying fee payments and recording the students supported.", "Help households access water, safe shelter and food through locally documented work.", "Support paid local employment and track progress toward sustainable operating costs."][i]))}</section><section class="resultCard"><small>Approved sample period</small><div class="big">${current}</div><h3>${metricNames[i]}</h3><p>As of ${h(proofAsOf(p))}</p>${proofStamp(p)}${link("accountability", "See reporting context", "textLink")}</section></div>` +
-    (p === "water" ? publicStories() : "") +
+    (p === "water" ? '<section class="shelterPhotos"><h2>Home repairs</h2><p>Alongside its water projects, SRCA helps repair homes for widows and elderly families. These photographs come from its home repair collection.</p><div>' +
+      [["repair-before","Before repair"],["repair-after","After repair"]].map(([key,label]) =>
+        '<figure>' + brandImage(key) + '<figcaption>' + h(label) + '</figcaption></figure>').join("") +
+      '</div></section>' + publicStories() : "") +
     profiles()
       .filter(([, c]) => c.pillar === pillars[i])
       .map(([, c]) => directoryRows("Field story", projectKey(c)))
