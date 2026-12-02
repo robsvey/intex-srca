@@ -1,0 +1,1 @@
+<nav class="tabs" aria-label="<%=label%>"><% items.forEach(([text,value])=>{ %><a href="<%=base%><%=value?'?queue='+encodeURIComponent(value):''%>" <%-value===queue?'aria-current="page"':''%>><%=text%></a><% }) %></nav>

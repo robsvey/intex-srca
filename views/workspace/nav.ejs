@@ -1,1 +1,20 @@
-<nav class="desk-nav" aria-label="Staff workspace"><% Object.entries(nav).forEach(([key,label])=>{ %><a href="/admin<%=key==='overview'?'':'/'+key%>"><%=label%></a><% }) %><a href="/field">Field notebook</a><form method="post" action="/logout" data-logout><button>Sign out</button></form></nav>
+<div class="rail-brand">
+  <a href="/admin" aria-label="Staff overview"><img src="/assets/srca-logo-full-white.svg" width="145" height="46" alt="Solomon Rise &amp; Care"></a>
+  <button type="button" class="rail-toggle" aria-controls="office-navigation" aria-expanded="false"><%- include('icon',{name:'menu'}) %> Menu</button>
+</div>
+<div class="rail-body" id="office-navigation">
+  <nav aria-label="Staff workspace">
+    <% office.groups.forEach(([label,items])=>{ %>
+      <div class="nav-group"><p><%=label%></p>
+        <% items.forEach(key=>{ %><a class="rail-link" href="/admin<%=key==='overview'?'':'/'+key%>" <%-section===key?'aria-current="page"':''%>><%- include('icon',{name:key}) %><%=office.areas[key]%></a><% }) %>
+      </div>
+    <% }) %>
+  </nav>
+  <div class="rail-foot">
+    <% if(user.role!=='viewer'){ %><a class="rail-link" href="/field"><%- include('icon',{name:'notebook'}) %> Field notebook</a><% } %>
+    <a class="rail-link" href="/"><%- include('icon',{name:'external'}) %> Public website</a>
+    <div class="rail-user"><span class="avatar"><%=user.name.trim().slice(0,1)%></span><div><strong><%=user.name%></strong><small><%=office.titles[user.role]%></small></div>
+      <form method="post" action="/logout" data-logout><button title="Sign out" aria-label="Sign out"><%- include('icon',{name:'logout'}) %></button></form>
+    </div>
+  </div>
+</div>

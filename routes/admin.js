@@ -5,23 +5,46 @@ const {stages,roleTypes,pages}=require('../lib/site');
 const {published,metrics}=require('../lib/records');
 const router=express.Router();
 const read=allowed('admin','editor','viewer'),write=allowed('admin','editor'),admin=allowed('admin');
-const nav={overview:'Overview',crm:'Inquiries',field:'Field review',content:'Site content',consent:'Consent',university:'University',annotations:'Annotations',operations:'Operations'};
-function view(res,section,values={}){return res.render('workspace/admin',{nav,section,title:nav[section],stages,roleTypes,pages,...values});}
+const office=require('../lib/office');
+router.use('/admin',(req,res,next)=>{
+  res.locals.office=office;
+  const [,area,detail]=req.path.split('/');
+  const related={conflicts:'field',business:'content',targets:'content',stories:'consent',media:'consent',milestones:'university',export:detail};
+  const candidate=Object.hasOwn(related,area)?related[area]:area;
+  const key=Object.hasOwn(office.areas,candidate)?candidate:'overview';
+  res.locals.errorArea={key,path:key==='overview'?'/admin':'/admin/'+key};
+  const path=req.baseUrl+req.path.replace(/\/$/,'');
+  if(req.method==='GET' && req.session.officeNotice?.path===path){
+    res.locals.notice=req.session.officeNotice.message;
+    delete req.session.officeNotice;
+  }
+  next();
+});
+function saved(req,res,path,message){
+  req.session.officeNotice={path,message};
+  res.redirect(303,path);
+}
+function view(res,section,values={}){return res.render('workspace/admin',{section,title:office.areas[section],stages,roleTypes,pages,...values});}
+async function recentActivity(limit){
+  const {rows}=await db.query('SELECT a.action,a.table_name,a.created_at,s.first_name FROM audit_log a JOIN staff s USING(staff_id) ORDER BY audit_id DESC LIMIT $1',[limit]);
+  return rows;
+}
 router.get('/admin',read,wrap(async(req,res)=>{
-  const {rows:[counts]}=await db.query(`SELECT (SELECT count(*) FROM inquiry WHERE status='new') inquiries,
+  const {rows:[counts]}=await db.query(`SELECT (SELECT count(*) FROM inquiry WHERE pipeline_stage='New') inquiries,
     (SELECT count(*) FROM field_entry WHERE review_status='pending') pending,
     (SELECT count(*) FROM field_entry WHERE review_status='approved' AND public_verified) published,
     (SELECT count(*) FROM team_annotation WHERE NOT resolved) notes`);
-  view(res,'overview',{counts});
+  view(res,'overview',{counts,log:await recentActivity(5)});
 }));
 router.get('/admin/crm',read,wrap(async(req,res)=>{
   const value=k=>typeof req.query[k]==='string'?req.query[k].slice(0,80):'';
-  const {rows}=await db.query(`SELECT i.*,c.first_name,c.last_name,c.email,s.first_name owner,
+  const {rows}=await db.query(`SELECT i.*,c.first_name,c.last_name,c.email,c.org_name,concat_ws(' ',s.first_name,s.last_name) owner,
     (i.first_response_at IS NULL AND (SELECT count(*) FROM generate_series(i.submitted_at::date+1,current_date,'1 day'::interval) d WHERE extract(isodow FROM d)<6)>5) stale
     FROM inquiry i JOIN contact c USING(contact_id) LEFT JOIN staff s ON s.staff_id=i.owner_staff_id
     WHERE ($1='' OR pipeline_stage=$1) AND ($2='' OR inquiry_type=$2) AND ($3='' OR owner_staff_id::text=$3)
     AND ($4='' OR EXISTS(SELECT 1 FROM inquiry_pillar ip WHERE ip.inquiry_id=i.inquiry_id AND ip.pillar_id::text=$4))
-    ORDER BY submitted_at DESC LIMIT 250`,[value('stage'),value('type'),value('owner'),value('pillar')]);
+    AND ($5='' OR strpos(lower(concat_ws(' ',c.first_name,c.last_name,c.email,c.org_name)),lower($5))>0)
+    ORDER BY submitted_at DESC,inquiry_id DESC LIMIT 250`,[value('stage'),value('type'),value('owner'),value('pillar'),value('q').trim()]);
   const {rows:staff}=await db.query("SELECT staff_id,first_name,last_name FROM staff WHERE is_active AND password_hash LIKE '$2%' ORDER BY first_name");
   const {rows:pillars}=await db.query('SELECT * FROM pillar ORDER BY pillar_id');
   view(res,'crm',{rows,staff,pillars,filter:req.query});
@@ -33,7 +56,7 @@ router.get('/admin/crm/:id(\\d+)',read,wrap(async(req,res)=>{
   const {rows:people}=await db.query('SELECT first_name,last_name,email,role_title FROM additional_contact WHERE contact_id=$1 ORDER BY additional_contact_id',[item.contact_id]);
   const {rows:staff}=await db.query("SELECT staff_id,first_name,last_name FROM staff WHERE is_active AND password_hash LIKE '$2%' ORDER BY first_name");
   const {rows:[suggestion]}=await db.query('SELECT a.*,p.pillar_name,s.first_name owner FROM ai_triage a LEFT JOIN pillar p ON p.pillar_id=a.suggested_pillar_id LEFT JOIN staff s ON s.staff_id=a.suggested_owner_id WHERE a.inquiry_id=$1',[item.inquiry_id]);
-  res.render('workspace/inquiry',{suggestion,nav,title:'Inquiry '+item.inquiry_id,item,staff,notes,people,stages,roleTypes,ai:!!process.env.BEDROCK_MODEL_ID});
+  res.render('workspace/inquiry',{suggestion,delivery:require('../lib/mail').enabled(),title:'Inquiry '+item.inquiry_id,item,staff,notes,people,stages,roleTypes,ai:!!process.env.BEDROCK_MODEL_ID});
 }));
 router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
   const n=id(req.params.id),b=req.body;
@@ -61,24 +84,26 @@ router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
       }
     }else fail(400,'Unknown action.');
     await audit(c,req.user.id,'update','inquiry',n);
-  });res.redirect(303,'/admin/crm/'+n);
+  });saved(req,res,'/admin/crm/'+n,({update:'Contact details saved.',note:'Staff note added.',person:'Contact added.',draft:'Reply draft saved.',send:'Reply queued for delivery.'})[b.action]);
 }));
-router.post('/admin/crm/:id/triage',write,wrap(async(req,res)=>{await require('../lib/assistant').triage(id(req.params.id));res.redirect(303,'/admin/crm/'+id(req.params.id));}));
+router.post('/admin/crm/:id/triage',write,wrap(async(req,res)=>{await require('../lib/assistant').triage(id(req.params.id));saved(req,res,'/admin/crm/'+id(req.params.id),'Triage refreshed.');}));
 router.post('/admin/crm/:id/ai',write,wrap(async(req,res)=>{
   const n=id(req.params.id);let draft;
   try{draft=await require('../lib/assistant').suggest(n);}catch{}
   if(!draft)fail(503,'AI is unavailable. The inquiry is saved and staff can write a reply manually.');
   await transaction(async c=>{await c.query('UPDATE inquiry SET draft_reply=$2,draft_approved_by=NULL WHERE inquiry_id=$1',[n,draft]);await audit(c,req.user.id,'draft','inquiry',n);});
-  res.redirect(303,'/admin/crm/'+n);
+  saved(req,res,'/admin/crm/'+n,'Reply suggestion saved.');
 }));
 router.get('/admin/field',read,wrap(async(req,res)=>{
+  const queue=['pending','approved','rejected','public'].includes(req.query.queue)?req.query.queue:'';
   const {rows}=await db.query(`SELECT f.*,coalesce(p.project_name,b.business_name) target,s.first_name officer,
     (f.review_status='pending' AND f.synced_at<now()-interval '7 days') stale,
     ARRAY(SELECT photo_id FROM photo ph WHERE ph.field_entry_id=f.field_entry_id) photos
     FROM field_entry f LEFT JOIN project p USING(project_id) LEFT JOIN business b USING(business_id) JOIN staff s ON s.staff_id=f.recorded_by
-    ORDER BY (f.review_status='pending') DESC, f.synced_at DESC LIMIT 150`);
-  const {rows:conflicts}=await db.query('SELECT x.*,f.note,f.monthly_revenue,f.hours_worked,f.employees FROM entry_conflict x JOIN field_entry f USING(field_entry_id) WHERE NOT resolved ORDER BY x.created_at');
-  view(res,'field',{rows,conflicts});
+    WHERE ($1='' OR f.review_status=$1 OR ($1='public' AND f.review_status='approved' AND f.public_verified))
+    ORDER BY (f.review_status='pending') DESC, f.synced_at DESC,f.field_entry_id DESC LIMIT 150`,[queue]);
+  const {rows:conflicts}=await db.query('SELECT x.*,f.note,f.monthly_revenue,f.hours_worked,f.employees,f.people_served,f.operating_cost FROM entry_conflict x JOIN field_entry f USING(field_entry_id) WHERE NOT resolved ORDER BY x.created_at');
+  view(res,'field',{rows,conflicts,queue});
 }));
 router.post('/admin/field/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id),b=req.body;
@@ -87,7 +112,7 @@ router.post('/admin/field/:id',write,wrap(async(req,res)=>{
     const result=await c.query('UPDATE field_entry SET review_status=$2,public_verified=$3,public_summary=$4,review_note=$5,reviewed_by=$6,reviewed_at=now(),version=version+1 WHERE field_entry_id=$1 AND version=$7',[n,b.status,b.status==='approved'&&b.publish==='yes',text(b.summary,750,false),text(b.note,1500,false),req.user.id,id(b.version)]);
     if(!result.rowCount)fail(409,'The record changed. Reload it and review the newest version.');
     await audit(c,req.user.id,'review','field_entry',n);
-  });res.redirect(303,'/admin/field');
+  });saved(req,res,'/admin/field','Review decision saved.');
 }));
 router.post('/admin/conflicts/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id);
@@ -99,7 +124,7 @@ router.post('/admin/conflicts/:id',write,wrap(async(req,res)=>{
       await c.query("UPDATE field_entry SET note=$2,people_served=$3,employees=$4,hours_worked=$5,monthly_revenue=$6,operating_cost=$7,version=version+1,review_status='pending',public_verified=false WHERE field_entry_id=$1",[x.field_entry_id,p.note,p.people,p.employees,p.hours,p.revenue,p.cost]);
     }else if(req.body.choice!=='current')fail(400,'Choose the version to keep.');
     await c.query('UPDATE entry_conflict SET resolved=true WHERE conflict_id=$1',[n]);await audit(c,req.user.id,'resolve','entry_conflict',n);
-  });res.redirect(303,'/admin/field');
+  });saved(req,res,'/admin/field','Conflicting edits resolved.');
 }));
 router.get('/admin/content',read,wrap(async(req,res)=>{
   const {rows}=await db.query('SELECT p.slug,v.version_no,v.status,v.body,v.page_version_id FROM page p JOIN page_version v USING(page_id) ORDER BY v.created_at DESC LIMIT 80');
@@ -115,7 +140,7 @@ router.post('/admin/content',write,wrap(async(req,res)=>{
     const body=JSON.stringify({title:text(b.title,150),body:text(b.body,6000)});
     const {rows:[v]}=await c.query("INSERT INTO page_version(page_id,version_no,body,status,edited_by) SELECT $1,coalesce(max(version_no),0)+1,$2,'draft',$3 FROM page_version WHERE page_id=$1 RETURNING page_version_id",[p.page_id,body,req.user.id]);
     await audit(c,req.user.id,'draft','page_version',v.page_version_id);
-  });res.redirect(303,'/admin/content');
+  });saved(req,res,'/admin/content','Page draft saved.');
 }));
 router.post('/admin/content/:id/publish',write,wrap(async(req,res)=>{
   const n=id(req.params.id);
@@ -123,7 +148,7 @@ router.post('/admin/content/:id/publish',write,wrap(async(req,res)=>{
     const {rows:[v]}=await c.query('SELECT p.page_id FROM page p JOIN page_version v USING(page_id) WHERE v.page_version_id=$1 FOR UPDATE OF p',[n]);if(!v)fail(404,'Version unavailable.');
     await c.query("UPDATE page_version SET status='archived' WHERE page_id=$1 AND status='published'",[v.page_id]);
     await c.query("UPDATE page_version SET status='published',published_at=now() WHERE page_version_id=$1",[n]);await audit(c,req.user.id,'publish','page_version',n);
-  });res.redirect(303,'/admin/content');
+  });saved(req,res,'/admin/content','Page version published.');
 }));
 router.post('/admin/targets',write,wrap(async(req,res)=>{
   const b=req.body,name=text(b.name,150),province=text(b.province,50),description=text(b.description,3000);
@@ -138,13 +163,13 @@ router.post('/admin/targets',write,wrap(async(req,res)=>{
       const {rows:[a]}=await c.query('INSERT INTO business(business_name,description,start_date,province,latitude,longitude,sustain_target_revenue) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING business_id',[name,description,b.start,province,b.lat,b.lon,Number(b.target)]);
       await audit(c,req.user.id,'create','business',a.business_id);
     }else fail(400,'Choose a target type.');
-  });res.redirect(303,'/admin/content');
+  });saved(req,res,'/admin/content','Field program added.');
 }));
 router.post('/admin/business/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id);await transaction(async c=>{
     const r=await c.query('UPDATE business SET description=$2,published=$3 WHERE business_id=$1',[n,text(req.body.description,3000),req.body.publish==='yes']);
     if(!r.rowCount)fail(404,'Business unavailable.');await audit(c,req.user.id,'update','business',n);
-  });res.redirect(303,'/admin/content');
+  });saved(req,res,'/admin/content','Business profile saved.');
 }));
 router.get('/admin/consent',read,wrap(async(req,res)=>{
   const {rows}=await db.query(`SELECT p.photo_id,p.caption,p.original_kind,p.withdrawn_at,p.consent_verified,p.signature IS NOT NULL signed,
@@ -167,7 +192,7 @@ router.post('/admin/consent/:id',write,wrap(async(req,res)=>{
       if(!result.rowCount)fail(409,'A current signed consent record is required.');
     }else fail(400,'Choose a consent action.');
     await audit(c,req.user.id,'consent','photo',n);
-  });res.redirect(303,'/admin/consent');
+  });saved(req,res,'/admin/consent',req.body.action==='verify'?'Photo consent verified.':'Public use withdrawn.');
 }));
 router.post('/admin/stories/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id),action=req.body.action;
@@ -184,7 +209,7 @@ router.post('/admin/stories/:id',write,wrap(async(req,res)=>{
       if(!r.rowCount)fail(409,'Current story consent and an approved public field record are required.');
     }else fail(400,'Choose an editorial action.');
     await audit(c,req.user.id,action,'story',n);
-  });res.redirect(303,'/admin/consent');
+  });saved(req,res,'/admin/consent',action==='publish'?'Story published.':action==='withdraw'?'Story withdrawn.':'Story draft saved.');
 }));
 router.get('/admin/media/:id',read,wrap(async(req,res)=>{const {rows:[p]}=await db.query('SELECT image_bytes,file_key,mime_type FROM photo WHERE photo_id=$1 AND withdrawn_at IS NULL',[id(req.params.id)]);await require('../lib/media').respond(res,p);}));
 router.get('/media/:id',wrap(async(req,res)=>{
@@ -201,7 +226,7 @@ router.get('/admin/university',read,wrap(async(req,res)=>{
   view(res,'university',{calls,apps,reports});
 }));
 router.post('/admin/university',write,wrap(async(req,res)=>{
-  await transaction(async c=>{const {rows:[call]}=await c.query('INSERT INTO university_call(title,body,open) VALUES($1,$2,$3) RETURNING id',[text(req.body.title,150),text(req.body.body,4000),req.body.open==='yes']);await audit(c,req.user.id,'create','university_call',call.id);});res.redirect(303,'/admin/university');
+  await transaction(async c=>{const {rows:[call]}=await c.query('INSERT INTO university_call(title,body,open) VALUES($1,$2,$3) RETURNING id',[text(req.body.title,150),text(req.body.body,4000),req.body.open==='yes']);await audit(c,req.user.id,'create','university_call',call.id);});saved(req,res,'/admin/university','Project saved.');
 }));
 router.post('/admin/university/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id),decision=req.body.decision,score=Number(req.body.score);
@@ -211,12 +236,12 @@ router.post('/admin/university/:id',write,wrap(async(req,res)=>{
     const r=await c.query("UPDATE university_application SET score=$1,decision=$2,reviewed_by=$3,token_hash=$4,token_expires=now()+interval '180 days' WHERE id=$5",[score,decision,req.user.id,decision==='Approved'?tokenHash(token):null,n]);if(!r.rowCount)fail(404,'Application unavailable.');
     await audit(c,req.user.id,'review','university_application',n);
   });
-  if(decision==='Approved')return res.render('workspace/team-link',{title:'Team milestone link',link:'/milestone/'+token});
-  res.redirect(303,'/admin/university');
+  if(decision==='Approved')return res.render('workspace/team-link',{title:'Team milestone link',privateCredential:true,link:'/milestone/'+token});
+  saved(req,res,'/admin/university','Application decision saved.');
 }));
 router.post('/admin/milestones/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id);if(!['Accepted','Changes requested'].includes(req.body.status))fail(400,'Choose a status.');
-  await transaction(async c=>{await c.query('UPDATE milestone_report SET status=$2 WHERE id=$1',[n,req.body.status]);await audit(c,req.user.id,'review','milestone_report',n);});res.redirect(303,'/admin/university');
+  await transaction(async c=>{await c.query('UPDATE milestone_report SET status=$2 WHERE id=$1',[n,req.body.status]);await audit(c,req.user.id,'review','milestone_report',n);});saved(req,res,'/admin/university','Milestone review saved.');
 }));
 router.post('/admin/milestones/:id/funding',admin,wrap(async(req,res)=>{
   const n=id(req.params.id),amount=Number(req.body.amount);
@@ -225,22 +250,25 @@ router.post('/admin/milestones/:id/funding',admin,wrap(async(req,res)=>{
     const r=await c.query("INSERT INTO milestone_release(report_id,amount_sbd,reference,recorded_by) SELECT id,$2,$3,$4 FROM milestone_report WHERE id=$1 AND status='Accepted' ON CONFLICT DO NOTHING",[n,amount,text(req.body.reference,120),req.user.id]);
     if(!r.rowCount)fail(409,'Only an accepted milestone with no recorded disbursement can receive a funding record.');
     await audit(c,req.user.id,'record funding','milestone_report',n);
-  });res.redirect(303,'/admin/university');
+  });saved(req,res,'/admin/university','Funding recorded.');
 }));
 router.get('/admin/annotations',read,wrap(async(req,res)=>{
-  const {rows}=await db.query('SELECT a.*,s.first_name FROM team_annotation a JOIN staff s USING(staff_id) ORDER BY resolved,created_at DESC LIMIT 400');view(res,'annotations',{rows});
+  const queue=['open','resolved'].includes(req.query.queue)?req.query.queue:'';
+  const {rows}=await db.query(`SELECT a.*,s.first_name FROM team_annotation a JOIN staff s USING(staff_id)
+    WHERE ($1='' OR ($1='open' AND NOT resolved) OR ($1='resolved' AND resolved))
+    ORDER BY resolved,created_at DESC LIMIT 400`,[queue]);view(res,'annotations',{rows,queue});
 }));
 router.post('/admin/annotations',allowed('admin','editor','viewer','field'),wrap(async(req,res)=>{
   const path=text(req.body.path,220);
   if(!/^\/(?:[a-zA-Z0-9_-]+\/?)*$/.test(path))fail(400,'Invalid page path.');
   if(req.user.role==='field'&&path!=='/field')fail(403,'Field notes can be added on the field notebook.');
   if(path.startsWith('/milestone/'))fail(400,'Annotate milestone screens in the side browser to keep the private link out of shared notes.');
-  await db.query('INSERT INTO team_annotation(staff_id,pathname,element_label,note) VALUES($1,$2,$3,$4)',[req.user.id,path,text(req.body.element,160,false),text(req.body.note,3000)]);res.redirect(303,path);
+  await db.query('INSERT INTO team_annotation(staff_id,pathname,element_label,note) VALUES($1,$2,$3,$4)',[req.user.id,path,text(req.body.element,160,false),text(req.body.note,3000)]);if(path.startsWith('/admin'))return saved(req,res,path,'Annotation saved.');res.redirect(303,path);
 }));
-router.post('/admin/annotations/:id/resolve',write,wrap(async(req,res)=>{await db.query('UPDATE team_annotation SET resolved=true WHERE id=$1',[id(req.params.id)]);res.redirect(303,'/admin/annotations');}));
+router.post('/admin/annotations/:id/resolve',write,wrap(async(req,res)=>{await db.query('UPDATE team_annotation SET resolved=true WHERE id=$1',[id(req.params.id)]);saved(req,res,'/admin/annotations','Annotation resolved.');}));
 router.get('/admin/operations',read,wrap(async(req,res)=>{
   const {rows:[stats]}=await db.query('SELECT now() db_time,(SELECT count(*) FROM mail_outbox WHERE sent_at IS NULL) waiting,(SELECT count(*) FROM entry_conflict WHERE NOT resolved) conflicts');
-  const {rows:log}=await db.query('SELECT a.action,a.table_name,a.created_at,s.first_name FROM audit_log a JOIN staff s USING(staff_id) ORDER BY audit_id DESC LIMIT 25');
+  const log=await recentActivity(25);
   view(res,'operations',{stats,log,ai:!!process.env.BEDROCK_MODEL_ID,mail:require('../lib/mail').enabled(),counts:metrics(await published())});
 }));
 router.post('/admin/operations/team-access',admin,wrap(async(req,res)=>{
@@ -273,7 +301,7 @@ router.post('/admin/operations/donor-update',write,wrap(async(req,res)=>{
     }catch{/* The source-linked worksheet also works without the model. */}
   }
   await audit(db,req.user.id,'prepare donor update','field_entry',0);
-  res.render('workspace/donor-update',{title:'Donor update draft',nav,start,end,intro,entries,stories});
+  res.render('workspace/donor-update',{title:'Donor update draft',start,end,intro,entries,stories});
 }));
 router.get('/admin/export/:kind',admin,wrap(async(req,res)=>{
   const kind=req.params.kind;

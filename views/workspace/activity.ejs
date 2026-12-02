@@ -1,0 +1,2 @@
+<% if(!log.length){ %><p class="empty">Team activity will appear here as staff use the workspace.</p><% }else{ %>
+<ol class="activity-list"><% log.forEach(l=>{ %><li><span class="activity-dot" aria-hidden="true"></span><div><strong><%=office.pretty(l.action)%></strong><small><%=l.first_name%> · <%=office.pretty(l.table_name)%></small></div><time datetime="<%=l.created_at.toISOString()%>"><%=office.day.format(l.created_at)%><small><%=office.time.format(l.created_at)%></small></time></li><% }) %></ol><% } %>
