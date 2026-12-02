@@ -4,7 +4,7 @@
   function store(operation,mode='readonly'){
     return new Promise((resolve,reject)=>{const t=database.transaction('entries',mode),q=operation(t.objectStore('entries'));t.oncomplete=()=>resolve(q.result);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error);});
   }
-  let ctx,geo={},signed=false,syncing=false;
+  let ctx,geo={},signed=false,syncing=false,authenticated=false;
   function translate(lang){document.querySelectorAll('[data-pijin]').forEach(n=>{n.dataset.english||=n.textContent;n.textContent=lang==='pis'?n.dataset.pijin:n.dataset.english;});}
   $('#language').onclick=()=>{const next=localStorage.getItem('srca-field-language')==='pis'?'en':'pis';localStorage.setItem('srca-field-language',next);translate(next);};
   translate(localStorage.getItem('srca-field-language'));
@@ -13,10 +13,44 @@
     const response=await fetch('/api/field/context',{headers:{Accept:'application/json'}});
     if(response.status===401||response.status===403){localStorage.removeItem('srca-field-context');location.replace('/login?next=/field');return;}
     if(!response.ok)throw Error();
-    ctx=await response.json();localStorage.setItem('srca-field-context',JSON.stringify(ctx));
+    ctx=await response.json();authenticated=true;localStorage.setItem('srca-field-context',JSON.stringify(ctx));
   }catch{ctx=JSON.parse(localStorage.getItem('srca-field-context')||'null');}
   if(!ctx){notice.textContent='Sign in once while connected to set up offline recording on this device.';return;}
-  const owned=async()=>(await store(s=>s.getAll())).filter(r=>r.staffId===ctx.staff.id);
+  const vaultName='srca-device-vault:'+ctx.staff.id,lock=$('#device-lock');
+  const as64=bytes=>btoa(String.fromCharCode(...bytes));
+  const bytes64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  let secretKey;
+  async function encrypt(row){
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},secretKey,new TextEncoder().encode(JSON.stringify(row)));
+    return {staffId:row.staffId,mutationId:row.mutationId,iv,data};
+  }
+  async function decrypt(row){
+    const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv},secretKey,row.data);
+    return JSON.parse(new TextDecoder().decode(data));
+  }
+  const stored=JSON.parse(localStorage.getItem(vaultName)||'null');
+  if(!stored&&!authenticated){notice.textContent='Connect and sign in once to protect this device before collecting field evidence.';return;}
+  lock.hidden=false;$('#lock-title').textContent=stored?'Unlock this field notebook':'Protect this field notebook';
+  $('#lock-hint').textContent=stored?'Use your device passphrase to open saved visits.':'Choose at least eight characters. This passphrase encrypts unsynced visits and photos on this device.';
+  await new Promise(resolve=>{lock.onsubmit=async event=>{
+    event.preventDefault();const submit=lock.querySelector('button');submit.disabled=true;
+    try{
+      const salt=stored?bytes64(stored.salt):crypto.getRandomValues(new Uint8Array(16));
+      const input=await crypto.subtle.importKey('raw',new TextEncoder().encode(lock.elements.pin.value),'PBKDF2',false,['deriveKey']);
+      const candidate=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},input,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+      if(stored){const value=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes64(stored.iv)},candidate,bytes64(stored.check));if(new TextDecoder().decode(value)!=='SRCA field v1')throw Error();}
+      else{const iv=crypto.getRandomValues(new Uint8Array(12)),check=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},candidate,new TextEncoder().encode('SRCA field v1')));localStorage.setItem(vaultName,JSON.stringify({salt:as64(salt),iv:as64(iv),check:as64(check)}));}
+      secretKey=candidate;
+      for(const row of (await store(s=>s.getAll())).filter(r=>r.staffId===ctx.staff.id&&!r.iv)){
+        const secured=await encrypt(row);await store(s=>s.put(secured),'readwrite');
+      }
+      lock.reset();lock.hidden=true;$('#lock-now').hidden=false;resolve();
+    }catch{notice.textContent='The notebook could not unlock. Check the device passphrase.';}
+    finally{submit.disabled=false;}
+  };});
+  $('#lock-now').onclick=()=>location.reload();
+  const owned=async()=>Promise.all((await store(s=>s.getAll())).filter(r=>r.staffId===ctx.staff.id).map(decrypt));
   async function refresh(){
     const rows=await owned();
     $('#queue-status').textContent=rows.length+' stored on this device · '+Math.ceil(new Blob([JSON.stringify(rows)]).size/1024)+' KB'+(rows.some(r=>r.conflict)?' · Some visits need office review.':'');
@@ -32,7 +66,12 @@
     syncing=true;let message;
     try{
       for(const row of await owned()){
-        if(row.conflict)continue;
+        const confirmation=await fetch('/api/field/mutations/'+row.mutationId);
+        if(confirmation.status===401){message='Sign in again to sync your saved visits.';break;}
+        if(!confirmation.ok)throw Error('Connection unavailable.');
+        const previous=await confirmation.json();
+        if(previous.status==='saved'||previous.status==='resolved'){await store(s=>s.delete(row.mutationId),'readwrite');continue;}
+        if(row.conflict||previous.status==='conflict')continue;
         const metadata=[];
         for(const photo of row.photos){
           const uri='/api/field/uploads/'+row.mutationId+'/'+photo.id;
@@ -51,7 +90,7 @@
         const response=await fetch('/api/field/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...row,photos:metadata})});
         if(response.status===401){message='Your visits are saved. Sign in again to sync.';break;}
         const result=await response.json();
-        if(response.status===409){row.conflict=true;await store(s=>s.put(row),'readwrite');continue;}
+        if(response.status===409){row.conflict=true;const secured=await encrypt(row);await store(s=>s.put(secured),'readwrite');continue;}
         if(!response.ok){message=result.error||'Sync is pending. Your visit is still saved.';break;}
         await store(s=>s.delete(row.mutationId),'readwrite');
       }
@@ -65,6 +104,10 @@
   }
   function date(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);}
   form.elements.day.value=date();form.hidden=false;
+  if(!ctx.projects.length&&!ctx.businesses.length){
+    $('#program-help').hidden=false;
+    form.querySelector('[type=submit]').disabled=true;
+  }
   $('#gps').onclick=()=>navigator.geolocation?.getCurrentPosition(p=>{geo={latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy};$('#location').textContent='GPS captured · ±'+Math.round(geo.accuracy)+' m';},()=>{$('#location').textContent='GPS unavailable. Enter the village instead.';},{timeout:12000,enableHighAccuracy:true});
   form.elements.use.onchange=()=>$('#consent').hidden=form.elements.use.value!=='public';
   const canvas=$('#signature'),pen=canvas.getContext('2d');
@@ -88,12 +131,12 @@
       if(files.length>3)throw Error('Select up to three images.');
       const people=String(b.subjects||'').split('\n').filter(s=>s.trim()).map(s=>{const [name,guardian]=s.split('|').map(x=>x.trim());return {name,minor:!!guardian,guardian};});
       if(files.length&&b.use==='public'&&(!signed||!b.signed||!people.length))throw Error('Record consent and a signature for public-use photos.');
-      for(const file of files)photos.push({id:crypto.randomUUID(),kind:b.use,data:await compress(file),signed:!!b.signed,people,signature:b.use==='public'?canvas.toDataURL('image/png'):null});
+      for(const file of files)photos.push({id:crypto.randomUUID(),kind:b.use,data:await compress(file),signed:!!b.signed,storyPermission:!!b.storyPermission,people,signature:b.use==='public'?canvas.toDataURL('image/png'):null});
       const record={clientId:crypto.randomUUID(),mutationId:crypto.randomUUID(),staffId:ctx.staff.id,pillar:target==='project'?ctx.projects.find(p=>p.id===Number(value)).pillar_id:ctx.pillars.find(p=>p.name==='Job Creation').id,
-        [target]:value,kind:b.kind,day:b.day,village:b.village,note:b.note,people:b.people,employees:b.employees,hours:b.hours,revenue:b.revenue,cost:b.cost,photos,...geo};
+        [target]:value,kind:b.kind,day:b.day,village:b.village,note:b.note,people:b.people,employees:b.employees,hours:b.hours,revenue:b.revenue,cost:b.cost,exchange:b.exchange,photos,...geo};
       if(record.kind==='business_metrics'&&(target!=='business'||[b.employees,b.hours,b.revenue,b.cost].some(v=>v==='')))throw Error('Select a business and enter employees, hours, revenue and cost.');
       if(['school_payment','food_distribution'].includes(record.kind)&&b.people==='')throw Error('Enter people served.');
-      await store(s=>s.add(record),'readwrite');form.reset();form.elements.day.value=date();geo={};$('#location').textContent='';$('#clear-signature').click();$('#consent').hidden=true;
+      const secured=await encrypt(record);await store(s=>s.add(secured),'readwrite');form.reset();form.elements.day.value=date();geo={};$('#location').textContent='';$('#clear-signature').click();$('#consent').hidden=true;
       await refresh();await sync();
     }catch(err){notice.textContent=err.message;}finally{button.disabled=false;}
   };

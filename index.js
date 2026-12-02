@@ -54,5 +54,6 @@ app.use((err,req,res,next)=>{
 if(require.main===module) {
   app.listen(process.env.PORT||3000,production?'0.0.0.0':'127.0.0.1',()=>console.log('SRCA server ready'));
   require('./lib/mail').start();
+  require('./lib/media').startCleanup();
 }
 module.exports=app;

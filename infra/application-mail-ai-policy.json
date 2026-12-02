@@ -1,0 +1,18 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SendPartnershipMail",
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": "arn:aws:ses:ap-southeast-2:243530875466:identity/risesolomons.org",
+      "Condition": {"StringEquals": {"ses:FromAddress": "partnerships@risesolomons.org"}}
+    },
+    {
+      "Sid": "DraftWithRegionalNovaMicro",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:ap-southeast-2::foundation-model/amazon.nova-micro-v1:0"
+    }
+  ]
+}

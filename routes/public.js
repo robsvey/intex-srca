@@ -15,11 +15,21 @@ for(const [slug,path] of Object.entries(paths)){
     const options=(slug==='contact')?await lookups():null;
     const calls=['contact','university'].includes(slug)?(await db.query('SELECT id,title,body FROM university_call WHERE open ORDER BY id DESC')).rows:[];
     const businesses=slug==='businesses'?(await db.query('SELECT business_id,business_name,description,province,start_date FROM business WHERE published ORDER BY business_name')).rows:[];
+    const stories=['home','impact','education','water','jobs'].includes(slug)?(await db.query(`SELECT s.story_id,s.title,s.body,p.pillar_name FROM story s JOIN field_entry f USING(field_entry_id) JOIN pillar p ON p.pillar_id=f.pillar_id
+      WHERE s.status='published' AND s.withdrawn_at IS NULL AND f.review_status='approved' AND f.public_verified
+      AND EXISTS(SELECT 1 FROM story_consent sc WHERE sc.story_id=s.story_id)
+      AND NOT EXISTS(SELECT 1 FROM story_consent sc WHERE sc.story_id=s.story_id AND sc.consent_withdrawn_at IS NOT NULL) ORDER BY s.published_at DESC LIMIT 20`)).rows:[];
     const partners=slug==='about'?(await db.query('SELECT partner_name FROM partner WHERE show_publicly ORDER BY partner_name')).rows:[];
-    res.render('site/page',{slug,paths,title:copy?.title||pages[slug][0],lead:copy?.body||pages[slug][1],programs,records,metrics:metrics(all),province,options,calls,businesses,partners,
-      roleTypes,preselected:roleTypes.includes(req.query.type)?req.query.type:'Donor',call:String(req.query.call||''),requestId:crypto.randomUUID(),source:paths[req.query.from]||'/contact'});
+    res.render('site/page',{slug,paths,title:copy?.title||pages[slug][0],lead:copy?.body||pages[slug][1],programs,records,mapProvinces:[...new Set(all.map(r=>r.province))],metrics:metrics(all),province,options,calls,businesses,partners,
+      stories,roleTypes,preselected:roleTypes.includes(req.query.type)?req.query.type:'Donor',call:String(req.query.call||''),requestId:crypto.randomUUID(),source:paths[req.query.from]||'/contact'});
   }));
 }
+router.get('/businesses/:id',wrap(async(req,res)=>{
+  const {rows:[business]}=await db.query('SELECT business_id,business_name,description,province,start_date,sustain_target_revenue FROM business WHERE business_id=$1 AND published',[id(req.params.id)]);
+  if(!business)fail(404,'This profile is unavailable.');
+  const reports=(await published()).filter(r=>r.business_id===business.business_id&&r.kind==='business_metrics');
+  res.render('site/business',{title:business.business_name,business,reports});
+}));
 router.get('/map',(req,res)=>res.redirect('/impact'));
 router.get('/partner',(req,res)=>res.redirect('/get-involved'));
 router.get('/inquiry',(req,res)=>res.redirect('/contact'));
@@ -34,7 +44,7 @@ router.post('/inquiries',limit,wrap(async(req,res)=>{
   const university=text(b.university,150,b.type==='University'), program=text(b.program,150,b.type==='University');
   const giving=text(b.giving,30,['Donor','Institutional funder'].includes(b.type));
   const source=Object.values(paths).includes(b.source)?b.source:'/contact';
-  await transaction(async c=>{
+  const saved=await transaction(async c=>{
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[key]);
     if((await c.query('SELECT 1 FROM inquiry WHERE client_uuid=$1',[key])).rowCount)return;
     const {rows:[contact]}=await c.query(`INSERT INTO contact(email,first_name,last_name,phone,org_name,org_role,country,state,newsletter_opt_in)
@@ -54,7 +64,9 @@ router.post('/inquiries',limit,wrap(async(req,res)=>{
     }
     await c.query('INSERT INTO mail_outbox(inquiry_id,recipient,subject,body,kind) VALUES ($1,$2,$3,$4,$5)',[n,address,'Your message reached Solomon Rise & Care','Thank you for contacting Solomon Rise & Care. Our team has received your inquiry.','ack']);
     if(owner) await c.query('INSERT INTO mail_outbox(inquiry_id,recipient,subject,body,kind) VALUES ($1,$2,$3,$4,$5)',[n,owner.email,'A new SRCA inquiry is assigned to you','Sign in to the staff workspace to review inquiry '+n+'.','notify']);
+    return n;
   });
+  if(saved) require('../lib/assistant').triage(saved).catch(()=>{});
   res.redirect(303,'/thanks');
 }));
 router.get('/thanks',(req,res)=>res.render('message',{title:'Thank you for reaching out',message:'Your inquiry has been saved. The partnerships team will review it and follow up using the contact information you provided.'}));
