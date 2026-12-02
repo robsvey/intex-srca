@@ -1,0 +1,1 @@
+<nav class="desk-nav" aria-label="Staff workspace"><% Object.entries(nav).forEach(([key,label])=>{ %><a href="/admin<%=key==='overview'?'':'/'+key%>"><%=label%></a><% }) %><a href="/field">Field notebook</a><form method="post" action="/logout"><button>Sign out</button></form></nav>

@@ -10,7 +10,11 @@ It's one Node/Express app with three parts:
 | **Admin** (`/admin`) | SRCA staff (US) | Login with roles, inquiry CRM, field-entry review queue, page editing |
 | **Field app** (`/field`) | Field officers (Solomon Islands) | Installable PWA that records visits and photos offline and syncs later |
 
-## Clickable team demo
+## Production application
+
+The Express service serves the donor site, authenticated staff workspace, field PWA and staff annotations. See the [production release and verification instructions](docs/PRODUCTION_RELEASE.md).
+
+## Archived design review
 
 [Open the donor site](https://srca-intex-team-review-f26.nate882004.chatgpt.site/r/2fa95c703a1f4f78a891881c#home) or [try the field and staff walkthroughs](planning/teammate-demo-review.md). The hosted demo shares screen comments through **Feedback**. Workflow records use fictional data and stay in each reviewer’s browser.
 
@@ -41,7 +45,7 @@ The editable [prototype](prototype/README.md) includes a self-contained HTML bui
    ```bash
    npm run dev
    ```
-6. Open http://localhost:3000. Check http://localhost:3000/db-check to confirm the database connection.
+6. Open http://localhost:3000. Test the field and staff sign-in paths separately from the load balancer health check.
 
 ## Folder structure
 
