@@ -1,6 +1,6 @@
 # SRCA production release
 
-The release runs the donor site, staff workspace and field notebook as one Node.js service. The review worker and portable file are excluded from the deployment bundle.
+The release runs the donor site, staff workspace and field notebook as one Node.js service. The review worker and portable file are excluded from the deployment bundle. See [release verification](RELEASE_VERIFICATION.md) for the checks run against AWS and the mobile workflow.
 
 ## Verify locally
 
