@@ -63,7 +63,7 @@ One Node.js/Express app (EJS views, PostgreSQL via `pg`) serves three parts: the
 | Platform | Node.js 22 on Amazon Linux 2023 |
 | Type | Load balanced (ALB), min 1 / max 2 instances, `t3.micro`, both public subnets |
 | Health check | `/health` (does **not** touch the database on purpose, so a DB blip doesn't make the ALB kill healthy servers) |
-| Instance role | `aws-elasticbeanstalk-ec2-role` — can read **only** secrets named `srca/*`; also has Systems Manager (SSM) access for admin commands |
+| Instance role | `aws-elasticbeanstalk-ec2-role` — AWS's standard Beanstalk web-tier policy (includes Beanstalk's own `elasticbeanstalk-*` buckets for logs/deploys); our additions: read **only** secrets named `srca/*`, read/write **only** the photo bucket, Systems Manager (SSM) for admin commands |
 | Other | IMDSv2 required; managed platform updates Sundays |
 
 ### RDS
@@ -83,6 +83,18 @@ One Node.js/Express app (EJS views, PostgreSQL via `pg`) serves three parts: the
 | `srca/db/app-username` | `DB_USER` for the app (value: `srca_app`) |
 | `srca/db/app-password` | `DB_PASSWORD` for the app |
 | `srca/app/session-secret` | `SESSION_SECRET` for signing session cookies |
+
+### S3 — photo storage
+| Setting | Value |
+|---|---|
+| Bucket | `srca-photos-243530875466` (Sydney) |
+| Access | **Private**: all public access blocked, bucket-owner-only objects, HTTPS-only bucket policy |
+| Protection | Encrypted (SSE-S3), **versioning on**; old/deleted versions permanently removed after **30 days**; unfinished uploads cleaned after 7 days |
+| CORS | GET/PUT/HEAD from `https://risesolomons.org`, `https://www.risesolomons.org`, `http://localhost:3000` (for pre-signed direct uploads if used) |
+| App permission | Inline policy `srca-photos-bucket` on `aws-elasticbeanstalk-ec2-role`: List/Get/Put/Delete on **this bucket only** |
+| App settings | Beanstalk env `PHOTO_BUCKET=srca-photos-243530875466`, `AWS_REGION=ap-southeast-2` |
+
+**How photos should flow:** phone resizes before upload and queues offline → app receives it, re-compresses with `sharp` (~1200px, WebP) → `PutObject` to S3 with a random key (e.g. `entries/<field_entry_id>/<uuid>.webp`) → save the key in `photo.file_key`. **Never store photos on the server disk** (instances are replaced on every deploy) **or in the database.** Public pages show photos only for **approved entries with consent**, via short-lived pre-signed GET URLs (or an app route that streams them); the bucket stays private. On consent withdrawal: set `withdrawn_at` and delete the S3 object (fully gone after 30 days).
 
 ### CI/CD (GitHub → AWS)
 | Resource | Value |
@@ -177,7 +189,7 @@ Then AWS console → Sydney → **Elastic Beanstalk → srca-prod → Upload and
 - [ ] Confirm the HTTPS listener is saved in **Beanstalk's configuration** (Configuration → Load balancer), not only on the ALB in EC2 — otherwise an environment rebuild can remove it.
 - [x] **Auto-deploy from GitHub** (OIDC role + `deploy.yml`) — AWS side done; workflow file merged via PR `ci/auto-deploy`.
 - [ ] Apply `003_fixes_and_seed.sql` to RDS after merge.
-- [ ] **S3 bucket for photos** (uploads can't live on EC2 disk — instances get replaced and there can be two). Private bucket; app role gets access to that bucket only.
+- [x] **S3 bucket for photos:** `srca-photos-243530875466` created and tested (app server can write/read/delete). Code for uploads still to be built (see §4 S3).
 - [ ] **Amazon SES** for auto-reply/notification email from the domain, with SPF/DKIM/DMARC.
 - [ ] Remove the `/db-check` route before the demo (it exposes DB error messages publicly).
 - [ ] Budget alert ($50/mo) — spend limits were removed when advanced features were activated.
