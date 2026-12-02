@@ -1,0 +1,5 @@
+# SRCA team review site
+
+This hosted copy reuses the portable prototype. Each reviewer's simulated SRCA operations stay in their browser. The Feedback panel shares only the submitted screen path, selected page area and interaction context, comment, reviewer name and date across the team. Reviewers can remove their own notes from the browser that submitted them. The review link grants access to the team board. The review guide at #flows supports keyword search and product filters. The feedback panel can show notes from this screen or all screens. Feedback can open above another dialog without losing form state.
+
+After updating the portable build, refresh the Worker with `python3 scripts/import-prototype.py` from the site directory inside the INTEX checkout. The hosted repository includes the generated Worker entrypoint, so the deployment build is self-contained. The BUCKET binding stores feedback independently of deployments. The hosted build serves the sample WebP and WOFF2 files on demand with versioned URLs. The portable HTML continues to embed its assets.

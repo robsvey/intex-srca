@@ -1,0 +1,306 @@
+.adminlayout .staffSection {
+  display: none;
+}
+.adminlayout .staffBack {
+  display: inline-block;
+  margin-bottom: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-underline-offset: 3px;
+}
+.adminmain [data-form="cms"] button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.adminlayout input,
+.adminlayout textarea,
+.adminlayout select {
+  min-width: 0;
+}
+.adminlayout .row > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .adminlayout aside nav {
+    display: none;
+  }
+  .adminlayout .staffSection {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.65rem;
+    align-items: center;
+    margin: 0.25rem 0;
+    font-size: 0.87rem;
+  }
+  .adminlayout .staffSection select {
+    min-height: 44px;
+  }
+}
+
+.staffHead .staffIdentity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.staffCounts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.staffCounts .card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  align-items: end;
+  gap: 6px 12px;
+  padding: 18px 20px;
+}
+.staffCountName {
+  grid-column: 1/-1;
+  align-self: start;
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--muted);
+}
+.staffCountNumber {
+  font: 600 2.25rem/1.12 var(--serif);
+  color: var(--navy);
+}
+.staffCounts .card:is(:hover,:focus-visible) .staffCountName { text-decoration: underline; }
+.staffPanelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin: 0 0 16px;
+}
+.staffPanelHead h2 {
+  margin: 0;
+}
+.staffPanelHead > .textLink {
+  min-height: 36px;
+}
+.staffFilters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 16px;
+  border-block: 1px solid var(--line);
+  padding: 14px 0;
+  margin-bottom: 4px;
+}
+.staffQueueFilter {
+  grid-template-columns: minmax(0, 18rem);
+}
+.staffFilters label {
+  min-width: 0;
+}
+.staffActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.staffFormActions,
+.staffDecision {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 4px;
+}
+.staffDecision {
+  margin-top: 12px;
+}
+.staffEvidenceAction {
+  margin-top: 2px;
+  padding-inline: 0;
+}
+.staffFacts > .row {
+  display: block;
+  padding: 10px 0;
+}
+.staffFacts > .row > div:first-child {
+  display: grid;
+  grid-template-columns: minmax(8rem, 28%) 1fr;
+  gap: 6px 20px;
+  align-items: baseline;
+}
+.staffFacts > .row .muted {
+  font-size: 1rem;
+}
+.staffFacts .evidence {
+  display: block;
+  margin: 10px 0;
+}
+.staffComparison {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.staffComparison th,
+.staffComparison td {
+  padding: 10px 12px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+  overflow-wrap: break-word;
+}
+.staffComparison th:first-child {
+  text-align: left;
+  width: 40%;
+}
+.staffComparison thead th {
+  background: var(--panel);
+  color: var(--navy);
+  font-size: 0.94rem;
+}
+.staffComparison tbody th {
+  font-weight: 600;
+}
+.staffScores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.staffScores label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+.adminmain form[data-form="release"] {
+  margin-top: 15px;
+}
+@media (min-width: 721px) and (max-width: 959px) {
+  .adminlayout {
+    display: block;
+  }
+  .adminlayout aside {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 6px max(24px, 4vw);
+  }
+  .adminlayout aside > small,
+  .adminlayout aside nav {
+    display: none;
+  }
+  .adminlayout .staffSection {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 1rem;
+  }
+  .adminlayout .staffSection select {
+    max-width: 23rem;
+  }
+  .adminmain {
+    margin-inline: auto;
+    padding: 26px max(24px, 4vw) 56px;
+  }
+}
+@media (max-width: 720px) {
+  .staffHead .staffIdentity {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 4px;
+    text-align: right;
+    line-height: 1;
+  }
+  .staffCounts {
+    gap: 8px;
+    grid-template-columns: 1fr;
+    margin-bottom: 18px;
+  }
+  .staffCounts .card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 16px;
+  }
+  .staffCountName {
+    grid-column: auto;
+    align-self: center;
+  }
+  .staffCountNumber {
+    font-size: 1.7rem;
+    text-align: right;
+  }
+  .staffFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+  .staffQueueFilter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .staffPanelHead {
+    gap: 6px 12px;
+  }
+  .staffComparison th,
+  .staffComparison td {
+    padding: 8px 6px;
+    font-size: 0.92rem;
+  }
+  .staffFacts > .row > div:first-child {
+    grid-template-columns: minmax(6rem, 38%) 1fr;
+    gap: 8px;
+  }
+  .staffActions {
+    gap: 8px;
+  }
+  .staffHead .wrap {
+    min-height: 64px;
+  }
+}
+@media (max-width: 420px) {
+  .staffFormActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .staffFormActions > button {
+    justify-self: stretch;
+  }
+  .staffFormActions > button:only-child,
+  .staffFormActions > button:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  [data-form="release"] .staffFormActions,
+  [data-form="reply"] .staffFormActions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .staffScores {
+    gap: 8px;
+  }
+  .staffScores label {
+    font-size: 0.92rem;
+  }
+}
+.staffScoreFields {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.staffScoreFields legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-weight: 500;
+  color: var(--muted);
+}
+@media (max-width: 420px) {
+  .staffDecision {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    align-items: stretch;
+  }
+  .staffDecision .primary {
+    grid-column: 1/-1;
+  }
+}

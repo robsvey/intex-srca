@@ -10,6 +10,12 @@ It's one Node/Express app with three parts:
 | **Admin** (`/admin`) | SRCA staff (US) | Login with roles, inquiry CRM, field-entry review queue, page editing |
 | **Field app** (`/field`) | Field officers (Solomon Islands) | Installable PWA that records visits and photos offline and syncs later |
 
+## Clickable team demo
+
+[Open the donor site](https://srca-intex-team-review-f26.nate882004.chatgpt.site/r/2fa95c703a1f4f78a891881c#home) or [try the field and staff walkthroughs](planning/teammate-demo-review.md). The hosted demo shares screen comments through **Feedback**. Workflow records use fictional data and stay in each reviewer’s browser.
+
+The editable [prototype](prototype/README.md) includes a self-contained HTML build. The [hosted review source](review-site/README.md) includes the shared feedback service.
+
 ## Tech stack
 
 - **Node.js + Express** for the server

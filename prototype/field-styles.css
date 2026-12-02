@@ -1,0 +1,235 @@
+.fieldHead .wrap {
+  min-height: 64px;
+}
+.fieldAccount,
+.fieldStepSecondary,
+.fieldPracticeActions,
+.fieldFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.fieldAccount button,
+.fieldwrap button,
+.fieldwrap .primary,
+.fieldwrap .secondary,
+.fieldFilters a,
+.fieldTools.subnav a {
+  min-height: 44px;
+}
+.fieldAccount .plain {
+  color: var(--blue);
+}
+.fieldTools.subnav {
+  justify-content: flex-start;
+  gap: 4px;
+  margin: 0 0 24px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.fieldTools.subnav a,
+.fieldTools.subnav > button,
+.fieldFilters a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 13px;
+}
+.fieldTools.subnav > button {
+  margin-inline-start: auto;
+  font-size: 1rem;
+}
+.fieldTools.subnav > button.active,
+.fieldFilters a.active {
+  background: #dde8dd;
+  color: #26492c;
+}
+.fieldHead .connection {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 12px;
+  font-size: 1rem;
+}
+.fieldCorrection {
+  margin: 18px 0;
+  padding: 18px 22px;
+  border: 1px solid #d9ccad;
+  border-inline-start: 4px solid #8c6500;
+  border-radius: 10px;
+  background: #fbf7eb;
+}
+.fieldCorrection h2,
+.fieldPractice h2 {
+  margin: 0 0 8px;
+  font-size: 1.3rem;
+}
+.fieldCorrection p {
+  margin: 0 0 14px;
+}
+.fieldFilters {
+  margin-block: 0 18px;
+}
+.fieldFilters a {
+  border-radius: 8px;
+  color: var(--blue);
+  font-weight: 600;
+  text-decoration: none;
+}
+.fieldStepActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.fieldStepActions > .primary {
+  min-width: 148px;
+}
+.fieldStepSecondary { justify-content: flex-end; }
+.fieldwrap [data-form="fieldstep"] #kindFields {
+  display: grid;
+  gap: 14px;
+}
+.fieldwrap [data-form="fieldstep"] #kindFields:empty,
+.fieldwrap [data-form="fieldstep"] #fileState:empty {
+  display: none;
+}
+.fieldwrap [data-form="fieldstep"] figure {
+  margin: 0;
+}
+.fieldwrap [data-form="fieldstep"] figure .evidence {
+  display: block;
+  margin: 0;
+}
+.fieldwrap [data-form="fieldstep"] details {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.fieldwrap [data-form="fieldstep"] details summary {
+  display: list-item;
+  align-content: center;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fieldwrap [data-form="fieldstep"] details[open] > :not(summary) {
+  margin-block: 8px;
+}
+.fieldPractice {
+  margin-block: 26px 18px;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+}
+.fieldPractice h2 { margin-bottom: 12px; }
+.fieldwrap[data-field-page="sync"] .row:has([data-act="sync"]) {
+  align-items: center;
+  padding-block: 10px 16px;
+}
+.fieldwrap[data-field-page="sync"] .row:has([data-act="sync"]) .end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fieldwrap[data-field-page="transfer"] > a,
+.fieldwrap[data-field-page="batch"] > a {
+  margin-top: 18px;
+}
+.fieldwrap > .hint {
+  margin-block-start: 30px;
+}
+@media (max-width: 640px) {
+  .fieldHead .wrap {
+    min-height: 56px;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .fieldHead .brand > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .fieldHead .brand img {
+    width: 36px;
+    height: 36px;
+  }
+  .fieldAccount { gap: 3px; flex-wrap: nowrap; }
+  .fieldAccount .plain { padding-inline: 8px; }
+  .fieldTools.subnav {
+    gap: 3px;
+    margin-bottom: 18px;
+    padding-bottom: 6px;
+  }
+  .fieldTools.subnav a,
+  .fieldTools.subnav > button {
+    font-size: 1rem;
+    padding-inline: 8px;
+  }
+  .fieldwrap > .heading {
+    margin-bottom: 18px;
+  }
+  .fieldwrap > .heading p {
+    font-size: 1.08rem;
+    line-height: 1.45;
+  }
+  .fieldSummary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .fieldSummary .card {
+    padding: 12px;
+  }
+  .fieldBanner {
+    flex-wrap: wrap;
+  }
+  .fieldBanner > .primary {
+    flex: 1 1 106px;
+  }
+  .fieldStepActions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 4px;
+    padding-top: 16px;
+  }
+  .fieldStepActions > .primary {
+    width: 100%;
+    justify-self: stretch;
+    min-height: 48px;
+  }
+  .fieldStepSecondary {
+    justify-content: space-between;
+  }
+  .fieldStepSecondary:has(:only-child) {
+    justify-content: center;
+  }
+  .fieldPracticeActions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .fieldwrap[data-field-page="sync"] .row:has([data-act="sync"]) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .fieldwrap[data-field-page="sync"] .row:has([data-act="sync"]) .end {
+    width: 100%;
+    max-width: 100%;
+    gap: 6px;
+  }
+  .fieldwrap[data-field-page="sync"] .row .end [data-act="sync"] {
+    flex: 1 0 100%;
+  }
+  .fieldCorrection > .primary,
+  .fieldwrap[data-field-page="transfer"] [data-act="nextTransfer"],
+  .fieldwrap[data-field-page="batch"] [data-act="startBatch"] {
+    width: 100%;
+  }
+}
