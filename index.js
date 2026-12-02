@@ -17,11 +17,6 @@ app.set('views',path.join(__dirname,'views'));
 app.use(helmet({referrerPolicy:{policy:'same-origin'},contentSecurityPolicy:{directives:{'img-src':["'self'",'data:','blob:'],'style-src':["'self'","'unsafe-inline'"],'upgrade-insecure-requests':production?[]:null}},strictTransportSecurity:production?undefined:false}));
 app.use(compression());
 app.get('/health',(_req,res)=>res.json({status:'ok'}));
-app.use('/assets',express.static(path.join(__dirname,'prototype/assets'),{maxAge:'4h',index:false}));
-app.use('/field/sw.js',(_req,res,next)=>{res.set({'Service-Worker-Allowed':'/field','Cache-Control':'no-cache'});next();});
-app.use(express.static(path.join(__dirname,'public'),{index:false,redirect:false}));
-app.use(express.urlencoded({extended:false,limit:'40kb'}));
-app.use(express.json({limit:'2mb'}));
 // Modern browsers send Origin on form and fetch mutations. Reject cross-site requests
 // before session loading; offline sync uses same-origin credentials.
 app.use((req,res,next)=>{
@@ -33,6 +28,12 @@ app.use((req,res,next)=>{
   } catch {}
   return res.status(403).send('Submit this form from the SRCA website.');
 });
+app.use(require('./lib/site-access')({hash:process.env.SITE_PASSWORD_HASH,secret:process.env.SESSION_SECRET,production}));
+app.use('/assets',express.static(path.join(__dirname,'prototype/assets'),{maxAge:'4h',index:false}));
+app.use('/field/sw.js',(_req,res,next)=>{res.set({'Service-Worker-Allowed':'/field','Cache-Control':'private, no-cache'});next();});
+app.use(express.static(path.join(__dirname,'public'),{index:false,redirect:false}));
+app.use(express.urlencoded({extended:false,limit:'40kb'}));
+app.use(express.json({limit:'2mb'}));
 app.use(session({name:'srca.sid',store:new PgSession({pool:db,tableName:'session',createTableIfMissing:false}),
   secret:process.env.SESSION_SECRET,resave:false,saveUninitialized:false,
   cookie:{httpOnly:true,secure:production,sameSite:'lax',maxAge:8*3600e3}}));

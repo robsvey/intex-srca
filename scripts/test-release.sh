@@ -16,4 +16,4 @@ done
 export DB_HOST="$PGHOST" DB_PORT="$PGPORT" DB_NAME="$PGDATABASE" DB_USER="$PGUSER" DB_SSL=false NODE_ENV=test
 export SESSION_SECRET="$(node -p 'require("node:crypto").randomBytes(48).toString("hex")')"
 export MAIL_FROM='' BEDROCK_MODEL_ID=''
-node --test tests/production.test.js
+node --test --test-concurrency=1 tests/production.test.js tests/site-access.test.js

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#173e34">
+  <title>Site access · Solomon Rise &amp; Care</title>
+  <style>
+    *{box-sizing:border-box}html{color-scheme:light}body{margin:0;background:#f5f3ea;color:#173c31;font:16px/1.5 system-ui,sans-serif}
+    main{min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:20px}
+    article{width:min(100%,27rem);padding:clamp(24px,5vw,40px);border:1px solid #cdd5c6;border-top:5px solid #245d48;background:#fffef9;border-radius:12px}
+    header{font-size:1rem;font-weight:700}h1{margin:1.75rem 0 .5rem;font:600 clamp(1.85rem,5vw,2.45rem)/1.08 Georgia,serif;letter-spacing:-.04em}
+    p{margin:0 0 1.4rem;color:#485d51}form,label{display:grid;gap:.4rem}form{gap:1rem}label{font-weight:650;font-size:.9rem}
+    input,button{font:inherit;min-height:46px;border-radius:6px;padding:10px 12px}input{width:100%;border:1px solid #879c8b;background:white}
+    button{background:#245d48;color:white;border:0;cursor:pointer;font-weight:650}button:hover{background:#164634}
+    :focus-visible{outline:3px solid #b27c24;outline-offset:3px}.error{color:#8e3327;font-size:.92rem;margin:0}
+  </style>
+</head><body><main><article>
+  <header>Solomon Rise &amp; Care</header>
+  <h1>Enter the site password</h1>
+  <p>Use the password shared by the team to continue.</p>
+  <form method="post" action="/site-access">
+    <input type="hidden" name="next" value="<%=next%>">
+    <label>Site password<input type="password" name="password" autocomplete="current-password" required <% if(error){ %>aria-describedby="access-error"<% } %>></label>
+    <% if(error){ %><p id="access-error" class="error" role="alert"><%=error%></p><% } %>
+    <button type="submit">Enter site</button>
+  </form>
+</article></main></body></html>
