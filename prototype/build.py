@@ -17,7 +17,8 @@ for path in sorted(assets.glob('*.woff2')):
     fonts.append("@font-face{font-family:'%s';font-weight:%s;font-display:swap;src:url('%s') format('woff2')}" % (name, weight, data_uri(path, 'font/woff2')))
 images = {path.stem: data_uri(path, {'.svg':'image/svg+xml', '.jpg':'image/jpeg','.pdf':'application/pdf', '.webp':'image/webp'}[path.suffix])
           for path in assets.iterdir() if path.suffix in ('.svg', '.webp', '.jpg', '.pdf')}
-script = '\n'.join((root / name).read_text() for name in ('core.js','public.js','donor.js','field.js','review-tools.js','catalog.js','brand-kit.js','walkthrough.js','office.js','site-brand.js','proof.js','night-home.js','editorial.js','admin.js'))
+images['gsap'] = data_uri(assets / 'gsap.min.js', 'application/javascript')
+script = '\n'.join((root / name).read_text() for name in ('core.js','public.js','donor.js','field.js','review-tools.js','catalog.js','brand-kit.js','walkthrough.js','office.js','site-brand.js','proof.js','night-home.js','editorial.js','public-motion.js','admin.js'))
 licenses = '\n'.join(p.read_text() for p in assets.glob('*LICENSE.txt'))
 html = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Solomon Rise &amp; Care</title><style>"""
 styles = ['style.css'] + [p.name for p in sorted(root.glob('*-styles.css'))] + (['staff.css'] if (root / 'staff.css').exists() else [])
