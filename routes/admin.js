@@ -54,7 +54,7 @@ router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
       const draft=text(b.draft,5000);
       await c.query('UPDATE inquiry SET draft_reply=$2,draft_approved_by=$3 WHERE inquiry_id=$1',[n,draft,b.action==='send'?req.user.id:null]);
       if(b.action==='send'){
-        if(!process.env.MAIL_FROM)fail(503,'Email delivery has not been configured. Save your draft first.');
+        if(!require('../lib/mail').enabled())fail(409,'Delivery is paused. Save the draft until the sender has production access.');
         if(!q.consent_to_contact)fail(409,'This contact has not consented to a reply.');
         await c.query("INSERT INTO mail_outbox(inquiry_id,recipient,subject,body,kind) SELECT $1,email,$2,$3,'reply' FROM contact WHERE contact_id=$4 ON CONFLICT(inquiry_id,kind) DO NOTHING",[n,'Your inquiry to Solomon Rise & Care',draft,q.contact_id]);
       }
@@ -102,7 +102,9 @@ router.post('/admin/conflicts/:id',write,wrap(async(req,res)=>{
 router.get('/admin/content',read,wrap(async(req,res)=>{
   const {rows}=await db.query('SELECT p.slug,v.version_no,v.status,v.body,v.page_version_id FROM page p JOIN page_version v USING(page_id) ORDER BY v.created_at DESC LIMIT 80');
   const {rows:businesses}=await db.query('SELECT business_id,business_name,description,published FROM business ORDER BY business_name');
-  view(res,'content',{rows,businesses});
+  const {rows:pillars}=await db.query('SELECT pillar_id,pillar_name FROM pillar ORDER BY pillar_id');
+  const {rows:projects}=await db.query('SELECT project_name,province FROM project ORDER BY project_name');
+  view(res,'content',{rows,businesses,pillars,projects});
 }));
 router.post('/admin/content',write,wrap(async(req,res)=>{
   const b=req.body;if(!Object.hasOwn(pages,b.slug))fail(400,'Choose a public page.');
@@ -119,6 +121,21 @@ router.post('/admin/content/:id/publish',write,wrap(async(req,res)=>{
     const {rows:[v]}=await c.query('SELECT p.page_id FROM page p JOIN page_version v USING(page_id) WHERE v.page_version_id=$1 FOR UPDATE OF p',[n]);if(!v)fail(404,'Version unavailable.');
     await c.query("UPDATE page_version SET status='archived' WHERE page_id=$1 AND status='published'",[v.page_id]);
     await c.query("UPDATE page_version SET status='published',published_at=now() WHERE page_version_id=$1",[n]);await audit(c,req.user.id,'publish','page_version',n);
+  });res.redirect(303,'/admin/content');
+}));
+router.post('/admin/targets',write,wrap(async(req,res)=>{
+  const b=req.body,name=text(b.name,150),province=text(b.province,50),description=text(b.description,3000);
+  if(!['Central','Choiseul','Guadalcanal','Isabel','Makira-Ulawa','Malaita','Rennell and Bellona','Temotu','Western'].includes(province))fail(400,'Choose a Solomon Islands province.');
+  if(b.lat===''||b.lon===''||!Number.isFinite(Number(b.lat))||!Number.isFinite(Number(b.lon))||Math.abs(b.lat)>90||Math.abs(b.lon)>180)fail(400,'Enter the program location.');
+  await transaction(async c=>{
+    if(b.kind==='project'){
+      const {rows:[p]}=await c.query('INSERT INTO project(pillar_id,project_name,province,latitude,longitude,description) VALUES($1,$2,$3,$4,$5,$6) RETURNING project_id',[id(b.pillar),name,province,b.lat,b.lon,description]);
+      await audit(c,req.user.id,'create','project',p.project_id);
+    }else if(b.kind==='business'){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(b.start)||!Number.isFinite(Number(b.target))||Number(b.target)<0)fail(400,'Enter a start date and a nonnegative revenue target.');
+      const {rows:[a]}=await c.query('INSERT INTO business(business_name,description,start_date,province,latitude,longitude,sustain_target_revenue) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING business_id',[name,description,b.start,province,b.lat,b.lon,Number(b.target)]);
+      await audit(c,req.user.id,'create','business',a.business_id);
+    }else fail(400,'Choose a target type.');
   });res.redirect(303,'/admin/content');
 }));
 router.post('/admin/business/:id',write,wrap(async(req,res)=>{
@@ -158,7 +175,7 @@ router.get('/media/:id',wrap(async(req,res)=>{
 router.get('/admin/university',read,wrap(async(req,res)=>{
   const {rows:calls}=await db.query('SELECT * FROM university_call ORDER BY id DESC');
   const {rows:apps}=await db.query('SELECT a.*,c.title,i.university FROM university_application a JOIN university_call c ON c.id=a.call_id JOIN inquiry i USING(inquiry_id) ORDER BY a.id DESC');
-  const {rows:reports}=await db.query('SELECT * FROM milestone_report ORDER BY id DESC');
+  const {rows:reports}=await db.query('SELECT r.*,m.amount_sbd,m.reference FROM milestone_report r LEFT JOIN milestone_release m ON m.report_id=r.id ORDER BY id DESC');
   view(res,'university',{calls,apps,reports});
 }));
 router.post('/admin/university',write,wrap(async(req,res)=>{
@@ -179,6 +196,15 @@ router.post('/admin/milestones/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id);if(!['Accepted','Changes requested'].includes(req.body.status))fail(400,'Choose a status.');
   await transaction(async c=>{await c.query('UPDATE milestone_report SET status=$2 WHERE id=$1',[n,req.body.status]);await audit(c,req.user.id,'review','milestone_report',n);});res.redirect(303,'/admin/university');
 }));
+router.post('/admin/milestones/:id/funding',admin,wrap(async(req,res)=>{
+  const n=id(req.params.id),amount=Number(req.body.amount);
+  if(!Number.isFinite(amount)||amount<=0||amount>99999999)fail(400,'Enter a positive SBD amount.');
+  await transaction(async c=>{
+    const r=await c.query("INSERT INTO milestone_release(report_id,amount_sbd,reference,recorded_by) SELECT id,$2,$3,$4 FROM milestone_report WHERE id=$1 AND status='Accepted' ON CONFLICT DO NOTHING",[n,amount,text(req.body.reference,120),req.user.id]);
+    if(!r.rowCount)fail(409,'Only an accepted milestone with no recorded disbursement can receive a funding record.');
+    await audit(c,req.user.id,'record funding','milestone_report',n);
+  });res.redirect(303,'/admin/university');
+}));
 router.get('/admin/annotations',read,wrap(async(req,res)=>{
   const {rows}=await db.query('SELECT a.*,s.first_name FROM team_annotation a JOIN staff s USING(staff_id) ORDER BY resolved,created_at DESC LIMIT 400');view(res,'annotations',{rows});
 }));
@@ -192,7 +218,7 @@ router.post('/admin/annotations/:id/resolve',write,wrap(async(req,res)=>{await d
 router.get('/admin/operations',read,wrap(async(req,res)=>{
   const {rows:[stats]}=await db.query('SELECT now() db_time,(SELECT count(*) FROM mail_outbox WHERE sent_at IS NULL) waiting,(SELECT count(*) FROM entry_conflict WHERE NOT resolved) conflicts');
   const {rows:log}=await db.query('SELECT a.action,a.table_name,a.created_at,s.first_name FROM audit_log a JOIN staff s USING(staff_id) ORDER BY audit_id DESC LIMIT 25');
-  view(res,'operations',{stats,log,ai:!!process.env.BEDROCK_MODEL_ID,mail:!!process.env.MAIL_FROM,counts:metrics(await published())});
+  view(res,'operations',{stats,log,ai:!!process.env.BEDROCK_MODEL_ID,mail:require('../lib/mail').enabled(),counts:metrics(await published())});
 }));
 router.get('/admin/export/:kind',admin,wrap(async(req,res)=>{
   const kind=req.params.kind;

@@ -10,9 +10,11 @@ ON CONFLICT (support_type_name) DO NOTHING;
 ALTER TABLE staff ADD COLUMN last_totp_step bigint;
 ALTER TABLE inquiry ADD COLUMN client_uuid uuid UNIQUE,
     ADD COLUMN pipeline_stage text NOT NULL DEFAULT 'New',
+    ADD COLUMN ai_state text NOT NULL DEFAULT 'pending',
     ADD COLUMN draft_reply text, ADD COLUMN draft_approved_by int REFERENCES staff;
 ALTER TABLE field_entry ADD COLUMN public_verified boolean NOT NULL DEFAULT false,
     ADD COLUMN operating_cost numeric(12,2) CHECK (operating_cost >= 0),
+    ADD COLUMN usd_per_sbd numeric(12,7) CHECK (usd_per_sbd > 0),
     ADD COLUMN village varchar(120), ADD COLUMN gps_accuracy real,
     ADD COLUMN review_note text, ADD COLUMN public_summary varchar(750);
 ALTER TABLE field_entry ALTER COLUMN latitude DROP NOT NULL, ALTER COLUMN longitude DROP NOT NULL;
@@ -43,6 +45,10 @@ CREATE TABLE university_application (
 CREATE TABLE milestone_report (
   id serial PRIMARY KEY, application_id int NOT NULL REFERENCES university_application, title varchar(160) NOT NULL,
   body text NOT NULL, status text NOT NULL DEFAULT 'Submitted', created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE milestone_release (
+  report_id int PRIMARY KEY REFERENCES milestone_report, amount_sbd numeric(12,2) NOT NULL CHECK(amount_sbd>0),
+  reference varchar(120) NOT NULL, recorded_by int NOT NULL REFERENCES staff, recorded_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE mail_outbox (
   id bigserial PRIMARY KEY, inquiry_id int REFERENCES inquiry, recipient text NOT NULL, subject text NOT NULL,
