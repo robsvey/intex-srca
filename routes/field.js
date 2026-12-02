@@ -7,6 +7,8 @@ const router=express.Router();
 const field=allowed('admin','editor','field');
 const kinds=['visit','school_payment','installation','food_distribution','business_metrics','story'];
 router.get('/field',field,(req,res)=>res.render('workspace/field',{title:'Field notebook',fieldPage:true}));
+// The practice screen uses sample choices in tab memory. Staff APIs keep their usual authorization.
+router.get('/field/practice',(_req,res)=>res.render('workspace/field',{title:'Practice notebook',fieldPage:true,practice:true}));
 router.get('/field/offline',(req,res)=>{res.locals.user=null;res.render('workspace/field',{title:'Field notebook',fieldPage:true});});
 router.get('/api/field/context',field,wrap(async(req,res)=>res.json({staff:req.user,...await lookups()})));
 router.get('/api/field/history',field,wrap(async(req,res)=>{
