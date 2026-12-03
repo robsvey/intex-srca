@@ -46,7 +46,7 @@ The editable [prototype](prototype/README.md) includes a self-contained HTML bui
    ```bash
    cp .env.example .env
    ```
-4. Create an empty local database called `srca`. Apply `002_schema.sql` then `004_production.sql` then `005_field_capture.sql` and `007_office_workflows.sql`. Add `003_seed.sql` only to a disposable local database when you want the classroom examples.
+4. Create an empty local database called `srca`. Apply `002_schema.sql` then `004_production.sql` then `005_field_capture.sql` then `007_office_workflows.sql` and `008_audit_permissions.sql`. Add `003_seed.sql` only to a disposable local database when you want the classroom examples.
 5. Start the app:
    ```bash
    npm run dev

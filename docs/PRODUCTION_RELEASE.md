@@ -6,7 +6,7 @@ The release runs the donor site, staff workspace and field notebook as one Node.
 
 Run `npm ci` on Node.js 22 or later. `npm test` creates an isolated PostgreSQL cluster using `initdb`, applies the schema and tests role access, MFA, contact deduplication, consent withdrawal, field retries, CMS publishing and annotations. PostgreSQL tools must be on PATH or installed with Postgres.app on macOS.
 
-For a development database, apply 002, 004, 005 and 007 to an empty database in sequence. Insert 003 immediately after 002 only when the operator wants the course sample dataset. Existing entries remain private until staff explicitly verify real records for public reporting. Set the local database connection and session secret in a gitignored `.env`. Run `npm start`.
+For a development database, apply 002, 004, 005, 007 and 008 to an empty database in sequence. Insert 003 immediately after 002 only when the operator wants the course sample dataset. Existing entries remain private until staff explicitly verify real records for public reporting. Set the local database connection and session secret in a gitignored `.env`. Run `npm start`.
 
 ## Release to Ready Set Build
 
@@ -46,4 +46,4 @@ The map counts reports cleared for publication. New field captures use the progr
 
 ## December 3 office workflows
 
-The production history already includes the team’s separate 006 demo seed. The office release uses 007 and does not replay that seed. Before merging the new app, use `python3 scripts/aws-database.py apply-007` with the migration-owner profile, then `python3 scripts/aws-database.py check`. Check the public directory, sign-in challenges and editorial-history tables as the runtime role. Keep PUBLIC_PRESENTATION_ENABLED unset or false until the owner requests public access. Email two-step verification is selected with STAFF_VERIFICATION_METHOD=email. Verify staff mailbox ownership and mail delivery before enabling it.
+The production history already includes the team’s separate 006 demo seed. The office release uses 007 and does not replay that seed. Before merging the new app, use `python3 scripts/aws-database.py apply-007` with the migration-owner profile, then `python3 scripts/aws-database.py apply-008` to remove historical runtime edit privileges on the audit log. Verify with `python3 scripts/aws-database.py check`. Check the public directory, sign-in challenges and editorial-history tables as the runtime role. Keep PUBLIC_PRESENTATION_ENABLED unset or false until the owner requests public access. Email two-step verification is selected with STAFF_VERIFICATION_METHOD=email. Verify staff mailbox ownership and mail delivery before enabling it.

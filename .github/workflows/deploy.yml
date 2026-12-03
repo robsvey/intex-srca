@@ -77,16 +77,27 @@ jobs:
           aws elasticbeanstalk wait environment-updated --environment-names "$EB_ENV"
 
       - name: Verify deploy
+        env:
+          PUBLIC_PRESENTATION_EXPECTED: ${{ vars.PUBLIC_PRESENTATION_EXPECTED }}
         run: |
           read STATUS HEALTH LABEL < <(aws elasticbeanstalk describe-environments \
             --environment-names "$EB_ENV" --query 'Environments[0].[Status,Health,VersionLabel]' --output text)
           echo "Status=$STATUS Health=$HEALTH Version=$LABEL"
           [ "$LABEL" = "$VERSION" ] || { echo "::error::Beanstalk is not running $VERSION (rolled back?)"; exit 1; }
+          response_code() { curl -sS -o /dev/null -w '%{http_code}' "$SITE_URL$1"; }
+          staff_login() { curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$SITE_URL$1" | grep -Fq "302 $SITE_URL/login?next="; }
           for i in 1 2 3 4 5 6; do
-            if curl -fsS "$SITE_URL/health" >/dev/null && [ "$(curl -sS -o /tmp/srca-gate.html -w '%{http_code}' "$SITE_URL/")" = 401 ] && grep -q 'action="/site-access"' /tmp/srca-gate.html && [ "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE_URL/admin")" = 401 ] && [ "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE_URL/field")" = 401 ] && [ "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE_URL/css/styles.css")" = 401 ]; then
-              echo "Site password gate is protecting pages, workspaces and assets"
-              exit 0
+            if curl -fsS "$SITE_URL/health" >/dev/null; then
+              if [ "$PUBLIC_PRESENTATION_EXPECTED" = true ]; then
+                if [ "$(response_code /)" = 200 ] && [ "$(response_code /css/styles.css)" = 200 ] && staff_login /admin && staff_login /field; then
+                  echo "Donor pages are public and both workspaces require staff sign-in"
+                  exit 0
+                fi
+              elif [ "$(curl -sS -o /tmp/srca-gate.html -w '%{http_code}' "$SITE_URL/")" = 401 ] && grep -q 'action="/site-access"' /tmp/srca-gate.html && [ "$(response_code /admin)" = 401 ] && [ "$(response_code /field)" = 401 ] && [ "$(response_code /css/styles.css)" = 401 ]; then
+                echo "Site password gate is protecting pages, workspaces and assets"
+                exit 0
+              fi
             fi
             sleep 10
           done
-          echo "::error::Health or site password checks failed"; exit 1
+          echo "::error::Health or expected access checks failed"; exit 1
