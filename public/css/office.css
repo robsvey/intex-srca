@@ -213,3 +213,18 @@ main.signin{min-height:100vh;display:grid;place-items:center;padding:24px}
   .cms-editor[data-panel=edit] .cms-canvas,.cms-editor[data-panel=preview] .cms-inspector{display:none}
 }
 @media(max-width:480px){.cms-title .cms-actions{flex-basis:100%;margin-top:8px}}
+
+.donor-review { display:grid; gap:1.25rem; align-items:start; }
+.donor-review-fields { min-width:0; }
+.donor-preview { padding:1rem; border:1px solid #bdd0c4; border-radius:12px; background:#f0f5ef; }
+.donor-preview > h3 { margin:0 0 .7rem; font-size:1rem; }
+.donor-preview .donor-report-card { padding:1rem; color:#173d35; border-radius:8px; background:white; border-top:3px solid #dba653; }
+.donor-report-card { overflow-wrap:anywhere; }
+.donor-report-card h3 { margin:.45rem 0; }
+.donor-report-card p { margin:0; }
+.donor-report-card img { max-width:100%; height:auto; margin-top:.6rem; }
+@media(min-width:1050px){
+  .donor-review { grid-template-columns:minmax(0,3fr) minmax(0,2fr); }
+  .donor-preview { position:sticky; top:1rem; }
+  .donor-review > .actions { grid-column:1/-1; }
+}

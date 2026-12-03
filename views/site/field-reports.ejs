@@ -4,8 +4,5 @@
       <option value="">All reports</option><% for(const row of footprint){ %><option value="<%=row.name%>" <%=row.name===province?'selected':''%>><%=row.name%></option><% } %>
     </select></label><button>Filter</button></form><% }else if(slug==='accountability'){ %><button type="button" data-print hidden>Print field reports</button><% } %>
   </div>
-    <div class="list"><% for(const r of records){ %><article id="entry-<%=r.id%>">
-    <small><%=r.province%> · <%=r.day%></small><h3><%=r.target%></h3><p><%=r.summary||r.kind.replaceAll('_',' ')%></p>
-    <% for(const id of r.photos){ %><img class="field-photo" loading="lazy" src="/media/<%=id%>" alt="Photograph for the reviewed field report" width="320"><% } %>
-  </article><% } %></div>
+    <div class="list"><% for(const r of records){ %><div id="entry-<%=r.id%>"><%- include('../partials/donor-report',{report:r,mediaPath:'/media/'}) %></div><% } %></div>
 </section>
