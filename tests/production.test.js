@@ -199,3 +199,73 @@ test('university milestone access is private and records a disbursement only onc
   assert.equal((await request(path,{method:'POST',cookie:admin.cookie,form})).status,303);
   assert.equal((await request(path,{method:'POST',cookie:admin.cookie,form})).status,409);
 });
+
+test('field capture files routine work, links offline sites and gates distinct public results',async()=>{
+  const create=(kind,extra={})=>({captureVersion:2,staffId:field.id,kind,day:'2026-12-02',clientId:crypto.randomUUID(),mutationId:crypto.randomUUID(),village:'Practice village',photos:[],...extra});
+  const send=body=>request('/api/field/sync',{method:'POST',cookie:field.cookie,body});
+  const row=async v=>(await db.query('SELECT * FROM field_entry WHERE client_uuid=$1',[v.clientId])).rows[0];
+  async function review(v,form){
+    const entry=await row(v);
+    return request('/admin/field/'+entry.field_entry_id,{method:'POST',cookie:admin.cookie,form:{version:entry.version,status:'approved',publish:'yes',...form}});
+  }
+  const metrics=async()=>{const r=require('../lib/records');return r.metrics(await r.published());};
+  const initial=await metrics();
+  const site={id:crypto.randomUUID(),name:'Synthetic local site',village:'Synthetic village'};
+  const install=create('installation',{newProject:site});
+  const repair=create('water_repair',{newProject:site,note:'Replaced tap'});
+  for(const v of [install,repair,install])assert.equal((await send(v)).status,200);
+  assert.equal((await row(install)).project_id,(await row(repair)).project_id);
+  assert.equal((await row(repair)).filed,true);
+  assert.equal((await review(install)).status,303);
+  const second=create('installation',{newProject:site});
+  assert.equal((await send(second)).status,200);assert.equal((await review(second)).status,303);
+  assert.equal((await metrics())[1],initial[1]+1);
+  const receipt=create('school_payment',{school:'Sample Primary',purchase:'Private purchase note',photos:[{id:crypto.randomUUID(),kind:'paper',data:jpeg}]});
+  assert.equal((await send(receipt)).status,200);
+  const first=await row(receipt);
+  const history=await request('/api/field/history',{cookie:field.cookie});assert.equal(history.status,200);assert.ok((await history.json()).some(v=>v.client_uuid===receipt.clientId));
+  assert.deepEqual(first.missing_details,['Family name']);
+  assert.equal((await review(receipt)).status,400);
+  assert.equal((await review(receipt,{status:'rejected',note:'Add the family name'})).status,303);
+  const fixed={...receipt,family:'Private example family',baseVersion:(await row(receipt)).version,mutationId:crypto.randomUUID(),photos:[]};
+  assert.equal((await send(fixed)).status,200);assert.deepEqual((await row(receipt)).missing_details,[]);
+  assert.equal((await row(receipt)).field_entry_id,first.field_entry_id);
+  assert.equal((await review(receipt,{feeClass:'Uniform',amount:'100',reference:'S-1'})).status,303);
+  assert.equal((await metrics())[0],initial[0]);
+  assert.equal((await review(receipt,{feeClass:'School fee',amount:'100',reference:'S-1'})).status,303);
+  assert.equal((await metrics())[0],initial[0]+1);
+  const duplicate=create('school_payment',{...receipt,clientId:crypto.randomUUID(),mutationId:crypto.randomUUID(),family:'Example',photos:[{id:crypto.randomUUID(),kind:'paper',data:jpeg}]});
+  assert.equal((await send(duplicate)).status,200);
+  assert.equal((await review(duplicate,{feeClass:'School fee',amount:'100',reference:'s-1'})).status,409);
+  const options=await (await request('/api/field/context',{cookie:field.cookie})).json();assert.ok(options.schools.includes('Sample Primary'));
+  const publicResult=await (await request('/impact')).text();
+  assert.doesNotMatch(publicResult,/Private purchase note|Private example family|Synthetic local site|Sample Primary/);
+  const {rows:[paper]}=await db.query('SELECT photo_id FROM photo WHERE field_entry_id=$1',[first.field_entry_id]);
+  assert.equal((await request('/admin/consent/'+paper.photo_id,{method:'POST',cookie:admin.cookie,form:{action:'withdraw'}})).status,400);
+  assert.equal((await request('/media/'+paper.photo_id)).status,404);
+  const another=create('water_check',{newProject:{...site,id:crypto.randomUUID()},note:'Running'});
+  await send(another);
+  const ids=[(await row(another)).project_id,(await row(install)).project_id].sort((a,b)=>a-b);
+  assert.equal((await request('/admin/field-projects/reconcile',{method:'POST',cookie:admin.cookie,form:{first:ids[0],second:ids[1],choice:'merge'}})).status,303);
+  assert.equal((await row(another)).project_id,(await row(install)).project_id);
+  const food=create('food_distribution',{note:'Supplies delivered'});assert.equal((await send(food)).status,200);assert.equal((await row(food)).filed,true);assert.equal((await row(food)).public_verified,false);
+});
+
+test('signed stories and monthly alternatives retain their own evidence',async()=>{
+  const send=(kind,extra)=>request('/api/field/sync',{cookie:field.cookie,method:'POST',body:{captureVersion:2,clientId:crypto.randomUUID(),mutationId:crypto.randomUUID(),staffId:field.id,village:'Test place',day:'2026-12-01',photos:[],kind,...extra}});
+  const permission={storyText:'Synthetic text-only story',signed:true,signature,people:[{name:'Adult test',signature}],consentDay:'2026-12-02'};
+  assert.equal((await send('story',{storyConsent:permission,note:'Synthetic text-only story'})).status,200);
+  const {rows:[story]}=await db.query("SELECT story_id,signature FROM story WHERE body='Synthetic text-only story'");
+  assert.ok(story.signature);assert.equal((await db.query('SELECT 1 FROM story_consent WHERE story_id=$1',[story.story_id])).rowCount,1);
+  const {rows:[biz]}=await db.query('SELECT business_id FROM business LIMIT 1');
+  const fields={business:biz.business_id,employees:2,hours:17,revenue:199,day:'2031-01-01'};
+  assert.equal((await send('business_metrics',fields)).status,200);
+  const response=await send('business_metrics',{...fields,revenue:206,photos:[{kind:'internal',id:crypto.randomUUID(),data:jpeg}]});
+  assert.equal(response.status,409);
+  const conflict=(await response.json()).conflictId;
+  const {rows:[alt]}=await db.query('SELECT alternative_id FROM entry_conflict WHERE conflict_id=$1',[conflict]);
+  assert.equal((await db.query('SELECT 1 FROM photo WHERE field_entry_id=$1',[alt.alternative_id])).rowCount,1);
+  assert.equal((await request('/admin/conflicts/'+conflict,{method:'POST',cookie:admin.cookie,form:{choice:'field'}})).status,303);
+  const {rows:[selected]}=await db.query('SELECT superseded,monthly_revenue FROM field_entry WHERE field_entry_id=$1',[alt.alternative_id]);
+  assert.equal(selected.superseded,false);assert.equal(Number(selected.monthly_revenue),206);
+});

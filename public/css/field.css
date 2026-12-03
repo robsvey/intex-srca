@@ -791,3 +791,16 @@ dialog::backdrop {
     padding-inline: 0.65rem;
   }
 }
+.school-complete { position:relative; display:block; }
+.school-complete input { position:relative; background:transparent; }
+#school-ghost { position:absolute; inset:0; display:flex; align-items:center; padding:0 .8rem; color:#65756c; font:inherit; font-weight:400; pointer-events:none; white-space:pre; overflow:hidden; }
+#school-ghost .typed {visibility:hidden}
+#permission {max-height:90svh; overflow:auto;}
+#permission fieldset {border:0;padding:0;}
+#permission label {display:grid;gap:.3rem;margin:.55rem 0;}
+#permission label.check {display:flex;align-items:center;}
+#consent-preview {max-height:9rem;max-width:100%;object-fit:contain;}
+#permission .actions {flex-wrap:wrap;}
+#entry > div,#entry > label,#date-details {margin:.75rem 0;}
+.previews li button {position:static; width:auto; min-width:44px; height:auto; min-height:44px; padding:.35rem .55rem;}
+.previews li {display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;}

@@ -8,7 +8,7 @@
 <article class="note"><h3><%=entry.target%></h3><p><%=entry.summary||entry.kind.replaceAll('_',' ')%></p>
 <% if(entry.people_served!=null){ %><p>People served: <%=entry.people_served%></p><% } %>
 <% if(entry.employees!=null){ %><p>Employees reported: <%=entry.employees%></p><% } %>
-<a href="/impact#entry-<%=entry.id%>">Source field report · <%=entry.day%></a></article>
+<a class="print-hide" href="/admin/field?entry=<%=entry.id%>">Check supporting report</a> <a href="/impact#entry-<%=entry.id%>">Source field report · <%=entry.day%></a></article>
 <% }); %>
 <% if(stories.length){ %><h2>Stories cleared for publication</h2><% stories.forEach(s=>{ %><article class="note"><h3><%=s.title%></h3><p><%=s.body%></p><a href="/impact#entry-<%=s.field_entry_id%>">Source field report</a></article><% }); } %>
 <p>Review the wording, figures and source links before sharing.</p><button type="button" data-print>Print draft</button>

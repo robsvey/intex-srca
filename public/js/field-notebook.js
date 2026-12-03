@@ -1,5 +1,5 @@
-import { openNotebook, sendVisit } from './field-storage.js';
-import { photoControls } from './field-photos.js';
+import { openNotebook, sendVisit } from './field-storage.js?v=6';
+import { photoControls } from './field-photos.js?v=6';
 
 const $ = (selector) => document.querySelector(selector);
 const form = $('#entry'),
@@ -40,7 +40,6 @@ let ctx,
 let view = 'home',
   pending = { view: 'home' },
   kind = '',
-  step = 0,
   geo = {},
   dirty = false,
   session = 0;
@@ -128,7 +127,8 @@ function renderQueue() {
         [
           row.day,
           row.village,
-          row.conflict ? t('Office review', 'Ofis bae lukim') : t('Saved on phone', 'Sev long fon')
+          row.syncIssue ||
+            (row.conflict ? t('Office review', 'Ofis bae lukim') : t('Saved on phone', 'Sev long fon'))
         ]
           .filter(Boolean)
           .join(' · ')
@@ -138,8 +138,9 @@ function renderQueue() {
   renderNetwork();
 }
 async function refreshQueue() {
-  queueRows = (await notebook.rows())
-    .map(({ kind, day, village, conflict }) => ({ kind, day, village, conflict }))
+  queuedVisits = await notebook.rows();
+  queueRows = queuedVisits
+    .map(({ kind, day, village, conflict, syncIssue }) => ({ kind, day, village, conflict, syncIssue }))
     .sort((a, b) => b.day.localeCompare(a.day));
   renderQueue();
 }
@@ -151,15 +152,35 @@ function renderHistory() {
     returned: t('Returned', 'Ofis sendem bak')
   };
   $('#history').replaceChildren(
-    ...sentRows.map((row) =>
-      visitRow(
-        row.entry_type,
-        kindLabel(row.entry_type),
-        [row.day, statuses[row.review_status] || row.review_status, row.review_note]
+    ...sentRows.map((row) => {
+      const entryKind = baseKind(row.entry_type);
+      const listItem = visitRow(
+        entryKind,
+        row.target || kindLabel(entryKind),
+        [
+          row.day,
+          row.family_name,
+          row.village,
+          row.missing_details?.length
+            ? t('Needs details', 'Samting i sot')
+            : row.filed
+              ? t('Filed', 'Ofis i sevem')
+              : statuses[row.review_status],
+          row.review_note
+        ]
           .filter(Boolean)
           .join(' · ')
-      )
-    )
+      );
+      if (row.review_status === 'rejected' || row.missing_details?.length) {
+        const fix = document.createElement('button');
+        fix.type = 'button';
+        fix.className = 'outline';
+        fix.textContent = t('Fix and resend', 'Fiksim an sendem moa');
+        fix.onclick = () => startVisit(entryKind, row);
+        listItem.append(fix);
+      }
+      return listItem;
+    })
   );
   $('#history-status').textContent =
     historyState === 'failed'
@@ -203,15 +224,38 @@ async function sync() {
   syncing = true;
   renderQueue();
   try {
+    let received = false;
     do {
       syncAgain = false;
       for (const row of await notebook.rows()) {
         if (!connected()) break;
-        if (practiceMode) notebook.send(row);
-        else await sendVisit(row, notebook);
+        if (practiceMode) {
+          notebook.send(row);
+          received = true;
+        } else {
+          try {
+            if (await sendVisit(row, notebook)) received = true;
+          } catch (err) {
+            if (!err.recordIssue) throw err;
+            await notebook.save({ ...row, syncIssue: err.message });
+          }
+        }
         officeReachable = true;
       }
     } while (syncAgain && connected());
+    if (received) {
+      notice.textContent = t('Received by office.', 'Ofis i kasem finis.');
+      if (!practiceMode) {
+        const updated = await fetch('/api/field/context');
+        if (updated.ok) {
+          const latest = await updated.json();
+          if (latest.staff.id === ctx.staff.id) {
+            ctx = latest;
+            localStorage.setItem('srca-field-context', JSON.stringify(ctx));
+          }
+        }
+      }
+    }
     if (view === 'history') await fetchHistory();
   } catch (err) {
     if (err instanceof TypeError) officeReachable = false;
@@ -226,47 +270,260 @@ async function sync() {
     await refreshQueue();
   }
 }
+let correction = null;
+let queuedVisits = [];
+const actions = {
+  installation: [
+    ['water_visit', 'Choose activity', 'Susim waka'],
+    ['installation', 'Installed a station', 'Putim niu stesen'],
+    ['water_check', 'Checked', 'Sekem'],
+    ['water_repair', 'Repaired', 'Fiksim'],
+    ['water_update', 'Other update', 'Nara nius']
+  ],
+  visit: [
+    ['visit', 'Other visit', 'Nara visit'],
+    ['home_repair', 'Home repair', 'Fiksim haos']
+  ]
+};
+const localDay = () => {
+  const d = new Date();
+  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+function baseKind(value) {
+  if (value.startsWith('water_')) return 'installation';
+  return value === 'home_repair' ? 'visit' : value;
+}
+function option(value, label) {
+  return new Option(label, value);
+}
+function localProjects() {
+  return [
+    ...new Map(queuedVisits.filter((r) => r.newProject).map((r) => [r.newProject.id, r.newProject])).values()
+  ];
+}
 function targets() {
   if (!ctx || !kind) return;
-  const previous = fields.target.value;
-  fields.target.replaceChildren(new Option(t('Choose…', 'Susim…'), ''));
-  for (const [type, items, label] of [
-    ['project', ctx.projects, t('Projects', 'Olketa projek')],
-    ['business', ctx.businesses, t('Businesses', 'Olketa bisnis')]
-  ]) {
-    if (type === 'project' && kind === 'business_metrics') continue;
-    const group = document.createElement('optgroup');
-    group.label = label;
-    for (const item of items) group.append(new Option(item.name, type + ':' + item.id));
-    if (items.length) fields.target.append(group);
+  const select = fields.target,
+    previous = select.value,
+    business = kind === 'business_metrics';
+  const needs = ctx.pillars.find((p) => p.name === 'Basic Human Needs')?.id;
+  select.replaceChildren(option('', t('Choose…', 'Susim…')));
+  if (business) {
+    for (const b of ctx.businesses) select.add(option('business:' + b.id, b.name));
+    select.add(option('new', t('Business not listed', 'Bisnis no stap long list')));
+  } else {
+    for (const p of ctx.projects) {
+      if (kind === 'installation' && p.pillar_id !== needs) continue;
+      select.add(option('project:' + p.id, [p.name, p.village].filter(Boolean).join(' · ')));
+    }
+    for (const p of localProjects())
+      if (!ctx.projects.some((v) => v.field_uuid === p.id))
+        select.add(option('local:' + p.id, p.name + ' · ' + p.village));
+    if (kind !== 'story') select.add(option('new', t('Add project', 'Adem projek')));
   }
-  fields.target.value = previous;
-  if (!fields.target.value) fields.target.selectedIndex = fields.target.options.length === 2 ? 1 : 0;
-  businessFields();
+  select.value = previous;
+  if (select.selectedIndex < 0) select.value = '';
+  $('#target-label').textContent = business ? t('Business', 'Bisnis') : t('Project', 'Projek');
+  $('#new-name-label').textContent = business
+    ? t('Business name', 'Nem blong bisnis')
+    : t('Local project name', 'Nem blong projek');
+  updateTarget();
 }
-const moneyFields = ['employees', 'hours', 'revenue', 'cost', 'exchange'];
-function businessFields() {
-  const business = fields.target.value.startsWith('business:');
-  $('#business-numbers').hidden = !business;
-  for (const name of moneyFields) {
-    fields[name].disabled = !business;
-    fields[name].required = kind === 'business_metrics' && name !== 'exchange';
+function updateTarget() {
+  $('#new-name').hidden = fields.target.value !== 'new';
+  const priorProgram = fields.program.value;
+  $('#program-field').hidden =
+    kind !== 'story' ||
+    fields.target.value.startsWith('project:') ||
+    fields.target.value.startsWith('local:');
+  fields.program.replaceChildren(
+    option('', t('Choose program', 'Susim program')),
+    ...ctx.pillars.map((p) => option(String(p.id), p.name))
+  );
+  fields.program.value = priorProgram;
+  suggestProjects();
+  const [type, key] = fields.target.value.split(':');
+  const stations = new Set(
+    (ctx.stations || [])
+      .filter((s) => type === 'project' && String(s.project_id) === key)
+      .map((s) => s.station)
+  );
+  for (const v of queuedVisits)
+    if (
+      v.station &&
+      ((type === 'project' && String(v.project) === key) || (type === 'local' && v.newProject?.id === key))
+    )
+      stations.add(v.station);
+  $('#station-options').replaceChildren(...[...stations].map((name) => new Option(name, name)));
+  const selected =
+    type === 'local'
+      ? localProjects().find((p) => p.id === key)
+      : ctx.projects.find((p) => String(p.id) === key);
+  if (!fields.village.value && selected?.village && type !== 'business')
+    fields.village.value = selected.village;
+}
+function suggestProjects() {
+  const matches = $('#project-matches');
+  matches.replaceChildren();
+  const name = fields.newName.value.trim().toLowerCase();
+  if (fields.target.value !== 'new' || kind === 'business_metrics' || name.length < 2) return;
+  const options = [...fields.target.options]
+    .filter(
+      (o) =>
+        (o.value.startsWith('project:') || o.value.startsWith('local:')) &&
+        o.text.toLowerCase().includes(name)
+    )
+    .slice(0, 3);
+  for (const match of options) {
+    const use = document.createElement('button');
+    use.type = 'button';
+    use.className = 'quiet';
+    use.textContent = t('Use ', 'Iusim ') + match.text;
+    use.onclick = () => {
+      fields.target.value = match.value;
+      updateTarget();
+    };
+    matches.append(use);
   }
-  if (kind === 'business_metrics') $('#business-numbers').open = true;
-  fields.people.required = ['school_payment', 'food_distribution'].includes(kind);
 }
-function showStep(index, focus = true) {
-  step = index;
-  const sections = [...form.querySelectorAll('[data-step]')];
-  sections.forEach((section, i) => (section.hidden = i !== step));
-  form.querySelectorAll('.steps li').forEach((item, i) => {
-    item.classList.toggle('done', i < step);
-    if (i === step) item.setAttribute('aria-current', 'step');
-    else item.removeAttribute('aria-current');
-  });
-  $('#next').hidden = step === 2;
-  form.querySelector('[type=submit]').hidden = step !== 2;
-  if (focus) sections[step].querySelector('h3').focus();
+fields.newName.oninput = suggestProjects;
+function previewMissing() {
+  const hint = $('#missing-preview');
+  const missing = [];
+  if (kind === 'school_payment') {
+    if (!fields.school.value.trim()) missing.push(t('school name', 'nem blong skul'));
+    if (!fields.family.value.trim()) missing.push(t('family name', 'famili nem'));
+  }
+  hint.hidden = !missing.length;
+  hint.textContent = missing.length
+    ? t('You can send this now. Still needed: ', 'Iu save sendem nao. Samting i sot: ') + missing.join(', ')
+    : '';
+}
+function schoolMatch() {
+  const typed = fields.school.value,
+    match =
+      typed.trim() &&
+      [...(ctx?.schools || []), ...queuedVisits.map((v) => v.school).filter(Boolean)].find(
+        (s) => s.toLowerCase().startsWith(typed.toLowerCase()) && s.length > typed.length
+      );
+  const button = $('#school-match'),
+    ghost = $('#school-ghost');
+  ghost.replaceChildren();
+  button.hidden = !match;
+  if (!match) return;
+  const prefix = document.createElement('span');
+  prefix.className = 'typed';
+  prefix.textContent = typed;
+  ghost.append(prefix, match.slice(typed.length));
+  button.textContent = t('Use ', 'Iusim ') + match;
+  button.onclick = () => {
+    fields.school.value = match;
+    schoolMatch();
+    previewMissing();
+    fields.school.focus();
+  };
+}
+fields.school.oninput = schoolMatch;
+fields.school.onkeydown = (e) => {
+  if (
+    e.key === 'ArrowRight' &&
+    fields.school.selectionEnd === fields.school.value.length &&
+    !$('#school-match').hidden
+  ) {
+    e.preventDefault();
+    $('#school-match').click();
+  }
+};
+function entryLabels() {
+  $('#kind-name').textContent = kindLabel(kind);
+  $('#photo-heading').textContent =
+    kind === 'school_payment'
+      ? t('Photograph receipt', 'Tekem foto blong risit')
+      : t('Photos', 'Olketa foto');
+  $('#school-fields').hidden = kind !== 'school_payment';
+  $('#target-fields').hidden = ['school_payment', 'food_distribution'].includes(kind);
+  $('#visit-note').hidden = kind === 'school_payment';
+  $('#business-numbers').hidden = kind !== 'business_metrics';
+  $('#date-details').hidden = kind === 'business_metrics';
+  $('#story-sign').hidden = kind !== 'story' && (!fields.note.value.trim() || kind === 'school_payment');
+  $('#action-field').hidden = !actions[kind];
+  const event = fields.event.value;
+  fields.event.replaceChildren(...(actions[kind] || []).map(([v, e, p]) => option(v, t(e, p))));
+  if ([...fields.event.options].some((o) => o.value === event)) fields.event.value = event;
+  $('#station-field').hidden = kind !== 'installation';
+  $('#people-field').hidden = !(
+    kind === 'visit' ||
+    (kind === 'installation' && fields.event.value === 'installation')
+  );
+  const photoBlock = $('#capture-photos');
+  if (['school_payment', 'food_distribution'].includes(kind)) $('#school-fields').before(photoBlock);
+  else $('#visit-note').after(photoBlock);
+}
+function startVisit(value, record = null) {
+  if (dirty && !confirm(t('Discard this unfinished visit?', 'Tekemaot disfala visit wea iu no sevem yet?')))
+    return;
+  session++;
+  form.reset();
+  kind = value;
+  correction = record;
+  dirty = false;
+  geo = {};
+  fields.kind.value = value;
+  fields.day.value = record?.day || localDay();
+  fields.month.value = fields.day.value.slice(0, 7);
+  $('#location').textContent = '';
+  photos.reset();
+  targets();
+  entryLabels();
+  error('');
+  if (record) {
+    for (const [name, key] of Object.entries({
+      school: 'school_name',
+      family: 'family_name',
+      purchase: 'purchase_note',
+      station: 'station',
+      village: 'village',
+      note: 'note',
+      people: 'people_served',
+      employees: 'employees',
+      hours: 'hours_worked',
+      revenue: 'monthly_revenue'
+    }))
+      fields[name].value = record[key] ?? '';
+    fields.target.value = record.business_id
+      ? 'business:' + record.business_id
+      : record.project_id
+        ? 'project:' + record.project_id
+        : record.business_hint
+          ? 'new'
+          : '';
+    fields.newName.value = record.business_hint || '';
+    fields.program.value = record.pillar_id || '';
+    fields.event.value = record.entry_type;
+    if (record.latitude != null)
+      geo = { latitude: record.latitude, longitude: record.longitude, accuracy: record.gps_accuracy };
+    updateTarget();
+    entryLabels();
+  }
+  $('#correction-note').hidden = !record;
+  $('#correction-note').textContent = record?.review_note || record?.missing_details?.join(', ') || '';
+  $('#existing-evidence').textContent = record?.photo_count
+    ? record.photo_count + t(' earlier photo(s) on file', ' foto i stap long ofis')
+    : '';
+  schoolMatch();
+  previewMissing();
+  $('#kind-icon').replaceChildren(icon(value));
+  show('entry');
+  if (!record && !practiceMode && navigator.permissions) {
+    const current = session;
+    navigator.permissions
+      .query({ name: 'geolocation' })
+      .then((p) => {
+        if (p.state === 'granted' && current === session && view === 'entry' && !fields.village.value)
+          $('#gps').click();
+      })
+      .catch(() => {});
+  }
 }
 function show(next, focus = true) {
   view = next;
@@ -281,54 +538,6 @@ function show(next, focus = true) {
     heading.setAttribute('tabindex', '-1');
     heading.focus();
   }
-}
-function entryLabels() {
-  $('#kind-name').textContent = kindLabel(kind);
-  const headings = {
-    school_payment: t('Add a receipt', 'Adem risit'),
-    installation: t('Add a water photo', 'Adem foto blong wata')
-  };
-  $('#photo-heading').textContent = headings[kind] || t('Add photos', 'Adem foto');
-  $('#people-label').textContent =
-    kind === 'school_payment'
-      ? t('Children helped', 'Pikinini wea kasem help')
-      : fields.people.required
-        ? t('People helped', 'Pipol wea kasem help')
-        : t('People helped (optional)', 'Pipol wea kasem help (sapos iu laek)');
-}
-function startVisit(value) {
-  if (
-    kind !== value &&
-    dirty &&
-    !confirm(t('Discard this unfinished visit?', 'Tekemaot disfala visit wea iu no sevem yet?'))
-  )
-    return;
-  if (kind !== value) {
-    session++;
-    form.reset();
-    kind = value;
-    step = 0;
-    dirty = false;
-    geo = {};
-    $('#location').textContent = '';
-    $('#business-numbers').open = false;
-    fields.kind.value = value;
-    fields.use.value = value === 'school_payment' ? 'paper' : 'internal';
-    const now = new Date();
-    fields.day.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    targets();
-    photos.reset();
-    error('');
-    form.querySelectorAll('[aria-invalid]').forEach((input) => {
-      input.removeAttribute('aria-invalid');
-      input.removeAttribute('aria-describedby');
-    });
-    $('#kind-icon').className = 'mini-icon ' + kind;
-    $('#kind-icon').replaceChildren(icon(kind));
-  }
-  entryLabels();
-  show('entry');
-  showStep(step);
 }
 function navigate(next, value) {
   notice.textContent = '';
@@ -412,9 +621,13 @@ lock.onsubmit = async (event) => {
     $('#lock-submit').disabled = false;
   }
 };
-fields.target.onchange = businessFields;
+fields.target.onchange = updateTarget;
+fields.event.onchange = entryLabels;
 form.addEventListener('input', (event) => {
   dirty = true;
+  previewMissing();
+  if (event.target === fields.note)
+    $('#story-sign').hidden = kind !== 'story' && (!fields.note.value.trim() || kind === 'school_payment');
   error('');
   event.target.removeAttribute('aria-invalid');
   event.target.removeAttribute('aria-describedby');
@@ -446,85 +659,78 @@ $('#gps').onclick = () => {
     { timeout: 12000, enableHighAccuracy: true }
   );
 };
-function validate(index) {
-  const section = form.querySelector('[data-step="' + index + '"]');
-  for (const input of section.querySelectorAll('input,select,textarea')) {
-    if (!input.willValidate || input.validity.valid) continue;
-    if (input.closest('details')) input.closest('details').open = true;
-    error(
-      input === fields.target
-        ? t('Choose a project or business.', 'Susim projek o bisnis.')
-        : input === fields.day
-          ? t('Choose a date.', 'Susim deit.')
-          : t('Enter a valid number.', 'Raetem stret namba.'),
-      input
-    );
-    return false;
-  }
-  if (index === 0 && !fields.village.value.trim() && geo.latitude === undefined) {
-    error(t('Enter the village or use GPS.', 'Raetem vilij o iusim GPS.'), fields.village);
-    return false;
-  }
-  return true;
-}
-$('#prev').onclick = () => {
-  error('');
-  if (step === 0) navigate('home');
-  else showStep(step - 1);
-};
-$('#next').onclick = () => {
-  if (validate(step)) {
-    error('');
-    showStep(step + 1);
-  }
-};
+$('#prev').onclick = () => navigate('home');
 form.onsubmit = async (event) => {
   event.preventDefault();
-  if (step !== 2) {
-    $('#next').click();
-    return;
-  }
   const submit = form.querySelector('[type=submit]');
   if (submit.disabled) return;
   submit.disabled = true;
   try {
+    const [type, key] = fields.target.value.split(':'),
+      business = kind === 'business_metrics';
     const evidence = photos.collect(),
-      [type, id] = fields.target.value.split(':');
-    const pillar =
-      type === 'business'
-        ? ctx.pillars.find((p) => p.name === 'Job Creation')?.id
-        : ctx.projects.find((p) => String(p.id) === id)?.pillar_id;
+      actual = fields.event.value || kind;
     const row = {
-      clientId: crypto.randomUUID(),
+      captureVersion: 2,
+      clientId: correction?.client_uuid || crypto.randomUUID(),
+      baseVersion: correction?.version || 0,
       mutationId: crypto.randomUUID(),
       staffId: ctx.staff.id,
-      pillar,
-      [type]: id,
-      kind,
-      day: fields.day.value,
+      kind: actual,
+      day: business ? (fields.month.value || localDay().slice(0, 7)) + '-01' : fields.day.value || localDay(),
       village: fields.village.value.trim(),
       note: fields.note.value.trim(),
-      people: fields.people.value,
       photos: evidence,
       ...geo
     };
-    for (const name of moneyFields) if (!fields[name].disabled) row[name] = fields[name].value;
+    if (type === 'project') row.project = key;
+    if (type === 'business') row.business = key;
+    if (type === 'local') row.newProject = localProjects().find((p) => p.id === key);
+    if (type === 'new' && fields.newName.value.trim()) {
+      if (business) row.businessHint = fields.newName.value.trim();
+      else
+        row.newProject = { id: crypto.randomUUID(), name: fields.newName.value.trim(), village: row.village };
+    }
+    if (business)
+      for (const n of ['employees', 'hours', 'revenue']) {
+        if (!fields[n].validity.valid)
+          throw Error(t('Check the business figures.', 'Sekem olketa namba blong bisnis.'));
+        row[n] = fields[n].value;
+      }
+    if (kind === 'school_payment')
+      Object.assign(row, {
+        school: fields.school.value.trim(),
+        family: fields.family.value.trim(),
+        purchase: fields.purchase.value.trim()
+      });
+    if (kind === 'installation') row.station = fields.station.value.trim();
+    if (!$('#people-field').hidden) {
+      if (!fields.people.validity.valid)
+        throw Error(t('Check the number of people.', 'Sekem namba blong pipol.'));
+      row.people = fields.people.value;
+    }
+    if (kind !== 'school_payment') row.storyConsent = photos.storyConsent();
+    if (kind === 'story') {
+      row.program =
+        type === 'local'
+          ? localProjects().find((p) => p.id === key)?.program ||
+            ctx.pillars.find((p) => p.name === 'Basic Human Needs')?.id
+          : fields.program.value;
+      if (row.newProject) row.newProject.program = row.program;
+    }
     await notebook.save(row);
     dirty = false;
     kind = '';
+    correction = null;
     session++;
     form.reset();
     photos.reset();
     await refreshQueue();
     show('queue');
-    notice.textContent = t('Visit saved on this phone.', 'Visit i sev long disfala fon.');
+    notice.textContent = t('Saved on this phone.', 'Sev long disfala fon.');
     sync().catch(storageError);
   } catch (err) {
-    error(
-      err instanceof DOMException
-        ? t('Could not save. Check free space on this phone.', 'No save sevem. Sekem spes long fon.')
-        : err.message
-    );
+    error(err.message);
   } finally {
     submit.disabled = false;
   }
@@ -551,10 +757,8 @@ window.addEventListener('beforeunload', (event) => {
 });
 localize();
 function enableVisits() {
-  const hasTargets = ctx.projects.length + ctx.businesses.length > 0;
-  $('#program-help').hidden = hasTargets;
-  for (const button of visitButtons)
-    button.disabled = !hasTargets || (button.dataset.kind === 'business_metrics' && !ctx.businesses.length);
+  $('#program-help').hidden = true;
+  for (const button of visitButtons) button.disabled = false;
   $('#open-queue').disabled = false;
 }
 async function initialize() {

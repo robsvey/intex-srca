@@ -1,6 +1,6 @@
-const version='srca-field-offline-v5';
+const version='srca-field-offline-v6';
 const notebook='/field/offline';
-const shell=[notebook,'/css/field.css','/js/field-notebook.js','/js/field-storage.js','/js/field-photos.js','/js/session.js','/field/manifest.webmanifest','/assets/srca-logo-full-white.svg','/assets/srca-logo-icon-color.svg'];
+const shell=[notebook,'/css/field.css?v=6','/js/field-notebook.js?v=6','/js/field-storage.js?v=6','/js/field-photos.js?v=6','/js/session.js','/field/manifest.webmanifest','/assets/srca-logo-full-white.svg','/assets/srca-logo-icon-color.svg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(version).then(cache=>cache.addAll(shell)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('srca-field-')&&k!==version).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 
@@ -40,7 +40,7 @@ self.addEventListener('fetch',event=>{
   if(event.request.method!=='GET'||url.origin!==location.origin)return;
   if(url.pathname===notebook || (event.request.mode==='navigate' && url.pathname==='/field')){
     event.respondWith(navigate(event.request));
-  }else if(shell.includes(url.pathname)){
+  }else if(shell.includes(url.pathname+url.search)){
     event.respondWith((async()=>{
       const cache=await caches.open(version);
       const permitted=await cachedNotebook(cache);

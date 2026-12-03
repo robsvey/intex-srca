@@ -4,6 +4,7 @@ export function practiceNotebook() {
     sent = [];
   const context = {
     staff: { id: 0 },
+    schools: [],
     pillars: [
       { id: 1, name: 'Education' },
       { id: 2, name: 'Basic Human Needs' },
@@ -22,7 +23,23 @@ export function practiceNotebook() {
     save: (row) => waiting.set(row.mutationId, row),
     send(row) {
       if (!waiting.delete(row.mutationId)) return;
-      sent.unshift({ day: row.day, entry_type: row.kind, review_status: 'pending' });
+      if (row.school && !context.schools.includes(row.school)) context.schools.push(row.school);
+      if (row.newProject && !context.projects.some((p) => p.field_uuid === row.newProject.id))
+        context.projects.push({
+          id: context.projects.length + 1,
+          field_uuid: row.newProject.id,
+          name: row.newProject.name,
+          village: row.newProject.village,
+          pillar_id: 2
+        });
+      sent.unshift({
+        day: row.day,
+        entry_type: row.kind,
+        review_status: 'pending',
+        target: row.school || row.newProject?.name,
+        village: row.village,
+        filed: ['food_distribution', 'water_repair', 'water_check', 'visit'].includes(row.kind)
+      });
     },
     history: () => sent
   };
