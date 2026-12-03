@@ -175,6 +175,36 @@ test('CMS publication and staff annotations persist across sessions',async()=>{
   assert.equal((await request('/admin/annotations',{method:'POST',cookie:admin.cookie,form:{path:'/about',element:'Headline',note:'Adjust line break'}})).status,303);
   assert.match(await (await request('/admin/annotations',{cookie:viewer.cookie})).text(),/Adjust line break/);
 });
+test('page editor previews structured content privately, preserves revisions, and detects stale editors',async()=>{
+  const path='/admin/content/water';
+  const baseOf=html=>html.match(/name="base" value="([0-9-]+)"/)[1];
+  const read=async(url,cookie)=> (await request(url,{cookie})).text();
+  const initial=await read(path,admin.cookie);
+  assert.match(initial,/Water at home/);
+  const initialBase=baseOf(initial);
+  const form={slug:'water',title:'Water in the village',heroPhoto:'malaita',body:'A local update.',sectionEditor:'1',heading:'Project notes',sectionBody:'A safe water supply.',photo:'rainwater',link:'/impact',linkText:'Impact map',base:initialBase};
+  const post=(url,data,cookie=admin.cookie)=>request(url,{method:'POST',cookie,form:data});
+  const preview=await post(path+'/preview',form);
+  assert.equal(preview.status,200);
+  assert.equal(preview.headers.get('x-srca-preview'),'page');
+  const html=await preview.text();
+  assert.match(html,/Project notes/);assert.match(html,/src="\/assets\/malaita-small.webp"/);
+  assert.doesNotMatch(await read('/work/water'),/Project notes/);
+  assert.equal((await post('/admin/content',form,viewer.cookie)).status,403);
+  assert.equal((await request(path+'/preview',{cookie:field.cookie})).status,403);
+  assert.equal((await post(path+'/preview',{...form,photo:'not-a-library-photo'})).status,400);
+  assert.equal((await post(path+'/preview',{...form,link:'https:\/\/example.com'})).status,400);
+  assert.equal((await post('/admin/content',form)).status,303);
+  const saved=await read(path,admin.cookie);
+  assert.match(saved,/Water in the village/);
+  assert.equal((await post('/admin/content',{...form,title:'Stale copy',action:'publish'})).status,409);
+  assert.doesNotMatch(await read('/work/water'),/Project notes|Stale copy/);
+  assert.equal((await post('/admin/content',{...form,action:'publish',base:baseOf(saved)})).status,303);
+  assert.match(await read('/work/water'),/Project notes/);
+  assert.match(await read(path+'?version=original',admin.cookie),/Water at home/);
+  assert.doesNotMatch(await read(path+'/preview?version=original',admin.cookie),/Project notes/);
+  assert.equal((await request(path+'?version=99999999',{cookie:admin.cookie})).status,404);
+});
 test('conflicting business reports remain available for staff to resolve',async()=>{
   const {rows:[business]}=await db.query("SELECT business_id,pillar_id FROM business,pillar WHERE pillar_name='Job Creation' LIMIT 1");
   const data={staffId:field.id,kind:'business_metrics',day:'2028-04-01',business:business.business_id,pillar:business.pillar_id,village:'Test village',employees:4,hours:30,revenue:500,cost:600,exchange:.12,photos:[]};

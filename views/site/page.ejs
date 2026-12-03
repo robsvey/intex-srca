@@ -1,7 +1,6 @@
 <%- include('../partials/header') %>
 <% const program=programs.find(p=>p.slug===slug);
 const give=(from)=>'/contact?type=Donor&from='+encodeURIComponent(from);
-const heroes={about:'honiara-team',work:'field-officers',businesses:'workshop',university:'business-class',accountability:'field-officers'};
 const featured=program?features[slug]:null; %>
 <% if(slug==='home'||slug==='impact'){ %>
   <section class="atlas-intro frame <%=slug==='home'?'home-cover':''%>">
@@ -20,7 +19,7 @@ const featured=program?features[slug]:null; %>
   </div></section><% } %>
 <% }else if(slug==='partner'){ %><%- include('audiences') %>
 <% }else if(slug==='contact'){ %><%- include('inquiry') %>
-<% }else{ const hero=featured?featured.photo:heroes[slug]; %>
+<% }else{ const hero=heroPhoto; %>
   <section class="frame editorial-intro <%=hero?'with-photo':''%>"><div><h1><%=title%></h1><p class="lead"><%=lead%></p>
     <% if(featured){ %><a class="button donate" href="<%=give(slug)%>"><%=featured.gift%> ↗</a><% }else if(slug==='about'||slug==='work'){ %><a class="button donate" href="<%=give(slug)%>">Donate ↗</a><% } %>
   </div><% if(hero){ %><figure><%- include('photo',{key:hero,eager:true}) %></figure><% } %></section>
@@ -35,11 +34,11 @@ const featured=program?features[slug]:null; %>
 </section><% } %>
 
 <% if(slug==='home'){ %>
-<section class="frame journal-spread"><figure><%- include('photo',{key:'repair-after'}) %></figure><div><h2>One home before and after repairs</h2><p>The crew’s photos show the old timber walls and the covered veranda of the repaired home.</p><a class="text-cta" href="/work/water#home-repair">See the repair photos ↗</a></div></section>
+<%- include('content-sections') %>
 <%- include('audiences') %>
 <% } %>
 <% if(featured){ %>
-<section class="frame journal-spread program-detail"><figure><%- include('photo',{key:featured.detail}) %></figure><div><h2><%=featured.heading%></h2><p><%=featured.body%></p><p><%=featured.follow%></p></div></section>
+<%- include('content-sections') %>
 <% if(slug==='water'){ %><div id="home-repair"><%- include('repair') %></div><% } %>
 <section class="frame program-proof"><div><h2><%=metricDates[programs.indexOf(program)]?metrics[programs.indexOf(program)].toLocaleString('en-US')+' '+program.metric.toLowerCase():(program.slug==='jobs'?'About ':'')+program.historical.toLocaleString('en-US')+' '+program.stat.replace(' (approx.)','').toLowerCase()%></h2><p><%=metricDates[programs.indexOf(program)]?'Approved field reports through '+metricDates[programs.indexOf(program)]:'Reported by SRCA’s founders in November 2026.'%></p></div><a class="text-cta" href="/impact#records">View published reports ↗</a></section>
 <% } %>
@@ -48,13 +47,14 @@ const featured=program?features[slug]:null; %>
 <section id="records" class="frame field-reports"><div class="spread-heading"><h2><%=province||'Published field reports'%></h2>
 <% if(slug==='impact'){ %><form method="get" class="inline"><label>Province<select name="province"><option value="">All provinces</option><% ['Central','Choiseul','Guadalcanal','Isabel','Makira-Ulawa','Malaita','Rennell and Bellona','Temotu','Western'].forEach(v=>{ %><option <%=v===province?'selected':''%>><%=v%></option><% }) %></select></label><button>Filter</button></form><% }else{ %><button type="button" data-print>Print this report</button><% } %></div>
 <% if(records.length){ %><div class="list"><% records.forEach(r=>{ %><article id="entry-<%=r.id%>"><small><%=r.province%> · <%=r.day%></small><h3><%=r.target%></h3><p><%=r.summary||r.kind.replaceAll('_',' ')%></p><% r.photos.forEach(id=>{ %><img class="field-photo" loading="lazy" src="/media/<%=id%>" alt="Photograph for the reviewed field report" width="320"><% }) %></article><% }) %></div><% }else{ %><p><%=province?'We haven’t published any field reports for '+province+' yet.':'We haven’t published any field reports yet.'%></p><% } %></section>
-<section class="frame journal-spread"><figure><%- include('photo',{key:slug==='impact'?'station-work':'honiara-team'}) %></figure><div><h2>How we check field reports</h2><p>Field officers write up each visit and take photos when they can. Once they have a signal, they send the report to Honiara. Office staff check it and decide what to publish.</p><p>We keep receipts and household locations private. Before we publish a photo or story, we check that the people in it have given permission.</p><a class="text-cta" href="/contact?type=Institutional%20funder&amp;from=accountability">Request a report or governance document ↗</a></div></section>
+<%- include('content-sections') %>
 <% } %>
-<% if(slug==='about'){ %><section class="frame journal-spread"><figure><%- include('photo',{key:'field-officers'}) %></figure><div><h2>How the association began</h2><p>Corey and Janis Lindley served as missionaries in the Solomon Islands. In 2025, they founded Solomon Rise & Care with Solomon Islanders.</p><p>The association is registered in the Solomon Islands under the Charitable Trust Act. Its registration number is CT 134 of 2026.</p><% if(partners.length){ %><h3>Our partners</h3><% partners.forEach(p=>{ %><p><%=p.partner_name%></p><% })} %><a class="text-cta" href="/accountability">How we report our work ↗</a></div></section><% } %>
-<% if(slug==='businesses'){ %><section class="frame journal-spread"><figure><%- include('photo',{key:'enterprise-detail'}) %></figure><div><h2>The café and farming pilots</h2><p>In November 2026, the founders described two pilots. The women’s team was looking for a site for a café selling shave ice. The farming pilot would raise livestock and grow crops for local markets.</p><a class="text-cta" href="/contact?type=Business&amp;from=businesses">Partner as a business ↗</a></div></section><section class="frame field-reports"><h2>Enterprise profiles</h2><% if(!businesses.length){ %><p>We haven’t published a business profile yet.</p><% } businesses.forEach(b=>{ %><article><h3><a href="/businesses/<%=b.business_id%>"><%=b.business_name%></a></h3><p><%=b.province%> · Since <%=b.start_date.getFullYear()%></p><p><%=b.description%></p></article><% }) %></section><% } %>
+<% if(slug==='about'){ %><%- include('content-sections') %><% if(partners.length){ %><section class="frame field-reports"><h2>Our partners</h2><% partners.forEach(p=>{ %><p><%=p.partner_name%></p><% }) %></section><% } } %>
+<% if(slug==='businesses'){ %><%- include('content-sections') %><section class="frame field-reports"><h2>Enterprise profiles</h2><% if(!businesses.length){ %><p>We haven’t published a business profile yet.</p><% } businesses.forEach(b=>{ %><article><h3><a href="/businesses/<%=b.business_id%>"><%=b.business_name%></a></h3><p><%=b.province%> · Since <%=b.start_date.getFullYear()%></p><p><%=b.description%></p></article><% }) %></section><% } %>
 <% if(slug==='university'){ %><section class="frame field-reports"><div class="spread-heading"><h2>Open projects</h2><a class="text-cta" href="/contact?type=University&amp;from=university">Introduce your team ↗</a></div><p>When reviewing a proposal, we look at what the community needs and what the student team can deliver. We agree on milestones with the teams we select.</p><% if(!calls.length){ %><p>There are no open projects right now. You can still propose one.</p><% } calls.forEach(c=>{ %><article><h3><%=c.title%></h3><p><%=c.body%></p><a class="button" href="/contact?type=University&amp;from=university&amp;call=<%=c.id%>">Apply with your team ↗</a></article><% }) %></section><% } %>
 <% if(slug==='privacy'){ %><section class="frame field-reports"><h2>Your choices</h2><p>If a photo shows you or a child in your care, you can ask our Honiara office to take it down. The office also handles requests to withdraw a story. Staff keep contact details and payment receipts private.</p><a href="mailto:solomonriseandcare@gmail.com">Email the office about your information</a></section><% } %>
 <% if(slug==='brand'){ %><section class="frame field-reports"><h2>Logo downloads</h2><div class="pathways"><% ['color','black','white'].forEach(v=>{ %><article><h3><%=v==='color'?'Full color':v==='black'?'Black':'White'%></h3><a download href="/assets/srca-logo-full-<%=v%>.svg">Full logo (SVG)</a> · <a download href="/assets/srca-logo-icon-<%=v%>.svg">Icon (SVG)</a> · <a download href="/assets/srca-logo-full-<%=v%>-print.pdf">Print logo (PDF)</a></article><% }) %></div></section><% } %>
+<% if(!hasOriginalSections){ %><%- include('content-sections') %><% } %>
 <% const localStories=stories.filter(s=>!program||s.pillar_name===({education:'Education',water:'Basic Human Needs',jobs:'Job Creation'})[slug]); if(localStories.length){ %><section class="frame field-reports"><h2>Stories from the islands</h2><% localStories.forEach(s=>{ %><details class="panel"><summary><%=s.title%></summary><p><%=s.body%></p></details><% }) %></section><% } %>
 <% if(['water','education','jobs','about','impact','accountability','work'].includes(slug)){ %><%- include('giving-invitation',{featured,give}) %><% } %>
-<script src="/js/site.js" defer></script><%- include('../partials/footer') %>
+<% if(!locals.cmsPreview){ %><script src="/js/site.js" defer></script><% } %><%- include('../partials/footer') %>

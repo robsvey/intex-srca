@@ -2,28 +2,15 @@ const express=require('express');
 const crypto=require('node:crypto');
 const {rateLimit}=require('express-rate-limit');
 const {db,wrap,fail,text,id,email,uuid,transaction,tokenHash}=require('../lib/common');
-const {programs,pages,roleTypes}=require('../lib/site');
-const {published,metrics,lookups,pageCopy}=require('../lib/records');
+const {roleTypes}=require('../lib/site');
+const {published,pageCopy}=require('../lib/records');
 const editorial=require('../lib/editorial');
 const router=express.Router();
 const limit=rateLimit({windowMs:15*60e3,limit:18,standardHeaders:'draft-7',legacyHeaders:false});
-const paths={home:'/',work:'/work',water:'/work/water',education:'/work/education',jobs:'/work/jobs',about:'/about',impact:'/impact',accountability:'/accountability',businesses:'/businesses',partner:'/get-involved',contact:'/contact',university:'/university',privacy:'/privacy',brand:'/brand'};
+const {paths}=require('../lib/page-content');
+const renderPage=require('../lib/render-page');
 for(const [slug,path] of Object.entries(paths)){
-  router.get(path,wrap(async(req,res)=>{
-    const [copy,all]=await Promise.all([pageCopy(slug),['home','impact','accountability','education','water','jobs','businesses'].includes(slug)?published():[]]);
-    const province=slug==='impact'&&typeof req.query.province==='string'?req.query.province:'';
-    const records=province?all.filter(r=>r.province===province):all;
-    const options=(slug==='contact')?await lookups():null;
-    const calls=['contact','university'].includes(slug)?(await db.query('SELECT id,title,body FROM university_call WHERE open ORDER BY id DESC')).rows:[];
-    const businesses=slug==='businesses'?(await db.query('SELECT business_id,business_name,description,province,start_date FROM business WHERE published ORDER BY business_name')).rows:[];
-    const stories=['home','impact','education','water','jobs'].includes(slug)?(await db.query(`SELECT s.story_id,s.title,s.body,p.pillar_name FROM story s JOIN field_entry f USING(field_entry_id) JOIN pillar p ON p.pillar_id=f.pillar_id
-      WHERE s.status='published' AND s.withdrawn_at IS NULL AND f.review_status='approved' AND f.public_verified
-      AND EXISTS(SELECT 1 FROM story_consent sc WHERE sc.story_id=s.story_id)
-      AND NOT EXISTS(SELECT 1 FROM story_consent sc WHERE sc.story_id=s.story_id AND sc.consent_withdrawn_at IS NOT NULL) ORDER BY s.published_at DESC LIMIT 20`)).rows:[];
-    const partners=slug==='about'?(await db.query('SELECT partner_name FROM partner WHERE show_publicly ORDER BY partner_name')).rows:[];
-    res.render('site/page',{...editorial,publicPage:true,slug,paths,title:copy?.title||pages[slug][0],lead:copy?.body||pages[slug][1],programs,records,mapProvinces:[...new Set(all.map(r=>r.province))],metrics:metrics(all),metricDates:['school_payment','installation','business_metrics'].map(kind=>all.find(r=>r.kind===kind)?.day),province,options,calls,businesses,partners,
-      stories,roleTypes,preselected:roleTypes.includes(req.query.type)?req.query.type:'Donor',call:String(req.query.call||''),requestId:crypto.randomUUID(),source:paths[req.query.from]||'/contact'});
-  }));
+  router.get(path,wrap(async(req,res)=>renderPage(req,res,slug,pageCopy(slug))));
 }
 router.get('/businesses/:id',wrap(async(req,res)=>{
   const {rows:[business]}=await db.query('SELECT business_id,business_name,description,province,start_date,sustain_target_revenue FROM business WHERE business_id=$1 AND published',[id(req.params.id)]);

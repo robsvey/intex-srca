@@ -1,0 +1,144 @@
+const searchLabel=document.querySelector('[data-page-search]');
+if(searchLabel){
+  const rows=[...document.querySelectorAll('.cms-page-row')];
+  searchLabel.hidden=false;
+  searchLabel.querySelector('input').addEventListener('input',event=>{
+    const term=event.target.value.trim().toLowerCase();
+    rows.forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(term);});
+    document.querySelector('[data-no-pages]').hidden=rows.some(row=>!row.hidden);
+  });
+}
+
+const editor=document.getElementById('page-editor');
+if(editor){
+  const frame=document.querySelector('.cms-viewport iframe');
+  const viewport=frame.parentElement;
+  const devices=document.querySelector('[data-device-controls]');
+  const panels=document.querySelector('.cms-mobile-switch');
+  const workspace=document.querySelector('.cms-editor');
+  const narrow=window.matchMedia('(max-width:850px)');
+  let device=narrow.matches?'phone':'desktop',scrollTop=0;
+  panels.hidden=false;
+  workspace.dataset.panel='edit';
+  panels.addEventListener('click',event=>{
+    const choice=event.target.closest('[data-panel]');
+    if(!choice)return;
+    workspace.dataset.panel=choice.dataset.panel;
+    for(const button of panels.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button===choice));
+  });
+  function fitPreview(){
+    const available=viewport.clientWidth;
+    if(!available)return;
+    const width=device==='phone'?Math.min(390,available):Math.max(1024,available);
+    const scale=Math.min(1,available/width);
+    frame.style.width=width+'px';
+    frame.style.height=Math.ceil(viewport.clientHeight/scale)+'px';
+    frame.style.transform='scale('+scale+')';
+  }
+  devices.hidden=false;
+  for(const button of devices.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.device===device));
+  devices.addEventListener('click',event=>{
+    const choice=event.target.closest('[data-device]');
+    if(!choice)return;
+    device=choice.dataset.device;
+    for(const button of devices.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button===choice));
+    fitPreview();
+  });
+  new ResizeObserver(fitPreview).observe(viewport);
+  function bindPreview(){
+    const doc=frame.contentDocument;
+    if(!doc)return;
+    doc.addEventListener('click',event=>{if(event.target.closest('a,button'))event.preventDefault();});
+    doc.addEventListener('submit',event=>event.preventDefault());
+    frame.contentWindow.scrollTo(0,scrollTop);
+  }
+  frame.addEventListener('load',bindPreview);
+  bindPreview();
+
+  const add=editor.querySelector('[data-add-section]');
+  if(add){
+    const list=editor.querySelector('[data-block-list]');
+    const limit=Number(list.dataset.maximum);
+    const refresh=document.querySelector('[formtarget="page-preview"]');
+    const status=document.querySelector('[data-preview-state]');
+    let dirty=false,timer,pending,revision=0;
+    function syncControls(){
+      const blocks=[...list.children];
+      add.disabled=blocks.length>=limit;
+      for(const [index,block] of blocks.entries()){
+        block.querySelector('[data-tools]').hidden=false;
+        block.querySelector('[data-block="up"]').disabled=index===0;
+        block.querySelector('[data-block="down"]').disabled=index===blocks.length-1;
+        const linkText=block.querySelector('[name="linkText"]');
+        linkText.closest('label').hidden=!block.querySelector('[name="link"]').value;
+      }
+    }
+    async function refreshPreview(){
+      if(!editor.checkValidity())return;
+      const current=revision;
+      pending?.abort();
+      pending=new AbortController();
+      try{
+        const response=await fetch(refresh.formAction,{method:'POST',body:new URLSearchParams(new FormData(editor)),signal:pending.signal});
+        if(!response.ok || response.headers.get('X-SRCA-Preview')!=='page')throw new Error();
+        const html=await response.text();
+        if(current!==revision)return;
+        scrollTop=frame.contentWindow.scrollY;
+        frame.srcdoc=html;
+        status.textContent='Preview updated';
+      }catch(err){
+        if(err.name!=='AbortError'&&current===revision)status.textContent='Preview unavailable. Try Refresh preview.';
+      }
+    }
+    function changed(){
+      dirty=true;
+      revision++;
+      clearTimeout(timer);
+      status.textContent=editor.checkValidity()?'Updating preview…':'Complete the fields to preview.';
+      timer=setTimeout(refreshPreview,900);
+    }
+    add.hidden=false;
+    syncControls();
+    add.addEventListener('click',()=>{
+      if(list.children.length>=limit)return;
+      const block=document.getElementById('cms-block-template').content.cloneNode(true);
+      list.append(block);
+      list.lastElementChild.open=true;
+      list.lastElementChild.querySelector('input').focus();
+      syncControls();
+      changed();
+    });
+    list.addEventListener('click',event=>{
+      const control=event.target.closest('[data-block]');
+      if(!control)return;
+      const block=control.closest('.cms-block');
+      const next=block.nextElementSibling,previous=block.previousElementSibling;
+      switch(control.dataset.block){
+        case 'up': if(previous)list.insertBefore(block,previous);break;
+        case 'down': if(next)list.insertBefore(next,block);break;
+        case 'remove': block.remove();break;
+      }
+      syncControls();
+      const focusTarget=block.isConnected?block:next||previous;
+      if(focusTarget)focusTarget.querySelector('summary').focus();else add.focus();
+      changed();
+    });
+    editor.addEventListener('input',event=>{
+      if(event.target.name==='heading')event.target.closest('.cms-block').querySelector('[data-section-title]').textContent=event.target.value.trim()||'New section';
+      if(event.target.name==='link')syncControls();
+      changed();
+    });
+    editor.addEventListener('submit',event=>{
+      if(event.submitter===refresh){
+        event.preventDefault();
+        clearTimeout(timer);
+        refreshPreview();
+      }else{
+        dirty=false;
+        clearTimeout(timer);
+        pending?.abort();
+      }
+    });
+    window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
+  }
+}

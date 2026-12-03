@@ -1,7 +1,18 @@
-<nav class="section-jumps" aria-label="Site content sections"><a href="#versions">Page versions</a><a href="#programs">Field programs</a><a href="#businesses">Business profiles</a></nav>
-<section class="surface" id="versions"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'content'}) %></span><h2>Page versions</h2><span class="count"><%=rows.length%></span><% if(edit){ %><a class="text-link push" href="#new-draft">+ New draft</a><% } %></div>
-<% if(edit){ %><details class="record" id="new-draft"><summary>Write a page draft</summary><form class="record-body" method="post"><div class="pair"><label>Public page<select name="slug"><% Object.keys(pages).forEach(p=>{ %><option value="<%=p%>"><%=office.pretty(p)%></option><% }) %></select></label><label>Headline<input name="title" maxlength="150" required></label></div><label>Introduction<textarea name="body" maxlength="6000" rows="4" required></textarea></label><button>Save draft</button></form></details><% } %>
-<% if(!rows.length){ %><p class="empty">Saved drafts and published revisions appear here.</p><% } rows.forEach(v=>{ const copy=office.pageText(v); %><details class="record"><summary><span><strong><%=office.pretty(v.slug)%></strong><small>Version <%=v.version_no%></small></span><%- include('../pill',{label:v.status}) %></summary><div class="record-body"><% if(copy.title){ %><h3><%=copy.title%></h3><% } %><p class="prose"><%=copy.body%></p><% if(edit&&v.status!=='published'){ %><form action="/admin/content/<%=v.page_version_id%>/publish" method="post"><button>Publish this version</button></form><% } %></div></details><% }) %></section>
+<nav class="section-jumps" aria-label="Site content sections"><a href="#pages">Website pages</a><a href="#programs">Field programs</a><a href="#businesses">Business profiles</a></nav>
+<section class="surface" id="pages">
+  <div class="surface-head"><h2>Website pages</h2><span class="count"><%=Object.keys(cms.paths).length%></span>
+    <label class="cms-search push" hidden data-page-search><%- include('../icon',{name:'search'}) %><input type="search" aria-label="Find a page" placeholder="Find a page"></label>
+  </div>
+  <div class="cms-directory">
+  <% for(const [slug,path] of Object.entries(cms.paths)){ const revision=versions.find(v=>v.slug===slug); %>
+    <a href="/admin/content/<%=slug%>" class="cms-page-row"><span class="tile-icon"><%- include('../icon',{name:'content'}) %></span>
+      <span><strong><%=cms.labels[slug]%></strong><small><%=path%></small></span>
+      <%- include('../pill',{label:revision?.status==='draft'?'Draft':'Published'}) %><%- include('../icon',{name:'arrow'}) %>
+    </a>
+  <% } %>
+  </div><p class="empty" data-no-pages hidden>No matching pages.</p>
+</section>
+<script defer src="/js/content-editor.js"></script>
 <section class="surface" id="programs"><div class="surface-head"><h2>Field programs</h2><span class="count"><%=projects.length%></span></div>
 <% if(edit){ %><details class="record"><summary>Add a project or business for field visits</summary>
 <form class="record-body" method="post" action="/admin/targets"><div class="pair"><label>Type<select name="kind"><option value="project">Project</option><option value="business">Business</option></select></label><label>Name<input name="name" required maxlength="150"></label></div>

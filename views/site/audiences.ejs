@@ -1,5 +1,5 @@
 <section class="audience-layout frame">
-  <div class="audience-photo"><%- include('photo',{key:'village-jetty'}) %></div>
+  <div class="audience-photo"><%- include('photo',{key:slug==='partner'?heroPhoto:'village-jetty'}) %></div>
   <div class="audience-choices">
     <% if(slug==='partner'){ %><h1><%=title%></h1><p><%=lead%></p><% }else{ %><h2>How would you like to help?</h2><% } %>
     <div class="audience-list">
