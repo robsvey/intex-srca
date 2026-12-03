@@ -1,4 +1,5 @@
 const crypto=require('node:crypto');
+const {provinces}=require('../lib/field-capture');
 const express=require('express');
 const {db,wrap,fail,text,id,email,transaction,audit,allowed,tokenHash}=require('../lib/common');
 const {stages,roleTypes,pages}=require('../lib/site');
@@ -33,7 +34,7 @@ async function recentActivity(limit,includeSignIns=true){
 }
 router.get('/admin',read,wrap(async(req,res)=>{
   const {rows:[counts]}=await db.query(`SELECT (SELECT count(*) FROM inquiry WHERE pipeline_stage='New') inquiries,
-    (SELECT count(*) FROM field_entry WHERE review_status='pending') pending,
+    (SELECT count(*) FROM field_entry WHERE review_status='pending' AND NOT superseded AND cardinality(missing_details)=0) pending,
     (SELECT count(*) FROM field_entry WHERE review_status='approved' AND public_verified) published,
     (SELECT count(*) FROM team_annotation WHERE NOT resolved) notes`);
   const [{rows:waiting},log]=await Promise.all([
@@ -43,7 +44,7 @@ router.get('/admin',read,wrap(async(req,res)=>{
       UNION ALL
       (SELECT 'field',f.field_entry_id,coalesce(p.project_name,b.business_name,'Field visit'),replace(f.entry_type,'_',' '),f.synced_at
        FROM field_entry f LEFT JOIN project p USING(project_id) LEFT JOIN business b USING(business_id)
-       WHERE f.review_status='pending' ORDER BY f.synced_at,f.field_entry_id LIMIT 5)
+       WHERE f.review_status='pending' AND NOT f.superseded AND cardinality(f.missing_details)=0 ORDER BY f.synced_at,f.field_entry_id LIMIT 5)
     ) work ORDER BY waiting_since,kind,id LIMIT 5`),
     recentActivity(5,false)
   ]);
@@ -121,22 +122,73 @@ router.post('/admin/crm/:id/ai',write,wrap(async(req,res)=>{
   saved(req,res,'/admin/crm/'+n,'Reply suggestion saved.');
 }));
 router.get('/admin/field',read,wrap(async(req,res)=>{
-  const queue=['pending','approved','rejected','public'].includes(req.query.queue)?req.query.queue:'';
+  const queue=['pending','approved','rejected','public','missing','filed','archive'].includes(req.query.queue)?req.query.queue:'';
   const entry=req.query.entry?id(req.query.entry):null;
+  const project=req.query.project?id(req.query.project):null;
   const page=office.pageNumber(req.query.page);
-  const result=await db.query(`SELECT f.*,coalesce(p.project_name,b.business_name) target,s.first_name officer,
+  const result=await db.query(`SELECT f.*,coalesce(f.school_name,p.project_name,b.business_name,f.business_hint,replace(f.entry_type,'_',' ')) target,s.first_name officer,
     (f.review_status='pending' AND f.synced_at<now()-interval '7 days') stale,
     ARRAY(SELECT photo_id FROM photo ph WHERE ph.field_entry_id=f.field_entry_id) photos
     FROM field_entry f LEFT JOIN project p USING(project_id) LEFT JOIN business b USING(business_id) JOIN staff s ON s.staff_id=f.recorded_by
-    WHERE ($2::int IS NULL OR f.field_entry_id=$2) AND ($1='' OR f.review_status=$1 OR ($1='public' AND f.review_status='approved' AND f.public_verified))
-    ORDER BY (f.review_status='pending') DESC, f.synced_at DESC,f.field_entry_id DESC LIMIT $3 OFFSET $4`,[queue,entry,office.pageSize+1,(page-1)*office.pageSize]);
+    WHERE ($5::int IS NULL OR f.project_id=$5) AND ($2::int=f.field_entry_id OR ($2 IS NULL AND (NOT f.superseded OR $1='archive'))) AND ($1='' OR ($1='archive' AND f.superseded) OR ($1='missing' AND cardinality(f.missing_details)>0) OR ($1='filed' AND f.filed) OR (f.review_status=$1 AND NOT f.filed AND cardinality(f.missing_details)=0) OR ($1='public' AND f.review_status='approved' AND f.public_verified))
+    ORDER BY (f.review_status='pending') DESC, f.synced_at DESC,f.field_entry_id DESC LIMIT $3 OFFSET $4`,[queue,entry,office.pageSize+1,(page-1)*office.pageSize,project]);
   const {rows:conflicts}=await db.query('SELECT x.*,f.note,f.monthly_revenue,f.hours_worked,f.employees,f.people_served,f.operating_cost FROM entry_conflict x JOIN field_entry f USING(field_entry_id) WHERE NOT resolved ORDER BY x.created_at');
-  view(res,'field',{rows:result.rows.slice(0,office.pageSize),conflicts,queue,entry,page,more:result.rows.length>office.pageSize});
+  const {rows:similar}=await db.query(`SELECT a.project_id a_id,b.project_id b_id,a.project_name a_name,b.project_name b_name,a.village a_place,b.village b_place
+    FROM project a JOIN project b ON a.project_id<b.project_id AND a.pillar_id=b.pillar_id
+    AND (lower(trim(a.project_name))=lower(trim(b.project_name)) OR (length(a.village)>0 AND lower(a.village)=lower(b.village)))
+    WHERE (a.field_uuid IS NOT NULL OR b.field_uuid IS NOT NULL) AND a.merged_into IS NULL AND b.merged_into IS NULL
+    AND NOT EXISTS(SELECT 1 FROM field_project_distinct d WHERE d.first_id=a.project_id AND d.second_id=b.project_id) ORDER BY a.project_id LIMIT 25`);
+  const {rows:businessList}=await db.query('SELECT business_id,business_name FROM business ORDER BY business_name');
+  view(res,'field',{similar,provinces,businessList,project,rows:result.rows.slice(0,office.pageSize),conflicts,queue,entry,page,more:result.rows.length>office.pageSize});
+}));
+router.post('/admin/field-projects/reconcile',write,wrap(async(req,res)=>{
+  const first=id(req.body.first),second=id(req.body.second);
+  if(first>=second)fail(400,'Choose two different projects.');
+  await transaction(async c=>{
+    const {rows}=await c.query('SELECT * FROM project WHERE project_id IN($1,$2) ORDER BY project_id FOR UPDATE',[first,second]);
+    if(rows.length!==2||rows.some(p=>p.merged_into)||rows[0].pillar_id!==rows[1].pillar_id)fail(409,'These projects changed. Refresh the list.');
+    if(req.body.choice==='distinct'){
+      await c.query('INSERT INTO field_project_distinct VALUES ($1,$2) ON CONFLICT DO NOTHING',[first,second]);
+    }else if(req.body.choice==='merge'){
+      await c.query('UPDATE field_entry SET project_id=$1 WHERE project_id=$2',[first,second]);
+      await c.query('UPDATE project SET merged_into=$1 WHERE project_id=$2 OR merged_into=$2',[first,second]);
+    }else fail(400,'Choose how to handle these projects.');
+    await audit(c,req.user.id,req.body.choice,'project',second);
+  });
+  saved(req,res,'/admin/field','Project directory updated.');
 }));
 router.post('/admin/field/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id),b=req.body;
   if(!['approved','rejected','pending'].includes(b.status))fail(400,'Choose a review decision.');
   await transaction(async c=>{
+    const {rows:[record]}=await c.query('SELECT * FROM field_entry WHERE field_entry_id=$1 FOR UPDATE',[n]);
+    if(!record||record.superseded||record.version!==id(b.version))fail(409,'This report changed. Reload it.');
+    if(record.capture_version===2){
+      if(b.status==='rejected'&&!text(b.note,1500,false))fail(400,'Tell the officer what to correct.');
+      if(record.business_hint && b.business){
+        const business=id(b.business);
+        await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['business-month:'+business+':'+record.entry_date.toISOString().slice(0,7)]);
+        const {rowCount}=await c.query("SELECT 1 FROM field_entry WHERE business_id=$1 AND entry_type='business_metrics' AND NOT superseded AND date_trunc('month',entry_date)=date_trunc('month',$2::date) AND field_entry_id<>$3",[business,record.entry_date,n]);
+        if(rowCount)fail(409,'This business already has a report for this month. Return this report to the officer to select the matching business.');
+        record.missing_details=record.missing_details.filter(v=>v!=='Business match');
+        await c.query('UPDATE field_entry SET business_id=$2,missing_details=$3 WHERE field_entry_id=$1',[n,business,record.missing_details]);
+      }
+      if(b.status==='approved'&&record.missing_details.length)fail(400,'Complete the missing details before approval.');
+      if(record.entry_type==='school_payment'&&b.status==='approved'){
+        const category=text(b.feeClass,30);
+        if(!['School fee','Uniform','Books','Supplies','Other'].includes(category))fail(400,'Classify this receipt.');
+        const amount=String(b.amount||'');
+        if(!/^\d{1,10}(?:\.\d{1,2})?$/.test(amount)||Number(amount)<=0)fail(400,'Enter the verified payment amount.');
+        const reference=text(b.reference,120);
+        await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[record.school_id+':'+reference.toLowerCase()]);
+        const {rowCount}=await c.query("SELECT 1 FROM field_entry WHERE school_id=$1 AND lower(payment_reference)=lower($2) AND review_status='approved' AND fee_class='School fee' AND NOT superseded AND field_entry_id<>$3",[record.school_id,reference,n]);
+        if(category==='School fee'&&rowCount)fail(409,'This school payment was already verified.');
+        await c.query('UPDATE field_entry SET fee_class=$2,payment_sbd=$3,payment_reference=$4 WHERE field_entry_id=$1',[n,category,amount,reference]);
+      }
+      await c.query('INSERT INTO field_revision(entry_id,previous_record) VALUES($1,$2)',[n,record]);
+      if(b.province&&!provinces.includes(b.province))fail(400,'Choose a public province.');
+      await c.query('UPDATE field_entry SET filed=false,public_province=$2 WHERE field_entry_id=$1',[n,b.province||null]);
+    }
     const result=await c.query('UPDATE field_entry SET review_status=$2,public_verified=$3,public_summary=$4,review_note=$5,reviewed_by=$6,reviewed_at=now(),version=version+1 WHERE field_entry_id=$1 AND version=$7',[n,b.status,b.status==='approved'&&b.publish==='yes',text(b.summary,750,false),text(b.note,1500,false),req.user.id,id(b.version)]);
     if(!result.rowCount)fail(409,'The record changed. Reload it and review the newest version.');
     await audit(c,req.user.id,'review','field_entry',n);
@@ -147,7 +199,16 @@ router.post('/admin/conflicts/:id',write,wrap(async(req,res)=>{
   await transaction(async c=>{
     const {rows:[x]}=await c.query('SELECT * FROM entry_conflict WHERE conflict_id=$1 AND NOT resolved FOR UPDATE',[n]);
     if(!x)fail(409,'The conflict is already resolved.');
-    if(req.body.choice==='field'){
+    if(x.alternative_id){
+      if(!['field','current'].includes(req.body.choice))fail(400,'Choose a report.');
+      if(req.body.choice==='field'){
+        const {rows:[old]}=await c.query('SELECT * FROM field_entry WHERE field_entry_id=$1 FOR UPDATE',[x.field_entry_id]);
+        if(!old||old.superseded)fail(409,'The office copy changed. Refresh the review.');
+        await c.query('UPDATE field_entry SET superseded=true,public_verified=false WHERE field_entry_id=$1',[x.field_entry_id]);
+        await c.query("UPDATE field_entry SET superseded=false,review_status='pending',public_verified=false WHERE field_entry_id=$1",[x.alternative_id]);
+        await c.query('UPDATE entry_conflict SET field_entry_id=$1 WHERE field_entry_id=$2 AND conflict_id<>$3 AND NOT resolved',[x.alternative_id,x.field_entry_id,n]);
+      }
+    }else if(req.body.choice==='field'){
       const p=x.submitted_data;
       await c.query("UPDATE field_entry SET note=$2,people_served=$3,employees=$4,hours_worked=$5,monthly_revenue=$6,operating_cost=$7,version=version+1,review_status='pending',public_verified=false WHERE field_entry_id=$1",[x.field_entry_id,p.note,p.people,p.employees,p.hours,p.revenue,p.cost]);
     }else if(req.body.choice!=='current')fail(400,'Choose the version to keep.');
@@ -200,15 +261,37 @@ router.post('/admin/business/:id',write,wrap(async(req,res)=>{
   });saved(req,res,'/admin/content','Business profile saved.');
 }));
 router.get('/admin/consent',read,wrap(async(req,res)=>{
+  const search=String(req.query.q||'').trim().slice(0,100),page=office.pageNumber(req.query.page);
+  const limit=office.pageSize,offset=(page-1)*limit;
   const {rows}=await db.query(`SELECT p.photo_id,p.caption,p.original_kind,p.withdrawn_at,p.consent_verified,p.signature IS NOT NULL signed,
+    coalesce(pr.project_name,b.business_name,f.school_name,f.village) target,f.entry_date::text AS day,
     ARRAY(SELECT cp.full_name || CASE WHEN cp.is_minor THEN ' · guardian: '||cp.guardian_name ELSE '' END
-    FROM photo_consent pc JOIN consent_person cp USING(person_id) WHERE pc.photo_id=p.photo_id) people FROM photo p ORDER BY photo_id DESC LIMIT 150`);
-  const {rows:stories}=await db.query("SELECT s.story_id,s.title,s.body,s.status,f.review_status,f.public_verified FROM story s JOIN field_entry f USING(field_entry_id) ORDER BY story_id DESC LIMIT 150");
-  view(res,'consent',{rows,stories});
+      FROM photo_consent pc JOIN consent_person cp USING(person_id) WHERE pc.photo_id=p.photo_id) people
+    FROM photo p JOIN field_entry f USING(field_entry_id) LEFT JOIN project pr USING(project_id) LEFT JOIN business b USING(business_id)
+    WHERE $1='' OR concat_ws(' ',p.caption,pr.project_name,f.school_name,f.village,b.business_name,f.entry_date) ILIKE '%'||$1||'%'
+      OR EXISTS(SELECT 1 FROM photo_consent pc JOIN consent_person cp USING(person_id) WHERE pc.photo_id=p.photo_id AND concat_ws(' ',cp.full_name,cp.guardian_name) ILIKE '%'||$1||'%')
+    ORDER BY photo_id DESC LIMIT $2 OFFSET $3`,[search,limit+1,offset]);
+  const {rows:stories}=await db.query(`SELECT s.story_id,s.title,s.body,s.status,f.review_status,f.public_verified,
+    ARRAY(SELECT concat_ws(' · ',cp.full_name,cp.guardian_name,sc.consent_given_at::text) FROM story_consent sc JOIN consent_person cp USING(person_id) WHERE sc.story_id=s.story_id) people
+    FROM story s JOIN field_entry f USING(field_entry_id) LEFT JOIN project pr USING(project_id) WHERE $1='' OR
+    concat_ws(' ',s.title,pr.project_name,f.village,f.entry_date) ILIKE '%'||$1||'%' OR EXISTS(SELECT 1 FROM story_consent sc JOIN consent_person cp USING(person_id) WHERE sc.story_id=s.story_id AND concat_ws(' ',cp.full_name,cp.guardian_name) ILIKE '%'||$1||'%')
+    ORDER BY story_id DESC LIMIT $2 OFFSET $3`,[search,limit+1,offset]);
+  view(res,'consent',{rows:rows.slice(0,limit),stories:stories.slice(0,limit),page,search,more:rows.length>limit||stories.length>limit});
+}));
+router.get('/admin/permission/:kind/:id',read,wrap(async(req,res)=>{
+  const isPhoto=req.params.kind==='photo';
+  if(!isPhoto&&req.params.kind!=='story')fail(404,'Permission record unavailable.');
+  const source=isPhoto?'photo':'story';
+  const {rows}=await db.query(`SELECT cp.full_name,cp.guardian_name,cp.is_minor,c.consent_given_at::text AS day,
+    c.consent_withdrawn_at IS NOT NULL withdrawn,coalesce(cp.signature,s.signature) signature
+    FROM ${source}_consent c JOIN consent_person cp USING(person_id) JOIN ${source} s USING(${source}_id)
+    WHERE c.${source}_id=$1 ORDER BY cp.person_id`,[id(req.params.id)]);
+  res.set('Cache-Control','private, no-store').render('workspace/permission',{title:'Signed permission',rows,source});
 }));
 router.post('/admin/consent/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id);await transaction(async c=>{
     if(req.body.action==='withdraw'){
+      if(!(await c.query("SELECT 1 FROM photo WHERE photo_id=$1 AND original_kind='public' FOR UPDATE",[n])).rowCount)fail(400,'This document is already private.');
       await c.query('UPDATE photo SET withdrawn_at=coalesce(withdrawn_at,now()), consent_verified=false,image_bytes=NULL WHERE photo_id=$1',[n]);
       await c.query('UPDATE photo_consent SET consent_withdrawn_at=current_date WHERE photo_id=$1',[n]);
       await c.query('UPDATE story_consent SET consent_withdrawn_at=current_date WHERE person_id IN(SELECT person_id FROM photo_consent WHERE photo_id=$1)',[n]);
@@ -316,7 +399,7 @@ router.post('/admin/operations/donor-update',write,wrap(async(req,res)=>{
   if(!isDay(start)||!isDay(end)||start>end)fail(400,'Choose a valid reporting period.');
   const entries=(await published()).filter(row=>row.day>=start&&row.day<=end);
   const {rows:stories}=await db.query(`SELECT s.title,s.body,f.field_entry_id FROM story s JOIN field_entry f USING(field_entry_id)
-    WHERE f.entry_date BETWEEN $1::date AND $2::date AND f.public_verified AND f.review_status='approved'
+    WHERE f.entry_date BETWEEN $1::date AND $2::date AND NOT f.superseded AND f.public_verified AND f.review_status='approved'
     AND s.status='published' AND s.withdrawn_at IS NULL
     AND EXISTS(SELECT 1 FROM story_consent c WHERE c.story_id=s.story_id)
     AND NOT EXISTS(SELECT 1 FROM story_consent c WHERE c.story_id=s.story_id AND c.consent_withdrawn_at IS NOT NULL)
@@ -333,7 +416,7 @@ router.post('/admin/operations/donor-update',write,wrap(async(req,res)=>{
 }));
 router.get('/admin/export/:kind',admin,wrap(async(req,res)=>{
   const kind=req.params.kind;
-  const sql={crm:'SELECT inquiry_id,first_name,last_name,email,inquiry_type,pipeline_stage,submitted_at FROM inquiry JOIN contact USING(contact_id) ORDER BY inquiry_id',field:"SELECT field_entry_id,entry_date,entry_type,people_served,employees,hours_worked,monthly_revenue,reviewed_at FROM field_entry WHERE review_status='approved' ORDER BY field_entry_id"};
+  const sql={crm:'SELECT inquiry_id,first_name,last_name,email,inquiry_type,pipeline_stage,submitted_at FROM inquiry JOIN contact USING(contact_id) ORDER BY inquiry_id',field:"SELECT field_entry_id,entry_date,entry_type,people_served,employees,hours_worked,monthly_revenue,reviewed_at FROM field_entry WHERE review_status='approved' AND NOT superseded AND NOT filed AND cardinality(missing_details)=0 ORDER BY field_entry_id"};
   if(!Object.hasOwn(sql,kind))fail(404,'Unknown export.');
   const data=await transaction(async c=>{const result=await c.query(sql[kind]);await audit(c,req.user.id,'export',kind,0);return result;});
   const keys=data.fields.map(f=>f.name), cell=v=>{let s=v instanceof Date?v.toISOString():String(v??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};

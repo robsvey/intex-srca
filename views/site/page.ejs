@@ -14,8 +14,8 @@ const featured=program?features[slug]:null; %>
   </section>
   <% if(slug==='home'){ %><section class="results-band" aria-label="Program results"><div class="frame results-inner">
     <div class="stat-source"><strong>Program results</strong><small><%=records.length?'Approved field reports · '+records[0].day:'Founders’ program report · November 2026'%></small></div>
-    <% programs.forEach((p,i)=>{ const value=records.length?metrics[i]:p.historical; %>
-      <div class="result"><b aria-label="<%=value%>"><span aria-hidden="true" data-count="<%=value%>"><%=Number(value).toLocaleString('en-US')%></span></b><span><%=records.length?p.metric:p.stat%></span></div>
+    <% programs.forEach((p,i)=>{ const date=metricDates[i],value=date?metrics[i]:p.historical; %>
+      <div class="result"><b aria-label="<%=value%>"><span aria-hidden="true" data-count="<%=value%>"><%=Number(value).toLocaleString('en-US')%></span></b><span><%=date?p.metric:p.stat%></span><small><%=date?'Through '+date:'Founders · Nov 2026'%></small></div>
     <% }) %>
   </div></section><% } %>
 <% }else if(slug==='partner'){ %><%- include('audiences') %>
@@ -41,7 +41,7 @@ const featured=program?features[slug]:null; %>
 <% if(featured){ %>
 <section class="frame journal-spread program-detail"><figure><%- include('photo',{key:featured.detail}) %></figure><div><h2><%=featured.heading%></h2><p><%=featured.body%></p><p><%=featured.follow%></p></div></section>
 <% if(slug==='water'){ %><div id="home-repair"><%- include('repair') %></div><% } %>
-<section class="frame program-proof"><div><h2><%=records.length?metrics[programs.indexOf(program)].toLocaleString('en-US')+' '+program.metric.toLowerCase():(program.slug==='jobs'?'About ':'')+program.historical.toLocaleString('en-US')+' '+program.stat.replace(' (approx.)','').toLowerCase()%></h2><p><%=records.length?'Approved field reports through '+records[0].day:'Reported by SRCA’s founders in November 2026.'%></p></div><a class="text-cta" href="/impact#records">View published reports ↗</a></section>
+<section class="frame program-proof"><div><h2><%=metricDates[programs.indexOf(program)]?metrics[programs.indexOf(program)].toLocaleString('en-US')+' '+program.metric.toLowerCase():(program.slug==='jobs'?'About ':'')+program.historical.toLocaleString('en-US')+' '+program.stat.replace(' (approx.)','').toLowerCase()%></h2><p><%=metricDates[programs.indexOf(program)]?'Approved field reports through '+metricDates[programs.indexOf(program)]:'Reported by SRCA’s founders in November 2026.'%></p></div><a class="text-cta" href="/impact#records">View published reports ↗</a></section>
 <% } %>
 
 <% if(slug==='impact'||slug==='accountability'){ %>

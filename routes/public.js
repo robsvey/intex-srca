@@ -21,7 +21,7 @@ for(const [slug,path] of Object.entries(paths)){
       AND EXISTS(SELECT 1 FROM story_consent sc WHERE sc.story_id=s.story_id)
       AND NOT EXISTS(SELECT 1 FROM story_consent sc WHERE sc.story_id=s.story_id AND sc.consent_withdrawn_at IS NOT NULL) ORDER BY s.published_at DESC LIMIT 20`)).rows:[];
     const partners=slug==='about'?(await db.query('SELECT partner_name FROM partner WHERE show_publicly ORDER BY partner_name')).rows:[];
-    res.render('site/page',{...editorial,publicPage:true,slug,paths,title:copy?.title||pages[slug][0],lead:copy?.body||pages[slug][1],programs,records,mapProvinces:[...new Set(all.map(r=>r.province))],metrics:metrics(all),province,options,calls,businesses,partners,
+    res.render('site/page',{...editorial,publicPage:true,slug,paths,title:copy?.title||pages[slug][0],lead:copy?.body||pages[slug][1],programs,records,mapProvinces:[...new Set(all.map(r=>r.province))],metrics:metrics(all),metricDates:['school_payment','installation','business_metrics'].map(kind=>all.find(r=>r.kind===kind)?.day),province,options,calls,businesses,partners,
       stories,roleTypes,preselected:roleTypes.includes(req.query.type)?req.query.type:'Donor',call:String(req.query.call||''),requestId:crypto.randomUUID(),source:paths[req.query.from]||'/contact'});
   }));
 }

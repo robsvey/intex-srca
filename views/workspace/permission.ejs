@@ -1,0 +1,7 @@
+<%- include('start',{section:'consent',detail:'Signed permission',annotationPath:'/admin/consent'}) %>
+<header class="page-title"><h1>Signed permission</h1></header>
+<section class="surface inset"><h2>Public use of this <%=source%></h2>
+<% if(!rows.length){ %><p>No permission recorded.</p><% } %>
+<% rows.forEach(r=>{ %><article class="note"><h3><%=r.full_name%></h3><p><%=r.is_minor?'Guardian: '+r.guardian_name:'Adult'%> · <%=r.day%> · <%=r.withdrawn?'Withdrawn':'Recorded'%></p>
+<% if(r.signature){ %><img width="230" alt="Recorded signature" src="data:image/png;base64,<%=r.signature.toString('base64')%>"><% } %></article><% }) %>
+<a href="/admin/consent">Back to permissions</a></section><%- include('end') %>

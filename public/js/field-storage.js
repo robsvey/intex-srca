@@ -93,7 +93,10 @@ export async function sendVisit(row, notebook) {
   const confirmation = await fetch('/api/field/mutations/' + row.mutationId);
   if (!confirmation.ok) throw Error(String(confirmation.status));
   const previous = await confirmation.json();
-  if (previous.status === 'saved' || previous.status === 'resolved') return notebook.remove(row.mutationId);
+  if (previous.status === 'saved' || previous.status === 'resolved') {
+    await notebook.remove(row.mutationId);
+    return true;
+  }
   if (row.conflict || previous.status === 'conflict') {
     if (!row.conflict) await notebook.save({ ...row, conflict: true });
     return;
@@ -126,6 +129,13 @@ export async function sendVisit(row, notebook) {
   const result = await response.json();
   if (response.status === 409 && result.status === 'conflict')
     return notebook.save({ ...row, conflict: true });
-  if (!response.ok || result.status !== 'saved') throw Error(String(response.status));
+  if (!response.ok || result.status !== 'saved') {
+    const recordIssue = [400, 409, 422].includes(response.status);
+    throw Object.assign(
+      Error(recordIssue ? result.error || 'This visit needs attention.' : String(response.status)),
+      { recordIssue }
+    );
+  }
   await notebook.remove(row.mutationId);
+  return true;
 }
