@@ -1,0 +1,12 @@
+<%- include('start') %><header class="page-title"><h1>Public directory</h1></header>
+<% for(const kind of kinds){const entries=items.filter(i=>i.kind===kind); %>
+<section class="surface"><div class="surface-head"><h2><%=({Document:'Governance documents',Leader:'Leadership',Partner:'Partners','Donor contact':'Donor contact'})[kind]%></h2><span class="count"><%=entries.length%></span></div>
+<% for(const item of (edit?[...entries,null]:entries)){ %><details class="record"><summary><%=item?item.title:'Add '+kind.toLowerCase()%> <% if(item){ %><small><%=item.published?'Published':'Private'%></small><% } %></summary>
+<% if(edit){ %><form method="post" enctype="multipart/form-data" class="record-body">
+<input type="hidden" name="kind" value="<%=kind%>"><% if(item){ %><input name="id" type="hidden" value="<%=item.id%>"><input name="version" type="hidden" value="<%=item.version%>"><% } %>
+<label><%=kind==='Document'?'Document title':'Name'%><input required maxlength="150" name="title" value="<%=item?.title||''%>"></label>
+<% if(kind==='Document'){ %><label>Document date<input type="date" required name="date" value="<%=item?.document_date||''%>"></label><label><%=item?'Replace PDF (optional)':'PDF'%><input type="file" accept="application/pdf" name="file" <%=item?'':'required'%>></label><% }else if(kind==='Partner'){ %><label>Website (optional)<input type="url" name="website" maxlength="500" value="<%=item?.website||''%>"></label><% }else{ %><label>Role<input name="detail" maxlength="200" value="<%=item?.detail||''%>"></label><% } %>
+<label class="check"><input type="checkbox" name="permitted" value="yes" <%=item?.permitted?'checked':''%>>Verified and cleared for public listing</label>
+<div class="actions"><button name="action" value="publish">Publish</button><button name="action" value="private" class="secondary"><%=item?.published?'Withdraw':'Save privately'%></button></div>
+</form><% }else{ %><p class="inset"><%=item.detail||item.kind%></p><% } %></details><% } %></section><% } %>
+<%- include('end') %>

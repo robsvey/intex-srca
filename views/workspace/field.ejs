@@ -4,8 +4,8 @@
 ]; const icon=name=>'<svg class="glyph" aria-hidden="true" focusable="false"><use href="#i-'+name+'"></use></svg>'; %>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#163f35"><title>Field notebook | Solomon Rise &amp; Care</title>
-<link rel="icon" href="/assets/srca-logo-icon-color.svg"><link rel="manifest" href="/field/manifest.webmanifest"><link rel="stylesheet" href="/css/field.css?v=6">
-<script type="module" src="/js/field-notebook.js?v=6"></script><script src="/js/session.js" defer></script><link rel="stylesheet" href="/css/controls.css"></head><body<% if(isPractice){ %> data-practice<% } %>>
+<link rel="icon" href="/assets/srca-logo-icon-color.svg"><link rel="manifest" href="/field/manifest.webmanifest"><link rel="stylesheet" href="/css/field.css?v=7">
+<script type="module" src="/js/field-notebook.js?v=8"></script><script src="/js/session.js" defer></script><link rel="stylesheet" href="/css/controls.css"></head><body<% if(isPractice){ %> data-practice<% } %>>
 <%- include('field-icons') %><a class="skip" href="#main" data-pijin="Go long buk">Skip to content</a>
 <header class="field-bar"><div class="bar-inner">
   <img src="/assets/srca-logo-full-white.svg" width="133" height="43" alt="Solomon Rise &amp; Care">
@@ -15,7 +15,7 @@
     <% if(user&&user.role!=='field'){ %><a href="/admin" data-pijin="Ofis">Staff workspace</a><% } %>
     <% if(isPractice){ %><a href="/field" data-pijin="Buk blong filwok">Staff notebook</a><% }else{ %><a href="/field/practice" data-pijin="Traem buk">Practice notebook</a><% } %>
     <a href="/" data-pijin="Websaet">Public website</a>
-    <% if(user){ %><form action="/logout" method="post" data-logout><button data-pijin="Livaot">Sign out</button></form><% } %>
+    <% if(user && !isPractice){ %><a href="/field/story-permissions">Story permissions</a><% } %><% if(user){ %><form action="/logout" method="post" data-logout><button data-pijin="Livaot">Sign out</button></form><% } %>
   </div></details></div>
 </div></header>
 <main id="main" tabindex="-1">
@@ -66,7 +66,7 @@
     <label id="station-field"><span data-pijin="Nem blong stesen sapos projek garem moa long wan">Station name (if several share this project)</span><input name="station" maxlength="120" list="station-options"><datalist id="station-options"></datalist></label>
     <label id="people-field"><span data-pijin="Haomas pipol kasem help (sapos iu save)">People helped (if known)</span><input type="number" min="0" max="100000" step="1" name="people" inputmode="numeric"></label>
     <div id="business-numbers"><label><span data-pijin="Manis">Reporting month</span><input type="month" name="month"></label><div class="number-grid">
-    <% [['employees','Employees','Olketa wokman','1',100000],['hours','Hours worked','Aoa blong wok','.01',999999],['revenue','Revenue (SBD)','Selen wea kam insaed (SBD)','.01',999999999]].forEach(([name,en,pi,step,max])=>{ %><label><span data-pijin="<%=pi%>"><%=en%></span><input type="number" min="0" name="<%=name%>" step="<%=step%>" max="<%=max%>"></label><% }) %></div></div>
+    <% [['employees','Employees','Olketa wokman','1',100000],['hours','Hours worked','Aoa blong wok','.01',999999],['revenue','Revenue (SBD)','Selen wea kam insaed (SBD)','.01',999999999],['cost','Operating costs (SBD, optional)','Selen blong ranem bisnis (SBD)','.01',999999999]].forEach(([name,en,pi,step,max])=>{ %><label><span data-pijin="<%=pi%>"><%=en%></span><input type="number" min="0" name="<%=name%>" step="<%=step%>" max="<%=max%>"></label><% }) %></div></div>
     <label id="visit-note"><span data-pijin="Stori o not blong visit">Visit note</span><textarea name="note" maxlength="3000" rows="3"></textarea></label>
     <button type="button" class="outline" id="story-sign" hidden data-pijin="Pamis fo serem stori">Record story permission</button>
     <label><span data-pijin="Vilij o ples">Village or place</span><input name="village" maxlength="120"></label>
@@ -83,12 +83,12 @@
   <% if(user){ %><div class="feedback"><%- include('../partials/annotation',{fieldPage:true}) %></div><% } %>
 </main>
 <dialog id="permission" aria-labelledby="permission-title"><h2 id="permission-title" data-pijin="Pamis fo serem">Permission to share</h2>
-  <img id="consent-preview" alt="" hidden><p id="consent-scope"></p><p id="signed-list"></p>
+  <img id="consent-preview" alt="" hidden><p id="consent-scope"></p><blockquote id="consent-story" hidden></blockquote><p id="signed-list"></p>
   <fieldset><label><span data-pijin="Ful nem">Person’s name</span><input id="subject-name" maxlength="100"></label>
   <label class="check"><input type="checkbox" id="minor"><span data-pijin="Pikinini">Child</span></label>
   <label id="guardian-field" hidden><span data-pijin="Nem blong gadien">Guardian’s name</span><input id="guardian" maxlength="100"></label>
   <label class="check"><input type="checkbox" id="grant"><span data-pijin="Mi agri fo SRCA i serem diswan long pablik">I agree that SRCA may share this publicly.</span></label>
-  <label for="signature" data-pijin="Saen long hia">Sign here</label><canvas id="signature" width="460" height="120"></canvas>
+  <label for="signature" data-pijin="Saen long hia">Sign here</label><canvas id="signature" width="460" height="120"></canvas><label><span data-pijin="O taepem nem blong saen">Or type your signature</span><input id="typed-signature" autocomplete="off" maxlength="100"></label>
   <button id="clear-signature" type="button" class="quiet" data-pijin="Kliarem saen">Clear signature</button>
   </fieldset>
   <p id="permission-error" class="error" role="alert"></p>

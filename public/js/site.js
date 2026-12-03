@@ -6,6 +6,27 @@ if(inquiry){
   const next=inquiry.querySelector('[data-next]'),back=inquiry.querySelector('[data-back]');
   const context=document.querySelector('[data-form-heading]'),explanation=document.querySelector('[data-role-copy]');
   let step=0,supportEdited=false;
+  const regionList=inquiry.querySelector('#region-list');
+  function updateRegion(){
+    const country=inquiry.elements.country;
+    const recognized=[...document.querySelector('#country-list').options].find(opt=>opt.value.toLowerCase()===country.value.trim().toLowerCase());
+    country.setCustomValidity(country.value&&!recognized?'Choose a country from the list.':'');
+    const choices=JSON.parse(regionList.dataset.regions)[recognized?.value]||[];
+    inquiry.elements.state.required=choices.length>0;
+    const state=inquiry.elements.state.value.trim().toLowerCase();
+    inquiry.elements.state.setCustomValidity(state&&choices.length&&![...choices,'Does not apply'].some(s=>s.toLowerCase()===state)?'Choose a listed region or Does not apply.':'');
+    regionList.replaceChildren(...[...choices,'Does not apply'].map(region=>new Option(region,region)));
+  }
+  function orgFields(){
+    const type=role.value,ngo=type==='Other'&&inquiry.elements.organizationKind.value==='NGO';
+    for(const [selector,show] of [['[data-org]',ngo||['Business','Institutional funder'].includes(type)],['[data-job]',ngo||['University','Business','Institutional funder'].includes(type)]]){
+      const group=inquiry.querySelector(selector),input=group.querySelector('input');
+      group.hidden=!show;input.disabled=!show;input.required=show;
+    }
+  }
+  inquiry.elements.state.addEventListener('input',updateRegion);
+  inquiry.elements.country.addEventListener('input',updateRegion);updateRegion();
+  inquiry.elements.organizationKind.addEventListener('change',orgFields);
   function setRole(changed=false){
     const selected=role.value;
     inquiry.querySelectorAll('[data-types]').forEach(group=>{
@@ -15,9 +36,10 @@ if(inquiry){
     inquiry.querySelectorAll('[data-required-for]').forEach(input=>{input.required=input.dataset.requiredFor.split('|').includes(selected);});
     inquiry.querySelectorAll('[data-nondonor]').forEach(label=>{
       const input=label.querySelector('input');
-      label.hidden=input.disabled=selected==='Donor';
+      label.hidden=input.disabled=selected==='Donor'||(input.dataset.support==='Mentoring'&&!['Business','University','Volunteer / mentor'].includes(selected));
       if(input.disabled)input.checked=false;
     });
+    orgFields();
     if(changed&&(!supportEdited||!inquiry.querySelector('[data-support]:enabled:checked'))){
       const preferred=selected==='University'?'Student project':['Donor','Institutional funder'].includes(selected)?'Funding':'';
       inquiry.querySelectorAll('[data-support]').forEach(input=>{input.checked=!input.disabled&&input.dataset.support===preferred;});
@@ -118,4 +140,18 @@ document.querySelectorAll('[data-comparison]').forEach(comparison=>{
   controls.addEventListener('change',applyView);
   controls.hidden=false;
   applyView();
+});
+
+const videoLink = document.querySelector('[data-video-player]');
+videoLink?.addEventListener('click', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const player = document.createElement('iframe');
+  player.title = 'SRCA video';
+  player.className = 'donor-video';
+  player.allowFullscreen = true;
+  player.referrerPolicy = 'strict-origin-when-cross-origin';
+  player.src = videoLink.dataset.videoPlayer;
+  videoLink.replaceWith(player);
+  player.focus();
 });

@@ -1,5 +1,5 @@
 import { openNotebook, sendVisit } from './field-storage.js?v=6';
-import { photoControls } from './field-photos.js?v=6';
+import { photoControls } from './field-photos.js?v=7';
 
 const $ = (selector) => document.querySelector(selector);
 const form = $('#entry'),
@@ -108,7 +108,7 @@ function renderQueue() {
   const info = !unlocked
     ? t('Save visits here, even offline.', 'Sevem olketa visit long fon, nomata no gat internet.')
     : count
-      ? count + t(' waiting to send', ' weit fo send')
+      ? count + t(' waiting. Open notebook to finish sending.', ' weit. Openem buk fo sendem finis.')
       : t('No visits waiting to send.', 'No gat visit wea i weit fo send.');
   $('#phone-info').textContent = info;
   const badge = $('[data-view=queue] [data-badge]');
@@ -440,12 +440,16 @@ function entryLabels() {
     kind === 'school_payment'
       ? t('Photograph receipt', 'Tekem foto blong risit')
       : t('Photos', 'Olketa foto');
+  form.classList.toggle('photo-story', kind === 'story');
+  $('#visit-note span').textContent = kind === 'story'
+    ? t('Description (optional)', 'Stori (sapos iu laek)')
+    : t('Visit note', 'Stori o not blong visit');
   $('#school-fields').hidden = kind !== 'school_payment';
   $('#target-fields').hidden = ['school_payment', 'food_distribution'].includes(kind);
   $('#visit-note').hidden = kind === 'school_payment';
   $('#business-numbers').hidden = kind !== 'business_metrics';
   $('#date-details').hidden = kind === 'business_metrics';
-  $('#story-sign').hidden = kind !== 'story' && (!fields.note.value.trim() || kind === 'school_payment');
+  $('#story-sign').hidden = !fields.note.value.trim() || kind === 'school_payment';
   $('#action-field').hidden = !actions[kind];
   const event = fields.event.value;
   fields.event.replaceChildren(...(actions[kind] || []).map(([v, e, p]) => option(v, t(e, p))));
@@ -456,7 +460,7 @@ function entryLabels() {
     (kind === 'installation' && fields.event.value === 'installation')
   );
   const photoBlock = $('#capture-photos');
-  if (['school_payment', 'food_distribution'].includes(kind)) $('#school-fields').before(photoBlock);
+  if (['school_payment', 'food_distribution', 'story'].includes(kind)) $('#school-fields').before(photoBlock);
   else $('#visit-note').after(photoBlock);
 }
 function startVisit(value, record = null) {
@@ -487,7 +491,8 @@ function startVisit(value, record = null) {
       people: 'people_served',
       employees: 'employees',
       hours: 'hours_worked',
-      revenue: 'monthly_revenue'
+      revenue: 'monthly_revenue',
+      cost: 'operating_cost'
     }))
       fields[name].value = record[key] ?? '';
     fields.target.value = record.business_id
@@ -627,7 +632,7 @@ form.addEventListener('input', (event) => {
   dirty = true;
   previewMissing();
   if (event.target === fields.note)
-    $('#story-sign').hidden = kind !== 'story' && (!fields.note.value.trim() || kind === 'school_payment');
+    $('#story-sign').hidden = !fields.note.value.trim() || kind === 'school_payment';
   error('');
   event.target.removeAttribute('aria-invalid');
   event.target.removeAttribute('aria-describedby');
@@ -692,7 +697,7 @@ form.onsubmit = async (event) => {
         row.newProject = { id: crypto.randomUUID(), name: fields.newName.value.trim(), village: row.village };
     }
     if (business)
-      for (const n of ['employees', 'hours', 'revenue']) {
+      for (const n of ['employees', 'hours', 'revenue', 'cost']) {
         if (!fields[n].validity.valid)
           throw Error(t('Check the business figures.', 'Sekem olketa namba blong bisnis.'));
         row[n] = fields[n].value;

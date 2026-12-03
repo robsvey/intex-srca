@@ -804,3 +804,9 @@ dialog::backdrop {
 #entry > div,#entry > label,#date-details {margin:.75rem 0;}
 .previews li button {position:static; width:auto; min-width:44px; height:auto; min-height:44px; padding:.35rem .55rem;}
 .previews li {display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;}
+
+.photo-story .photo-tools .photo-action:first-child {
+  background: var(--green);
+  color: white;
+  flex: 2;
+}

@@ -15,6 +15,7 @@
         <div class="inset stack">
           <label>Headline<input name="title" maxlength="150" required value="<%=copy.title%>"></label>
           <label>Introduction<textarea name="body" maxlength="6000" rows="3" required><%=copy.body%></textarea></label>
+          <% if(slug==='home'){ %><label>Video link (optional)<input type="url" name="videoUrl" maxlength="500" placeholder="YouTube or Vimeo" value="<%=copy.video?.watch||''%>"></label><% } %>
           <% if(cms.heroPhotos[slug]){ %><label>Cover photo<select name="heroPhoto"><% for(const [key,description] of Object.entries(photos)){ %><option value="<%=key%>" <%=copy.heroPhoto===key?'selected':''%>><%=description%></option><% } %></select></label><% } %>
         </div>
         <div class="surface-head"><h2>Sections</h2><% if(edit){ %><button type="button" class="secondary push" data-add-section hidden>+ Add section</button><% } %></div>

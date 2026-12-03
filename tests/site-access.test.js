@@ -72,3 +72,19 @@ test('production fails closed without a verifier and rotating the verifier expir
     }finally{s.closeAllConnections();await new Promise(r=>s.close(r));}
   }
 });
+test('the opt-in presentation setting admits a fresh donor and preserves application permissions',async()=>{
+  process.env.PUBLIC_PRESENTATION_ENABLED='true';
+  delete require.cache[require.resolve('../index')];
+  const application=require('../index');
+  delete process.env.PUBLIC_PRESENTATION_ENABLED;
+  const instance=await new Promise(resolve=>{const handle=application.listen(0,'127.0.0.1',()=>resolve(handle));});
+  const origin='http://127.0.0.1:'+instance.address().port;
+  try{
+    const fresh=(path,options)=>fetch(origin+path,{redirect:'manual',...options});
+    assert.equal((await fresh('/')).status,200);
+    assert.equal((await fresh('/field/offline')).headers.get('x-srca-offline-mode'),'device');
+    assert.equal((await fresh('/admin')).status,302);assert.equal((await fresh('/field')).status,302);
+    assert.equal((await fresh('/admin/media/1')).status,302);
+    assert.equal((await fresh('/admin/targets',{method:'POST',headers:{Origin:origin}})).status,401);
+  }finally{instance.closeAllConnections();await new Promise(r=>instance.close(r));}
+});

@@ -21,7 +21,7 @@ const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:
       <% }) %></div>
       <h3>When do I pay?</h3><p>Our Honiara team will email you to agree on a budget and payment instructions. If you want to give by wire, check, or donor-advised fund, ask the team to confirm the available arrangements.</p>
     </section>
-    <section class="office-contact"><h2>Contact the Honiara office</h2>
+    <section class="office-contact"><h2>Donor inquiries · Honiara office</h2><% const liaison=directory.find(i=>i.kind==='Donor contact');if(liaison){ %><p><strong><%=liaison.title%></strong> <%=liaison.detail%></p><% } %>
       <address><a href="mailto:solomonriseandcare@gmail.com">solomonriseandcare@gmail.com</a><br><a href="tel:+6777150132">+677 715 0132</a><br>Unit F, ACE Compound, Kukum Highway, Honiara</address>
       <p>If you’re waiting for a reply after five business days, please contact the office directly.</p>
     </section>
@@ -49,9 +49,14 @@ const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:
         <dl><div><dt>Programs</dt><dd data-summary-programs></dd></div><div><dt>Support</dt><dd data-summary-support></dd></div><div data-summary-giving-row><dt>Budget (USD)</dt><dd data-summary-giving></dd></div></dl>
       </div>
       <div class="pair"><label>First name<input name="first" maxlength="50" required autocomplete="given-name"></label><label>Last name<input name="last" maxlength="50" required autocomplete="family-name"></label></div>
-      <label>Email<input name="email" type="email" maxlength="255" required autocomplete="email"></label><label>Country<input name="country" maxlength="60" required autocomplete="country-name"></label>
-      <label data-types="Business|Institutional funder" <%= ['Business','Institutional funder'].includes(preselected)?'':'hidden'%>>Organization<input name="organization" maxlength="150" autocomplete="organization" data-required-for="Business|Institutional funder"></label>
-      <details class="optional-fields"><summary>Additional contact details (optional)</summary><label>State or province<input name="state" maxlength="60" autocomplete="address-level1"></label><label>Phone<input name="phone" maxlength="30" type="tel" autocomplete="tel"></label><label>Your role<input name="role" maxlength="100" autocomplete="organization-title"></label></details>
+      <label>Email<input name="email" type="email" maxlength="255" required autocomplete="email"></label><label>Country<input type="hidden" name="locationVersion" value="1"><input list="country-list" name="country" maxlength="60" required autocomplete="country-name"></label>
+      <datalist id="country-list"><% locations.countries.forEach(c=>{ %><option value="<%=c%>"></option><% }) %></datalist>
+      <label>State or province<input list="region-list" name="state" maxlength="60" autocomplete="address-level1"></label>
+      <datalist id="region-list" data-regions="<%=JSON.stringify(locations.regions)%>"></datalist>
+      <label data-types="Other" <%=preselected==='Other'?'':'hidden'%>>Organization type<select name="organizationKind"><option value="">Individual or other</option><option value="NGO">NGO</option></select></label>
+      <label data-org data-types="Business|Institutional funder|Other" <%= ['Business','Institutional funder'].includes(preselected)?'':'hidden'%>>Organization<input name="organization" maxlength="150" autocomplete="organization" data-required-for="Business|Institutional funder"></label>
+      <details class="optional-fields"><summary>Additional contact details (optional)</summary><label>Phone<input name="phone" maxlength="30" type="tel" autocomplete="tel"></label></details>
+      <label data-job data-types="Business|Institutional funder|University|Other">Your role<input name="role" maxlength="100" autocomplete="organization-title"></label>
       <label class="check"><input type="checkbox" name="consent" value="yes" required>I agree to be contacted about this inquiry.</label>
       <label class="check"><input type="checkbox" name="newsletter" value="yes">Send me occasional program updates.</label>
       <div class="form-actions"><button type="button" data-back hidden>← Back</button><button class="donate" data-submit><%=givingType?'Send gift inquiry':'Send inquiry'%> ↗</button></div>

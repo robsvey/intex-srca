@@ -223,3 +223,5 @@
   .report-download, .review-link, .field-reports form { display: none; }
   .report-figures, .field-reports article { break-inside: avoid; }
 }
+
+.donor-video { display: block; width: 100%; max-width: 54rem; aspect-ratio: 16 / 9; border: 0; }

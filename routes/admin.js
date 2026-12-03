@@ -60,7 +60,7 @@ router.get('/admin/crm',read,wrap(async(req,res)=>{
     SELECT i.inquiry_id,i.inquiry_type,i.pipeline_stage,i.owner_staff_id,i.submitted_at,c.first_name,c.last_name,c.email,c.org_name,
       concat_ws(' ',s.first_name,s.last_name) owner,
       (i.pipeline_stage<>'Closed' AND i.first_response_at IS NULL AND
-       (SELECT count(*) FROM generate_series(i.submitted_at::date+1,current_date,'1 day'::interval) d WHERE extract(isodow FROM d)<6)>5) stale
+       srca_business_days(i.submitted_at,now())>=5) stale
     FROM inquiry i JOIN contact c USING(contact_id) LEFT JOIN staff s ON s.staff_id=i.owner_staff_id
     WHERE ($1='' OR pipeline_stage=$1) AND ($2='' OR inquiry_type=$2) AND ($3='' OR owner_staff_id::text=$3)
       AND ($4='' OR EXISTS(SELECT 1 FROM inquiry_pillar ip WHERE ip.inquiry_id=i.inquiry_id AND ip.pillar_id::text=$4))
@@ -69,34 +69,47 @@ router.get('/admin/crm',read,wrap(async(req,res)=>{
     ORDER BY submitted_at DESC,inquiry_id DESC LIMIT $8 OFFSET $9`,
     [filter.stage,filter.type,filter.owner,filter.pillar,filter.q,filter.queue,req.user.id,office.pageSize+1,(page-1)*office.pageSize]);
   const rows=result.rows.slice(0,office.pageSize);
-  const {rows:staff}=await db.query("SELECT staff_id,first_name,last_name FROM staff WHERE is_active AND password_hash LIKE '$2%' ORDER BY first_name");
+  const {rows:staff}=await db.query("SELECT staff_id,first_name,last_name,role_name FROM staff JOIN staff_role USING(role_id) WHERE is_active AND password_hash LIKE '$2%' ORDER BY first_name");
   const {rows:pillars}=await db.query('SELECT * FROM pillar ORDER BY pillar_id');
   view(res,'crm',{rows,staff,pillars,filter,page,more:result.rows.length>office.pageSize});
 }));
 router.get('/admin/crm/:id(\\d+)',read,wrap(async(req,res)=>{
-  const {rows:[item]}=await db.query('SELECT i.*,c.first_name,c.last_name,c.email,c.org_name,c.country FROM inquiry i JOIN contact c USING(contact_id) WHERE inquiry_id=$1',[id(req.params.id)]);
+  const {rows:[item]}=await db.query('SELECT i.*,c.first_name,c.last_name,c.email,c.phone,c.org_name,c.org_role,c.country,c.state,c.xmin::text AS contact_version FROM inquiry i JOIN contact c USING(contact_id) WHERE inquiry_id=$1',[id(req.params.id)]);
   if(!item)fail(404,'Inquiry unavailable.');
   const {rows:[interests]}=await db.query(`SELECT
     ARRAY(SELECT p.pillar_name FROM inquiry_pillar ip JOIN pillar p USING(pillar_id) WHERE ip.inquiry_id=$1 ORDER BY p.pillar_id) programs,
     ARRAY(SELECT s.support_type_name FROM inquiry_support i JOIN support_type s USING(support_type_id) WHERE i.inquiry_id=$1 ORDER BY s.support_type_id) contributions`,[item.inquiry_id]);
   const {rows:notes}=await db.query('SELECT note_text,created_at FROM contact_note WHERE contact_id=$1 ORDER BY created_at DESC',[item.contact_id]);
   const {rows:people}=await db.query('SELECT first_name,last_name,email,role_title FROM additional_contact WHERE contact_id=$1 ORDER BY additional_contact_id',[item.contact_id]);
-  const {rows:staff}=await db.query("SELECT staff_id,first_name,last_name FROM staff WHERE is_active AND password_hash LIKE '$2%' ORDER BY first_name");
+  const {rows:staff}=await db.query("SELECT staff_id,first_name,last_name,role_name FROM staff JOIN staff_role USING(role_id) WHERE is_active AND password_hash LIKE '$2%' ORDER BY first_name");
   const {rows:[suggestion]}=await db.query('SELECT a.*,p.pillar_name,s.first_name owner FROM ai_triage a LEFT JOIN pillar p ON p.pillar_id=a.suggested_pillar_id LEFT JOIN staff s ON s.staff_id=a.suggested_owner_id WHERE a.inquiry_id=$1',[item.inquiry_id]);
-  res.render('workspace/inquiry',{suggestion,interests,delivery:require('../lib/mail').enabled(),title:'Inquiry '+item.inquiry_id,item,staff,notes,people,stages,roleTypes,ai:!!process.env.BEDROCK_MODEL_ID});
+  const {rows:pillars}=await db.query('SELECT pillar_id,pillar_name FROM pillar ORDER BY pillar_id');
+  const {rows:[lastReview]}=await db.query('SELECT reviewed,created_at FROM triage_review WHERE inquiry_id=$1 ORDER BY id DESC LIMIT 1',[item.inquiry_id]);
+  res.render('workspace/inquiry',{suggestion,pillars,lastReview,interests,delivery:require('../lib/mail').enabled(),title:'Inquiry '+item.inquiry_id,item,staff,notes,people,stages,roleTypes,ai:!!process.env.BEDROCK_MODEL_ID});
 }));
 router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
   const n=id(req.params.id),b=req.body;
   await transaction(async c=>{
     const {rows:[q]}=await c.query('SELECT * FROM inquiry WHERE inquiry_id=$1 FOR UPDATE',[n]);
     if(!q)fail(404,'Inquiry unavailable.');
+    if(b.action==='profile'){
+      const profile=await c.query(`UPDATE contact SET first_name=$1,last_name=$2,phone=$3,org_name=$4,
+        org_role=$5,country=$6,state=$7 WHERE contact_id=$8 AND xmin::text=$9`,
+        [text(b.first,50),text(b.last,50),text(b.phone,30,false),text(b.organization,150,false),
+         text(b.role,100,false),text(b.country,60),text(b.state,60,false),q.contact_id,text(b.contactVersion,20)]);
+      if(!profile.rowCount)fail(409,'This contact has changed. Reopen the inquiry before saving your changes.');
+      await audit(c,req.user.id,'update','contact',q.contact_id);
+      return;
+    }
     if(b.action==='update'){
       if(!stages.includes(b.stage)||!roleTypes.includes(b.type))fail(400,'Choose a listed stage and inquiry type.');
       const owner=b.owner?id(b.owner):null;
       if(owner&&!(await c.query('SELECT 1 FROM staff WHERE staff_id=$1 AND is_active',[owner])).rowCount)fail(400,'Choose an active owner.');
       const status=({New:'new',Contacted:'responded','In conversation':'in_progress','Partner/Donor':'responded',Closed:'closed'})[b.stage];
-      await c.query("UPDATE inquiry SET pipeline_stage=$2,status=$3,owner_staff_id=$4,inquiry_type=$5,first_response_at=CASE WHEN $2!='New' THEN coalesce(first_response_at,now()) ELSE first_response_at END WHERE inquiry_id=$1",[n,b.stage,status,owner,b.type]);
+      await c.query("UPDATE inquiry SET pipeline_stage=$2,status=$3,owner_staff_id=$4,inquiry_type=$5 WHERE inquiry_id=$1",[n,b.stage,status,owner,b.type]);
       await c.query('UPDATE ai_triage SET overridden=true WHERE inquiry_id=$1 AND suggested_type<>$2',[n,b.type]);
+    }else if(b.action==='responded'){
+      await c.query('UPDATE inquiry SET first_response_at=coalesce(first_response_at,now()) WHERE inquiry_id=$1',[n]);
     }else if(b.action==='note'){
       await c.query('INSERT INTO contact_note(contact_id,staff_id,note_text) VALUES($1,$2,$3)',[q.contact_id,req.user.id,text(b.note,3000)]);
     }else if(b.action==='person'){
@@ -107,11 +120,11 @@ router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
       if(b.action==='send'){
         if(!require('../lib/mail').enabled())fail(409,'Delivery is paused. Save the draft until the sender has production access.');
         if(!q.consent_to_contact)fail(409,'This contact has not consented to a reply.');
-        await c.query("INSERT INTO mail_outbox(inquiry_id,recipient,subject,body,kind) SELECT $1,email,$2,$3,'reply' FROM contact WHERE contact_id=$4 ON CONFLICT(inquiry_id,kind) DO NOTHING",[n,'Your inquiry to Solomon Rise & Care',draft,q.contact_id]);
+        await c.query("INSERT INTO mail_outbox(inquiry_id,recipient,subject,body,kind) SELECT $1,email,$2,$3,'reply' FROM contact WHERE contact_id=$4 ON CONFLICT(inquiry_id,kind) DO NOTHING",[n,'Your inquiry to Solomon Rise & Care',draft+'\n\n'+req.user.name+' · Solomon Rise & Care',q.contact_id]);
       }
     }else fail(400,'Unknown action.');
     await audit(c,req.user.id,'update','inquiry',n);
-  });saved(req,res,'/admin/crm/'+n,({update:'Contact details saved.',note:'Staff note added.',person:'Contact added.',draft:'Reply draft saved.',send:'Reply queued for delivery.'})[b.action]);
+  });saved(req,res,'/admin/crm/'+n,({responded:'Response recorded.',profile:'Contact information saved.',update:'Contact details saved.',note:'Staff note added.',person:'Contact added.',draft:'Reply draft saved.',send:'Reply queued for delivery.'})[b.action]);
 }));
 router.post('/admin/crm/:id/triage',write,wrap(async(req,res)=>{await require('../lib/assistant').triage(id(req.params.id));saved(req,res,'/admin/crm/'+id(req.params.id),'Triage refreshed.');}));
 router.post('/admin/crm/:id/ai',write,wrap(async(req,res)=>{
@@ -276,6 +289,10 @@ router.post('/admin/content',write,wrap(async(req,res)=>{
     const {rows:history}=await c.query('SELECT page_version_id AS id,version_no,status,body FROM page_version WHERE page_id=$1 ORDER BY version_no DESC',[p.page_id]);
     if(b.base!==undefined&&b.base!==revisionKey(history))fail(409,'Another editor changed this page. Open the latest version before saving your changes.');
     const active=history.find(v=>v.status!=='archived');
+    if(slug==='home' && active && !Object.hasOwn(copy,'videoUrl')){
+      const previous=office.pageText(active);
+      if(previous.videoUrl)copy.videoUrl=previous.videoUrl;
+    }
     // Older clients submit only the introduction. Keep sections saved by a newer editor.
     if(active && !Object.hasOwn(copy,'sections')){
       const previous=office.pageText(active);
@@ -323,12 +340,6 @@ router.post('/admin/targets',write,wrap(async(req,res)=>{
     }else fail(400,'Choose a target type.');
   });saved(req,res,'/admin/content#programs','Field program added.');
 }));
-router.post('/admin/business/:id',write,wrap(async(req,res)=>{
-  const n=id(req.params.id);await transaction(async c=>{
-    const r=await c.query('UPDATE business SET description=$2,published=$3 WHERE business_id=$1',[n,text(req.body.description,3000),req.body.publish==='yes']);
-    if(!r.rowCount)fail(404,'Business unavailable.');await audit(c,req.user.id,'update','business',n);
-  });saved(req,res,'/admin/content#businesses','Business profile saved.');
-}));
 router.get('/admin/consent',read,wrap(async(req,res)=>{
   const search=String(req.query.q||'').trim().slice(0,100),page=office.pageNumber(req.query.page);
   const limit=office.pageSize,offset=(page-1)*limit;
@@ -374,23 +385,6 @@ router.post('/admin/consent/:id',write,wrap(async(req,res)=>{
     await audit(c,req.user.id,'consent','photo',n);
   });saved(req,res,'/admin/consent',req.body.action==='verify'?'Photo consent verified.':'Public use withdrawn.');
 }));
-router.post('/admin/stories/:id',write,wrap(async(req,res)=>{
-  const n=id(req.params.id),action=req.body.action;
-  await transaction(async c=>{
-    if(action==='withdraw')await c.query("UPDATE story SET status='withdrawn',withdrawn_at=now() WHERE story_id=$1",[n]);
-    else if(action==='publish'||action==='draft'){
-      const publish=action==='publish';
-      const r=await c.query(`UPDATE story s SET title=$2,body=$3,status=$4,published_at=CASE WHEN $5 THEN now() ELSE NULL END
-        FROM field_entry f WHERE s.story_id=$1 AND s.field_entry_id=f.field_entry_id AND s.withdrawn_at IS NULL
-        AND (NOT $5 OR (f.review_status='approved' AND f.public_verified
-          AND EXISTS(SELECT 1 FROM story_consent sc WHERE sc.story_id=s.story_id)
-          AND NOT EXISTS(SELECT 1 FROM story_consent sc WHERE sc.story_id=s.story_id AND sc.consent_withdrawn_at IS NOT NULL)))`,
-        [n,text(req.body.title,150),text(req.body.body,7000),publish?'published':'draft',publish]);
-      if(!r.rowCount)fail(409,'Current story consent and an approved public field record are required.');
-    }else fail(400,'Choose an editorial action.');
-    await audit(c,req.user.id,action,'story',n);
-  });saved(req,res,'/admin/consent',action==='publish'?'Story published.':action==='withdraw'?'Story withdrawn.':'Story draft saved.');
-}));
 router.get('/admin/media/:id',read,wrap(async(req,res)=>{const {rows:[p]}=await db.query('SELECT image_bytes,file_key,mime_type FROM photo WHERE photo_id=$1 AND withdrawn_at IS NULL',[id(req.params.id)]);await require('../lib/media').respond(res,p);}));
 router.get('/media/:id',wrap(async(req,res)=>{
   const {rows:[p]}=await db.query(`SELECT p.image_bytes,p.file_key,p.mime_type FROM photo p JOIN field_entry f USING(field_entry_id)
@@ -403,34 +397,80 @@ router.get('/admin/university',read,wrap(async(req,res)=>{
   const {rows:calls}=await db.query('SELECT * FROM university_call ORDER BY id DESC');
   const {rows:apps}=await db.query('SELECT a.*,c.title,i.university FROM university_application a JOIN university_call c ON c.id=a.call_id JOIN inquiry i USING(inquiry_id) ORDER BY a.id DESC');
   const {rows:reports}=await db.query('SELECT r.*,m.amount_sbd,m.reference FROM milestone_report r LEFT JOIN milestone_release m ON m.report_id=r.id ORDER BY id DESC');
-  view(res,'university',{calls,apps,reports});
+  const {rows:plans}=await db.query('SELECT *,due_date::text AS day FROM milestone_plan ORDER BY due_date,id');
+  view(res,'university',{calls,apps,reports,plans});
 }));
 router.post('/admin/university',write,wrap(async(req,res)=>{
   await transaction(async c=>{const {rows:[call]}=await c.query('INSERT INTO university_call(title,body,open) VALUES($1,$2,$3) RETURNING id',[text(req.body.title,150),text(req.body.body,4000),req.body.open==='yes']);await audit(c,req.user.id,'create','university_call',call.id);});saved(req,res,'/admin/university','Project saved.');
 }));
-router.post('/admin/university/:id',write,wrap(async(req,res)=>{
-  const n=id(req.params.id),decision=req.body.decision,score=Number(req.body.score);
-  if(!['Approved','Declined','Pending'].includes(decision)||!Number.isInteger(score)||score<0||score>100)fail(400,'Choose a decision and score from 0 to 100.');
-  const token=crypto.randomBytes(32).toString('base64url');
+router.post('/admin/university/:id/call-status',write,wrap(async(req,res)=>{
+  const call=id(req.params.id),open=req.body.open;
+  if(!['yes','no'].includes(open))fail(400,'Choose whether to accept applications.');
   await transaction(async c=>{
-    const r=await c.query("UPDATE university_application SET score=$1,decision=$2,reviewed_by=$3,token_hash=$4,token_expires=now()+interval '180 days' WHERE id=$5",[score,decision,req.user.id,decision==='Approved'?tokenHash(token):null,n]);if(!r.rowCount)fail(404,'Application unavailable.');
-    await audit(c,req.user.id,'review','university_application',n);
+    if(!(await c.query('UPDATE university_call SET open=$2 WHERE id=$1',[call,open==='yes'])).rowCount)fail(404,'Project unavailable.');
+    await audit(c,req.user.id,open==='yes'?'open':'close','university_call',call);
   });
-  if(decision==='Approved')return res.render('workspace/team-link',{title:'Team milestone link',privateCredential:true,link:'/milestone/'+token});
+  saved(req,res,'/admin/university','Project updated.');
+}));
+router.post('/admin/university/:id',write,wrap(async(req,res)=>{
+  const n=id(req.params.id),decision=req.body.decision;
+  const scores=['fit','feasibility','impact'].map(key=>req.body[key]);
+  if(!['Approved','Declined','Pending'].includes(decision)||scores.some(v=>!/^\d{1,3}$/.test(v)||Number(v)>100))fail(400,'Enter three scores from 0 to 100 and choose a decision.');
+  const total=Math.round(scores.reduce((sum,s)=>sum+Number(s),0)/3);
+  const token=await transaction(async c=>{
+    const {rows:[a]}=await c.query('SELECT decision,token_expires>now() AS current FROM university_application WHERE id=$1 FOR UPDATE',[n]);
+    if(!a)fail(404,'Application unavailable.');
+    if(decision!=='Approved' && (await c.query('SELECT 1 FROM milestone_report WHERE application_id=$1 UNION ALL SELECT 1 FROM milestone_plan WHERE application_id=$1 LIMIT 1',[n])).rowCount)fail(409,'This team already has milestone work.');
+    const fresh=decision==='Approved'&&(a.decision!=='Approved'||!a.current||req.body.rotate==='yes')?crypto.randomBytes(32).toString('base64url'):null;
+    await c.query(`UPDATE university_application SET fit=$1,feasibility=$2,impact=$3,score=$4,decision=$5,reviewed_by=$6,
+      token_hash=CASE WHEN $5<>'Approved' THEN NULL ELSE coalesce($7,token_hash) END,
+      token_expires=CASE WHEN $5<>'Approved' THEN NULL WHEN $7 IS NOT NULL THEN now()+interval '180 days' ELSE token_expires END WHERE id=$8`,
+      [...scores,total,decision,req.user.id,fresh?tokenHash(fresh):null,n]);
+    await audit(c,req.user.id,'review','university_application',n);
+    return fresh;
+  });
+  if(token)return res.render('workspace/team-link',{title:'Team milestone link',privateCredential:true,link:'/milestone/'+token});
   saved(req,res,'/admin/university','Application decision saved.');
 }));
+router.post('/admin/university/:id/plan',write,wrap(async(req,res)=>{
+  const n=id(req.params.id),amount=positiveAmount(req.body.amount),due=req.body.due;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(due)||!Number.isFinite(Date.parse(due))||new Date(due).toISOString().slice(0,10)!==due)fail(400,'Choose a valid due date.');
+  await transaction(async c=>{
+    const r=await c.query("INSERT INTO milestone_plan(application_id,title,due_date,amount_sbd) SELECT id,$2,$3,$4 FROM university_application WHERE id=$1 AND decision='Approved' FOR SHARE",[n,text(req.body.title,160),due,amount]);
+    if(!r.rowCount)fail(409,'Approve this team before scheduling a milestone.');
+    await audit(c,req.user.id,'schedule milestone','university_application',n);
+  });saved(req,res,'/admin/university','Milestone scheduled.');
+}));
+function positiveAmount(value){
+  if(!/^\d{1,8}(?:\.\d{1,2})?$/.test(String(value))||Number(value)<=0)fail(400,'Enter a positive amount in SBD.');
+  return value;
+}
 router.post('/admin/milestones/:id',write,wrap(async(req,res)=>{
-  const n=id(req.params.id);if(!['Accepted','Changes requested'].includes(req.body.status))fail(400,'Choose a status.');
-  await transaction(async c=>{await c.query('UPDATE milestone_report SET status=$2 WHERE id=$1',[n,req.body.status]);await audit(c,req.user.id,'review','milestone_report',n);});saved(req,res,'/admin/university','Milestone review saved.');
+  const n=id(req.params.id),status=req.body.status;
+  if(!['Accepted','Changes requested'].includes(status))fail(400,'Choose a status.');
+  await transaction(async c=>{
+    const r=await c.query('UPDATE milestone_report SET status=$2 WHERE id=$1 AND release_approved_by IS NULL',[n,status]);
+    if(!r.rowCount)fail(409,'This milestone is no longer available for review.');
+    await audit(c,req.user.id,'review','milestone_report',n);
+  });saved(req,res,'/admin/university','Milestone review saved.');
+}));
+router.post('/admin/milestones/:id/approve-release',admin,wrap(async(req,res)=>{
+  const n=id(req.params.id);
+  await transaction(async c=>{
+    const r=await c.query("UPDATE milestone_report SET release_approved_by=$2 WHERE id=$1 AND status='Accepted' AND release_approved_by IS NULL",[n,req.user.id]);
+    if(!r.rowCount)fail(409,'Accept the report before approving its funding.');
+    await audit(c,req.user.id,'approve release','milestone_report',n);
+  });saved(req,res,'/admin/university','Funding release approved.');
 }));
 router.post('/admin/milestones/:id/funding',admin,wrap(async(req,res)=>{
-  const n=id(req.params.id),amount=Number(req.body.amount);
-  if(!Number.isFinite(amount)||amount<=0||amount>99999999)fail(400,'Enter a positive SBD amount.');
+  const n=id(req.params.id),amount=positiveAmount(req.body.amount);
   await transaction(async c=>{
-    const r=await c.query("INSERT INTO milestone_release(report_id,amount_sbd,reference,recorded_by) SELECT id,$2,$3,$4 FROM milestone_report WHERE id=$1 AND status='Accepted' ON CONFLICT DO NOTHING",[n,amount,text(req.body.reference,120),req.user.id]);
-    if(!r.rowCount)fail(409,'Only an accepted milestone with no recorded disbursement can receive a funding record.');
+    const r=await c.query(`INSERT INTO milestone_release(report_id,amount_sbd,reference,recorded_by)
+      SELECT r.id,$2,$3,$4 FROM milestone_report r LEFT JOIN milestone_plan p ON p.id=r.plan_id
+      WHERE r.id=$1 AND r.status='Accepted' AND r.release_approved_by IS NOT NULL AND (p.id IS NULL OR p.amount_sbd>=$2) ON CONFLICT DO NOTHING`,[n,amount,text(req.body.reference,120),req.user.id]);
+    if(!r.rowCount)fail(409,'Check the approved release, scheduled amount and previous payment record.');
     await audit(c,req.user.id,'record funding','milestone_report',n);
-  });saved(req,res,'/admin/university','Funding recorded.');
+  });saved(req,res,'/admin/university','Payment recorded.');
 }));
 router.get('/admin/annotations',read,wrap(async(req,res)=>{
   const queue=['open','resolved'].includes(req.query.queue)?req.query.queue:'';
@@ -485,7 +525,9 @@ router.post('/admin/operations/donor-update',write,wrap(async(req,res)=>{
 }));
 router.get('/admin/export/:kind',admin,wrap(async(req,res)=>{
   const kind=req.params.kind;
-  const sql={crm:'SELECT inquiry_id,first_name,last_name,email,inquiry_type,pipeline_stage,submitted_at FROM inquiry JOIN contact USING(contact_id) ORDER BY inquiry_id',field:"SELECT field_entry_id,entry_date,entry_type,people_served,employees,hours_worked,monthly_revenue,reviewed_at FROM field_entry WHERE review_status='approved' AND NOT superseded AND NOT filed AND cardinality(missing_details)=0 ORDER BY field_entry_id"};
+  const sql={crm:`SELECT i.inquiry_id,first_name,last_name,email,inquiry_type,pipeline_stage,submitted_at,organization_kind,
+    (SELECT string_agg(t.support_type_name,', ' ORDER BY t.support_type_name) FROM inquiry_support x JOIN support_type t USING(support_type_id) WHERE x.inquiry_id=i.inquiry_id) AS support
+    FROM inquiry i JOIN contact USING(contact_id) ORDER BY i.inquiry_id`,field:"SELECT field_entry_id,entry_date,entry_type,people_served,employees,hours_worked,monthly_revenue,reviewed_at FROM field_entry WHERE review_status='approved' AND NOT superseded AND NOT filed AND cardinality(missing_details)=0 ORDER BY field_entry_id"};
   if(!Object.hasOwn(sql,kind))fail(404,'Unknown export.');
   const data=await transaction(async c=>{const result=await c.query(sql[kind]);await audit(c,req.user.id,'export',kind,0);return result;});
   const keys=data.fields.map(f=>f.name), cell=v=>{let s=v instanceof Date?v.toISOString():String(v??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
