@@ -10,7 +10,7 @@ export async function openNotebook(staffId) {
   });
   const vaultName = 'srca-device-vault:' + staffId;
   const stored = () => JSON.parse(localStorage.getItem(vaultName) || 'null');
-  let key;
+  let key, vaultIv;
   function store(operation, mode = 'readonly') {
     return new Promise((resolve, reject) => {
       const transaction = database.transaction('entries', mode);
@@ -19,7 +19,11 @@ export async function openNotebook(staffId) {
       transaction.onerror = transaction.onabort = () => reject(transaction.error);
     });
   }
-  async function save(row) {
+  function withVaultLock(operation){
+    return navigator.locks ? navigator.locks.request(vaultName,operation) : operation();
+  }
+  async function writeRow(row) {
+    if(!vaultIv || stored()?.iv!==vaultIv)throw Error('The phone passcode changed in another tab. Reopen the notebook before saving.');
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const data = await crypto.subtle.encrypt(
       { name: 'AES-GCM', iv },
@@ -28,46 +32,45 @@ export async function openNotebook(staffId) {
     );
     await store((entries) => entries.put({ staffId, mutationId: row.mutationId, iv, data }), 'readwrite');
   }
-  async function unlock(passphrase) {
-    const previous = stored();
-    const salt = previous ? bytes64(previous.salt) : crypto.getRandomValues(new Uint8Array(16));
-    const input = await crypto.subtle.importKey(
-      'raw',
-      new TextEncoder().encode(passphrase),
-      'PBKDF2',
-      false,
-      ['deriveKey']
-    );
-    const candidate = await crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256' },
-      input,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['encrypt', 'decrypt']
-    );
-    if (previous) {
-      const data = await crypto.subtle.decrypt(
-        { name: 'AES-GCM', iv: bytes64(previous.iv) },
-        candidate,
-        bytes64(previous.check)
-      );
-      if (new TextDecoder().decode(data) !== 'SRCA field v1') throw Error('Invalid passphrase');
-    } else {
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const check = await crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv },
-        candidate,
-        new TextEncoder().encode('SRCA field v1')
-      );
-      localStorage.setItem(
-        vaultName,
-        JSON.stringify({ salt: as64(salt), iv: as64(iv), check: as64(new Uint8Array(check)) })
-      );
+  const algorithm = {name:'AES-GCM',length:256};
+  const uses = ['encrypt','decrypt'];
+  async function derive(passcode,salt) {
+    const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(passcode),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},material,algorithm,true,uses);
+  }
+  async function readKey(meta,passcode) {
+    const candidate=await derive(passcode,bytes64(meta.salt));
+    const decrypted=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes64(meta.iv)},candidate,bytes64(meta.wrapped||meta.check));
+    if(meta.wrapped)return crypto.subtle.importKey('raw',decrypted,algorithm,true,uses);
+    if(new TextDecoder().decode(decrypted)!=='SRCA field v1')throw Error('Invalid passphrase');
+    return candidate;
+  }
+  async function unlock(passcode,{version,online=false,previousPasscode}={}) {
+    async function open(){
+      const meta=stored();
+      if(!online && meta?.version!==version)throw Error('Connect to finish updating the passcode on this phone.');
+      if(meta && meta.version===version) {
+        key=await readKey(meta,passcode);
+      } else {
+        if(!online || !version)throw Error('Connect to set up this phone.');
+        // Preserve the existing data key when there are unsent visits, including legacy queues.
+        const entries=await store(records=>records.getAll());
+        const hasLockedVisits=meta && entries.some(row=>row.staffId===staffId && row.iv);
+        let dataKey;
+        if(hasLockedVisits){
+          try{dataKey=await readKey(meta,previousPasscode || passcode);}
+          catch{throw Object.assign(Error('Enter the previous passcode for the saved visits on this phone.'),{needsPrevious:true});}
+        }else dataKey=await crypto.subtle.generateKey(algorithm,true,uses);
+        const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+        const wrapper=await derive(passcode,salt);
+        const wrapped=await crypto.subtle.encrypt({name:'AES-GCM',iv},wrapper,await crypto.subtle.exportKey('raw',dataKey));
+        localStorage.setItem(vaultName,JSON.stringify({version,salt:as64(salt),iv:as64(iv),wrapped:as64(new Uint8Array(wrapped))}));
+        key=dataKey;
+      }
+      vaultIv=stored().iv;
+      for(const row of await store(records=>records.getAll()))if(row.staffId===staffId && !row.iv)await writeRow(row);
     }
-    key = candidate;
-    for (const row of await store((entries) => entries.getAll())) {
-      if (row.staffId === staffId && !row.iv) await save(row);
-    }
+    await withVaultLock(open);
   }
   async function rows() {
     const entries = await store((records) => records.getAll());
@@ -84,7 +87,7 @@ export async function openNotebook(staffId) {
     exists: () => Boolean(stored()),
     unlock,
     rows,
-    save,
+    save: row => withVaultLock(()=>writeRow(row)),
     remove: (id) => store((entries) => entries.delete(id), 'readwrite')
   };
 }

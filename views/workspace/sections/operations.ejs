@@ -1,3 +1,4 @@
+<p><a class="text-link" href="/login/device">Change my field passcode</a></p>
 <div class="ops-grid">
   <section class="surface">
     <div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'signal'}) %></span><h2>Service status</h2></div>
@@ -20,12 +21,29 @@
   </section>
 </div>
 <% if(user.role==='admin'){ %><details class="surface action-disclosure" id="team-access">
-  <summary><span class="tile-icon"><%- include('../icon',{name:'people'}) %></span><span><strong>Team access</strong><small>Create an individual sign-in for a teammate.</small></span></summary>
-  <form class="inset" method="post" action="/admin/operations/team-access"><div class="pair"><label>First name<input name="first" maxlength="50" required></label><label>Last name<input name="last" maxlength="50" required></label></div>
+  <summary><span class="tile-icon"><%- include('../icon',{name:'people'}) %></span><span><strong>Team access</strong><small>Invite a teammate or manage field sign-in.</small></span></summary>
+  <form class="inset" method="post" action="/admin/operations/team-access" data-team-form>
+    <div class="pair"><label>First name<input name="first" maxlength="50" required></label><label>Last name<input name="last" maxlength="50" required></label></div>
     <div class="pair"><label>Email address<input type="email" name="email" maxlength="255" required></label>
-    <label>Access level<select name="role"><option value="viewer">Office viewer · read only</option><option value="editor">Editor · edit and use both workspaces</option><option value="field">Field officer · use the notebook</option></select></label></div>
-    <button>Create individual sign-in</button>
-  </form></details><% } %>
+    <label>Access level<select name="role"><option value="viewer">Office viewer</option><option value="editor">Office editor</option><option value="field">Field officer</option></select></label></div>
+    <div class="pair" data-field-options><label>Field officer passcode (optional)<input type="password" name="pin" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="new-password"><small>Enter eight digits or leave blank to generate a passcode.</small></label>
+    <%- include('../field-verification',{choice:'default'}) %></div>
+    <button data-team-submit>Add teammate</button>
+  </form>
+  <form class="inset" action="/admin/operations/field-verification" method="post"><h3>Field officer sign-in</h3>
+    <label class="inline"><input type="checkbox" role="switch" name="requireEmail" <%=fieldEmail?'checked':''%>> Require an email code by default</label>
+    <small>Officers using the team setting follow this choice on their next connection.</small><button>Save team setting</button>
+  </form>
+  <div class="inset"><h3>Teammates</h3>
+  <% for(const person of team){ %><div class="team-person"><strong><%=person.first_name%> <%=person.last_name%></strong> · <%=office.titles[person.role_name]||'Field officer'%>
+    <small><%=person.email%></small>
+    <% if(person.invitation_pending){ %><form method="post" action="/admin/operations/team-access/<%=person.staff_id%>/resend"><small>Invitation pending</small><button class="secondary">Resend invitation</button></form>
+    <% }else if(person.role_name==='field'){ %><details><summary>Edit field sign-in</summary><form method="post" action="/admin/operations/team-access/<%=person.staff_id%>/field">
+      <%- include('../field-verification',{choice:person.field_email_override===null?'default':person.field_email_override?'on':'off'}) %>
+      <label>New passcode (optional)<input type="password" name="pin" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="new-password"></label><button>Save officer settings</button>
+    </form></details><% } %>
+  </div><% } %></div>
+</details><% } %>
 <section class="surface"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'log'}) %></span><h2>Recent audit activity</h2><small class="push">Honiara time</small></div>
   <%- include('../activity') %>
 </section>

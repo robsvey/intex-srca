@@ -478,17 +478,62 @@ router.post('/admin/milestones/:id/funding',admin,wrap(async(req,res)=>{
 router.get('/admin/operations',read,wrap(async(req,res)=>{
   const {rows:[stats]}=await db.query('SELECT now() db_time,(SELECT count(*) FROM mail_outbox WHERE sent_at IS NULL) waiting,(SELECT count(*) FROM entry_conflict WHERE NOT resolved) conflicts');
   const log=await recentActivity(25);
-  view(res,'operations',{stats,log,ai:!!process.env.BEDROCK_MODEL_ID,mail:require('../lib/mail').enabled(),counts:metrics(await published())});
+  let team=[],fieldEmail=false;
+  if(req.user.role==='admin'){
+    ({rows:team}=await db.query(`SELECT staff_id,first_name,last_name,email,role_name,invitation_pending,field_email_override
+      FROM staff JOIN staff_role USING(role_id) WHERE is_active AND
+      (invitation_pending OR field_passcode_hash IS NOT NULL OR password_hash LIKE '$2%') ORDER BY first_name,last_name`));
+    fieldEmail=(await db.query('SELECT require_email FROM field_access_policy')).rows[0].require_email;
+  }
+  view(res,'operations',{stats,log,team,fieldEmail,ai:!!process.env.BEDROCK_MODEL_ID,mail:require('../lib/mail').enabled(),counts:metrics(await published())});
 }));
+const access=require('../lib/staff-access');
+const teamPath='/admin/operations#team-access';
 router.post('/admin/operations/team-access',admin,wrap(async(req,res)=>{
   const {first,last,email:address,role}=req.body;
   if(!['field','viewer','editor'].includes(role))fail(400,'Choose a team access level.');
-  const password=crypto.randomBytes(20).toString('base64url');
+  const pin=role==='field'?(req.body.pin || String(crypto.randomInt(100000000)).padStart(8,'0')):null;
+  const hash=pin && await access.passcodeHash(pin);
+  const recipient=email(address);
   await transaction(async c=>{
-    const staffId=await require('../lib/staff').createStaff(c,{address,first,last,role,password});
-    await audit(c,req.user.id,'create staff account','staff',staffId);
+    const {rows:[u]}=await c.query(`INSERT INTO staff(first_name,last_name,email,role_id,password_hash,invitation_pending,field_passcode_hash,passcode_version,field_email_override)
+      SELECT $1,$2,$3,role_id,'!',$5,$6,$7,$8 FROM staff_role WHERE role_name=$4
+      ON CONFLICT DO NOTHING RETURNING staff_id,email`,[text(first,50),text(last,50),recipient,role,role!=='field',hash,pin?1:0,role==='field'?access.emailOverride(req.body.verification):null]);
+    if(!u)fail(409,'This email already has an account. Check Team access for a pending invitation.');
+    if(role!=='field')await access.queueLink(c,u,'invite');
+    await audit(c,req.user.id,'create staff account','staff',u.staff_id);
   });
-  res.set('Cache-Control','private, no-store').render('workspace/staff-access',{title:'Teammate sign-in',address:email(address),password,role,privateCredential:true});
+  if(pin && !req.body.pin)return res.set('Cache-Control','private, no-store').render('workspace/staff-access',{title:'Field passcode',address:recipient,pin});
+  saved(req,res,teamPath,role==='field'?'Field officer added.':'Invitation queued for '+recipient+'.');
+}));
+router.post('/admin/operations/team-access/:id/resend',admin,wrap(async(req,res)=>{
+  await transaction(async c=>{
+    const {rows:[u]}=await c.query('SELECT staff_id,email FROM staff WHERE staff_id=$1 AND is_active AND invitation_pending FOR UPDATE',[id(req.params.id)]);
+    if(!u)fail(409,'This invitation is no longer pending.');
+    if(!await access.queueLink(c,u,'invite'))fail(429,'Wait one minute before sending another invitation.');
+    await audit(c,req.user.id,'resend invite','staff',u.staff_id);
+  });
+  saved(req,res,teamPath,'Invitation queued.');
+}));
+router.post('/admin/operations/field-verification',admin,wrap(async(req,res)=>{
+  await transaction(async c=>{
+    await c.query('UPDATE field_access_policy SET require_email=$1 WHERE singleton',[req.body.requireEmail==='on']);
+    await audit(c,req.user.id,'field email policy','staff',req.user.id);
+  });
+  saved(req,res,teamPath,'Field sign-in setting saved.');
+}));
+router.post('/admin/operations/team-access/:id/field',admin,wrap(async(req,res)=>{
+  const n=id(req.params.id),hash=req.body.pin?await access.passcodeHash(req.body.pin):null;
+  await transaction(async c=>{
+    const updated=await c.query(`UPDATE staff SET field_email_override=$2,field_passcode_hash=coalesce($3,field_passcode_hash),
+      access_version=access_version+CASE WHEN $3 IS NULL THEN 0 ELSE 1 END,
+      passcode_version=passcode_version+CASE WHEN $3 IS NULL THEN 0 ELSE 1 END,
+      field_failures=0,field_retry_at=NULL FROM staff_role r WHERE r.role_id=staff.role_id AND r.role_name='field' AND staff_id=$1 AND is_active`,
+      [n,access.emailOverride(req.body.verification),hash]);
+    if(!updated.rowCount)fail(404,'Field officer unavailable.');
+    await audit(c,req.user.id,'edit field access','staff',n);
+  });
+  saved(req,res,teamPath,'Field officer access saved.');
 }));
 router.post('/admin/operations/donor-update',write,wrap(async(req,res)=>{
   const {start,end}=req.body;

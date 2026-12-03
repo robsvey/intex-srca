@@ -2,7 +2,7 @@
 
 **Prepared December 3, 2026 for the Honiara office, the board and the person maintaining the website.** The donor website, staff workspace and field notebook share one database. An officer can capture evidence without signal. Office staff decide what is complete, what is private and what donors can see.
 
-This guide covers the December 3 release with database migrations 007 and 008. It includes staff email verification, revised office and field workflows, and the brand kit. See the [decision-by-decision rehearsal record](DECEMBER_3_ACCEPTANCE.md) for tested behavior and external checks.
+This guide covers the December 3 release with database migrations through 009. It includes staff email verification, revised office and field workflows, and the brand kit. See the [decision-by-decision rehearsal record](DECEMBER_3_ACCEPTANCE.md) for tested behavior and external checks.
 
 
 ### Public guide and results
@@ -17,10 +17,14 @@ Students and water users come from recorded headcounts. The office publishes the
 | --- | --- | --- |
 | [Donor site](https://risesolomons.org/) | Donors, funders, partners | Read Our work or Accountability, then submit an inquiry to the office. The shared team password is active for the competition review. |
 | [Staff workspace](https://risesolomons.org/admin) | Office staff | Use your personal staff account. Open Overview to find inquiries and field entries needing action. |
-| [Field notebook](https://risesolomons.org/field) | Field officers | Open once with signal, sign in, set up the device passphrase and allow the notebook to finish loading before traveling. |
+| [Field notebook](https://risesolomons.org/field) | Field officers | Open once with signal, sign in, unlock with the account’s device passcode and allow the notebook to finish loading before traveling. |
 | [Practice notebook](https://risesolomons.org/field/practice) | Trainers and new officers | Try the activity buttons with made-up details. This training path keeps practice visits in the browser tab. |
 
-**Access.** The office administrator can issue named staff accounts through Operations. An editor can handle inquiries, review entries and publish. A viewer can read. Field officers capture their own visits. Admins also manage access, export the CRM and record disbursements. Give people the role their job requires. Transfer passwords, recovery methods and team links privately. For email two-step verification, enter the six-digit code sent to your individual staff mailbox. An enrolled authenticator can also be used.
+**Team access.** In **Operations → Team access**, an administrator enters the teammate’s name and email and chooses a role. Editors and viewers receive an invitation valid for two days. They choose their own office password and eight-digit field passcode. Office sign-in always requires an emailed six-digit code. **Forgot password?** sends a single-use 30-minute reset link. Existing office users choose their field passcode after their next verified sign-in. They can change it under **Operations → Change my field passcode**.
+
+**Field sign-in.** For a field officer, enter an eight-digit passcode or leave it blank to generate one to share privately. Email verification defaults to off. Administrators can turn it on for the team or select an individual override under **Edit field sign-in**. All office roles can capture visits with their field passcode. A passcode sign-in opens only the notebook. Office accounts also verify their email when starting a new online field session.
+
+**Offline shifts.** Open the notebook once with signal and unlock it to prepare the phone. After that, the same officer can unlock saved visits offline with their passcode. When email verification is required, verify online before leaving. The verified shift lasts up to eight hours. A disconnected phone learns about a policy change or passcode reset when it reconnects. After a passcode change, phones with unsent visits ask for the previous phone passcode once to preserve the queue. Send pending visits before replacing a forgotten passcode whenever possible.
 
 ## A field officer’s shift
 
@@ -29,7 +33,7 @@ Students and water users come from recorded headcounts. The office publishes the
 3. Use **Story** for material the office may want to share. Tap **Take photo** or choose a photo first. The description is optional. For a shareable photo, record each person’s permission and signature, with a guardian for a child. Choosing private still saves the work. A signed photograph and permission to publish the accompanying text are separate choices.
 4. Add the village or use GPS. Tap **Save on phone**. The number under **On phone** shows work still waiting. You can send incomplete details; the office can request a correction. A receipt stays private.
 5. When signal returns, open and unlock the notebook. Let the queue empty and check **Sent**. A returned visit shows **Fix and resend**. Correct that record. Use the same browser and device for pending work. Clearing site storage or losing the device can lose work that has never reached the office.
-6. If the review password or staff session expires, reconnect, sign in again and reopen the queue. The temporary competition gate has a 12-hour offline window. The device passphrase protects queued text and photos. A closed or locked notebook may need reopening to finish an upload.
+6. If the review password or staff session expires, reconnect, sign in again and reopen the queue. The temporary competition gate has a 12-hour offline window. The device passcode protects queued text and photos. A closed or locked notebook may need reopening to finish an upload.
 
 ## The office’s daily work
 
@@ -111,4 +115,4 @@ The [December 2 release record](RELEASE_VERIFICATION.md) and this guide preserve
 | Domain and sender identity | To be supplied by SRCA | Pending renewal contact and mail check |
 | Field training and privacy requests | To be supplied by SRCA | Pending named operations and consent leads |
 
-The release operator applies migration 007 to the existing private database before deploying this build. Use `python3 scripts/aws-database.py apply-007 --profile intex-srca` and `python3 scripts/aws-database.py apply-008 --profile intex-srca` to enforce append-only audit history. Then run the schema check. Rehearse the approved email addresses before switching STAFF_VERIFICATION_METHOD to email.
+The release operator applies migrations in order on the private database. After 008, run `python3 scripts/aws-database.py apply-009 --profile intex-srca`, followed by the schema check. Staff invitations, recovery and office verification require a working mail sender and monitored staff addresses.

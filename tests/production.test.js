@@ -3,7 +3,10 @@ const assert=require('node:assert/strict');
 const crypto=require('node:crypto');
 const bcrypt=require('bcryptjs');
 const sharp=require('sharp');
-const OTP=require('otpauth');
+const mail=require('../lib/mail');
+const originalSend=mail.send;
+let lastCode;
+const testPin='18470563';
 const db=require('../db/db');
 const app=require('../index');
 let server,base,admin,field,viewer,photo,jpeg,signature;
@@ -18,17 +21,16 @@ function request(path,{method='GET',cookie,form,body}={}){
 async function account(role){
   const address=role+'@sr-ca.example';
   const hash=await bcrypt.hash(password,4);
-  const {rows:[staff]}=await db.query('INSERT INTO staff(role_id,first_name,last_name,email,password_hash) SELECT role_id,$1::varchar,$2,$3,$4 FROM staff_role WHERE role_name=$1::varchar RETURNING staff_id',[role,'Tester',address,hash]);
+  const {rows:[staff]}=await db.query('INSERT INTO staff(role_id,first_name,last_name,email,password_hash,field_passcode_hash,passcode_version) SELECT role_id,$1::varchar,$2,$3,$4,$5,1 FROM staff_role WHERE role_name=$1::varchar RETURNING staff_id',[role,'Tester',address,hash,await bcrypt.hash(testPin,4)]);
   const start=await request('/login',{method:'POST',form:{email:address,password,next:'/admin'}});
   const pending=start.headers.get('set-cookie').split(';')[0];
-  const secret=(await start.text()).match(/<code class="secret">([A-Z2-7]+)<\/code>/)[1];
-  const totp=new OTP.TOTP({secret});
-  const auth=await request('/login/verify',{method:'POST',cookie:pending,form:{code:totp.generate()}});
+  const auth=await request('/login/verify',{method:'POST',cookie:pending,form:{code:lastCode}});
   assert.equal(auth.status,303);
   return {id:staff.staff_id,cookie:auth.headers.get('set-cookie').split(';')[0]};
 }
 before(async()=>{
   assert.equal(process.env.DB_NAME,'srca_test');
+  mail.send=async(_address,_subject,body)=>{lastCode=body.match(/\b\d{6}\b/)?.[0];};
   server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});
   base='http://127.0.0.1:'+server.address().port;
   admin=await account('admin');field=await account('field');viewer=await account('viewer');
@@ -36,7 +38,7 @@ before(async()=>{
   jpeg='data:image/jpeg;base64,'+(await pixels.clone().jpeg().toBuffer()).toString('base64');
   signature='data:image/png;base64,'+(await pixels.clone().png().toBuffer()).toString('base64');
 });
-after(async()=>{server?.closeAllConnections();if(server)await new Promise(r=>server.close(r));await db.end();});
+after(async()=>{mail.send=originalSend;server?.closeAllConnections();if(server)await new Promise(r=>server.close(r));await db.end();});
 test('public pages render, classroom field data stays private, sensitive routes are protected',async()=>{
   for(const path of ['/','/work','/work/education','/work/water','/work/jobs','/about','/impact','/accountability','/businesses','/get-involved','/contact','/university','/privacy','/brand','/field/offline','/health']){
     const response=await request(path);assert.equal(response.status,200,path);assert.doesNotMatch(await response.text(),/Starter page|team review build/i);
@@ -64,35 +66,90 @@ test('public pages render, classroom field data stays private, sensitive routes 
   }
   assert.equal((await request('/admin/export/crm',{cookie:viewer.cookie})).status,403);
 });
-test('team review accepts a valid staff password and re-enabling MFA closes password-only access',async()=>{
-  const previous=process.env.STAFF_MFA_REQUIRED;
-  try{
-    process.env.STAFF_MFA_REQUIRED='false';
-    const signIn=(role,pw,next)=>request('/login',{method:'POST',form:{email:role+'@sr-ca.example',password:pw,next}});
-    assert.equal((await signIn('admin','incorrect','/admin')).status,401);
-    const officer=await signIn('field',password,'/admin');
-    assert.equal(officer.headers.get('location'),'/field');
-    const staff=await signIn('admin',password,'/admin/operations');
-    assert.equal(staff.status,303);assert.equal(staff.headers.get('location'),'/admin/operations');
-    const cookie=staff.headers.get('set-cookie').split(';')[0];
-    assert.equal((await request('/admin/operations',{cookie})).status,200);
-    process.env.STAFF_MFA_REQUIRED='true';
-    assert.equal((await request('/admin/operations',{cookie})).status,302);
-  }finally{if(previous===undefined)delete process.env.STAFF_MFA_REQUIRED;else process.env.STAFF_MFA_REQUIRED=previous;}
+test('office password sign-in always asks for an email code and offers recovery',async()=>{
+  assert.match(await (await request('/login')).text(),/Forgot password/);
+  const start=await request('/login',{method:'POST',form:{email:'admin@sr-ca.example',password,next:'/admin'}});
+  assert.match(await start.text(),/Email code/);
+  assert.equal((await request('/admin',{cookie:start.headers.get('set-cookie').split(';')[0]})).status,302);
+  assert.equal((await request('/login',{method:'POST',form:{email:'admin@sr-ca.example',password:'incorrect'}})).status,401);
+  await db.query('DELETE FROM staff_email_challenge WHERE staff_id=$1',[admin.id]);
 });
-test('administrators can issue individual review logins and the retired annotation endpoints are unavailable',async()=>{
-  const path='/admin/operations/team-access';
-  const form={first:'Team',last:'Review',email:'reviewer@srca.example',role:'field'};
-  assert.equal((await request(path,{method:'POST',cookie:viewer.cookie,form})).status,403);
-  assert.equal((await request(path,{method:'POST',cookie:admin.cookie,form:{...form,role:'admin'}})).status,400);
-  const created=await request(path,{method:'POST',cookie:admin.cookie,form});
-  assert.equal(created.status,200);assert.match(created.headers.get('cache-control'),/no-store/);
-  const issued=(await created.text()).match(/class="secret">([^<]+)/)[1];
-  const {rows:[u]}=await db.query('SELECT password_hash FROM staff WHERE email=$1',[form.email]);
-  assert.ok(await bcrypt.compare(issued,u.password_hash));
-  assert.equal((await request(path,{method:'POST',cookie:admin.cookie,form})).status,409);
+test('team access invites a viewer, consumes a link once, and recovers the password',async()=>{
+  const path='/admin/operations/team-access', address='invitee@srca.example';
+  const form={first:'Team',last:'Review',email:address,role:'viewer'};
+  const post=(url,form,cookie)=>request(url,{method:'POST',form,cookie});
+  assert.equal((await post(path,form,viewer.cookie)).status,403);
+  assert.equal((await post(path,{...form,role:'admin'},admin.cookie)).status,400);
+  assert.equal((await post(path,form,admin.cookie)).status,303);
+  assert.equal((await post(path,form,admin.cookie)).status,409);
+  const {rows:[u]}=await db.query('SELECT * FROM staff WHERE email=$1',[address]);
+  assert.equal(u.invitation_pending,true);
+  const {mailBody}=require('../lib/staff-access');
+  const key=async(kind)=>{
+    const {rows:[job]}=await db.query('SELECT * FROM mail_outbox WHERE recipient=$1 AND kind=$2 ORDER BY id DESC LIMIT 1',[address,'staff-'+kind]);
+    assert.equal(job.body,'');
+    return new URL((await mailBody(db,job)).split('\n').pop()).searchParams.get('key');
+  };
+  const old=await key('invite');
+  const resend=path+'/'+u.staff_id+'/resend';
+  assert.equal((await post(resend,{},admin.cookie)).status,429);
+  await db.query("UPDATE staff_access_link SET issued_at=now()-interval '5 minutes' WHERE staff_id=$1",[u.staff_id]);
+  assert.equal((await post(resend,{},admin.cookie)).status,303);
+  assert.equal((await request('/login/invite?key='+old)).status,410);
+  const invite=await key('invite');
+  assert.equal((await request('/login/invite?key='+invite)).status,200);
+  assert.equal((await post('/login/invite',{key:invite,password,pin:testPin})).status,200);
+  assert.equal((await post('/login/invite',{key:invite,password,pin:testPin})).status,410);
+  const f=await request('/login/field',{method:'POST',body:{email:address,pin:testPin}});
+  assert.equal((await f.json()).step,'email');
+  const verify=await request('/login/verify',{method:'POST',body:{code:lastCode},cookie:f.headers.get('set-cookie').split(';')[0]});
+  const session=verify.headers.get('set-cookie').split(';')[0];
+  assert.equal((await request('/api/field/context',{cookie:session})).status,200);
+  assert.equal((await request('/admin/crm',{cookie:session})).status,403);
+  const unknown=await post('/login/forgot',{email:'unknown@srca.example'});
+  assert.equal(await unknown.text(),await (await post('/login/forgot',{email:address})).text());
+  const reset=await key('reset');
+  assert.equal((await post('/login/invite',{key:reset,password,pin:testPin})).status,410);
+  const replacement='a different office passphrase';
+  assert.equal((await post('/login/reset',{key:reset,password:replacement})).status,200);
+  assert.equal((await post('/login/reset',{key:reset,password})).status,410);
+  assert.equal((await request('/api/field/context',{cookie:session})).status,401);
+  assert.equal((await post('/login',{email:address,password})).status,401);
+  assert.match(await (await post('/login',{email:address,password:replacement})).text(),/Email code/);
   assert.equal((await request('/admin/annotations',{cookie:admin.cookie})).status,404);
-  assert.equal((await request('/admin/annotations',{method:'POST',cookie:admin.cookie,form:{note:'Test'}})).status,404);
+});
+test('field officers can use assigned or generated passcodes and follow the administrator email policy',async()=>{
+  const path='/admin/operations/team-access';
+  const post=(url,form,cookie=admin.cookie)=>request(url,{method:'POST',form,cookie});
+  const address='assigned-officer@srca.example';
+  const details={first:'Field',last:'Tester',role:'field',email:address,pin:testPin};
+  assert.equal((await post(path,details)).status,303);
+  const generated=await post(path,{...details,email:'second-officer@srca.example',pin:''});
+  assert.match(await generated.text(),/class="secret">[0-9]{8}</);
+  const signin=()=>request('/login/field',{method:'POST',body:{email:address,pin:testPin}});
+  let start=await signin();
+  assert.equal((await start.json()).destination,'/field');
+  const cookie=start.headers.get('set-cookie').split(';')[0];
+  let ctx=await (await request('/api/field/context',{cookie})).json();
+  assert.equal(ctx.staff.requireEmail,false);
+  assert.equal((await request('/admin',{cookie})).status,403);
+  const policy='/admin/operations/field-verification';
+  assert.equal((await post(policy,{requireEmail:'on'},viewer.cookie)).status,403);
+  assert.equal((await post(policy,{requireEmail:'on'})).status,303);
+  assert.equal((await request('/api/field/context',{cookie})).status,401);
+  start=await signin();
+  assert.equal((await start.json()).step,'email');
+  const passed=await request('/login/verify',{method:'POST',cookie:start.headers.get('set-cookie').split(';')[0],body:{code:lastCode}});
+  const verified=passed.headers.get('set-cookie').split(';')[0];
+  assert.equal((await passed.json()).destination,'/field');
+  ctx=await (await request('/api/field/context',{cookie:verified})).json();
+  assert.ok(ctx.staff.requireEmail && ctx.staff.offlineUntil>Date.now());
+  assert.equal((await post(path+'/'+ctx.staff.id+'/field',{verification:'off',pin:'93485670'})).status,303);
+  assert.equal((await request('/api/field/context',{cookie:verified})).status,401);
+  assert.equal((await signin()).status,401);
+  const changed=await request('/login/field',{method:'POST',body:{email:address,pin:'93485670'}});
+  assert.equal((await changed.json()).destination,'/field');
+  assert.equal((await post(policy,{})).status,303);
 });
 test('triage keeps private messages local and gives uncertain cases to staff',async()=>{
   const {signals,reviewSuggestion}=require('../lib/assistant');
@@ -469,7 +526,6 @@ test('email two-step sign-in covers roles, cooldown, expiry, guessing limit, rep
   const staff=await account('editor');
   let code;
   mail.send=async(recipient,subject,body)=>{assert.match(recipient,/@sr-ca.example$/);code=body.match(/\b\d{6}\b/)[0];};
-  process.env.STAFF_VERIFICATION_METHOD='email';
   try{
     for(const [role,person] of [['editor',staff],['field',field],['admin',admin],['viewer',viewer]]){
       const r=await request('/login',{method:'POST',form:{email:role+'@sr-ca.example',password,next:'/admin'}});
@@ -493,7 +549,7 @@ test('email two-step sign-in covers roles, cooldown, expiry, guessing limit, rep
     mail.send=async()=>{throw Error('test outage');};
     await assert.rejects(challenge.issue(field.id,'outage'),{status:503});
     assert.equal((await db.query('SELECT 1 FROM staff_email_challenge WHERE staff_id=$1',[field.id])).rowCount,0);
-  }finally{mail.send=previous;delete process.env.STAFF_VERIFICATION_METHOD;}
+  }finally{mail.send=previous;}
 });
 test('mentoring, verified email changes, repeat opt-in and triage corrections reach staff',async()=>{
   const ids=(await db.query("SELECT (SELECT pillar_id FROM pillar LIMIT 1) AS pillar,(SELECT support_type_id FROM support_type WHERE support_type_name='Mentoring') AS support")).rows[0];

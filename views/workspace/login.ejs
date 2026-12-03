@@ -3,4 +3,31 @@
 <main class="signin" id="main"><div class="signin-card">
 <div class="signin-art"><img src="/assets/honiara-team.webp" alt="SRCA team members in Honiara"><p>Honiara office <span>Solomon Islands</span></p></div>
 <div class="signin-form"><a href="/" aria-label="SRCA public website"><img src="/assets/srca-logo-full-color.svg" alt="Solomon Rise &amp; Care" width="150" height="48"></a>
-<h1><%=title%></h1><% if(step==='password'){ %><p>Sign in with your staff email and password.<% if(mfaRequired){ %> <%=emailMode?'We’ll email you a sign-in code.':'You’ll enter your authenticator code next.'%><% } %></p><% if(typeof loginError!=='undefined'){ %><p role="alert" class="form-error"><%=loginError%></p><% } %><form method="post" action="/login"><input type="hidden" name="next" value="<%=destination%>"><label>Email<input required type="email" name="email" value="<%=typeof address==='string'?address:''%>" autocomplete="username"></label><label>Password<input required type="password" name="password" autocomplete="current-password"></label><button><%=mfaRequired?'Continue':'Sign in'%></button><% if(emailMode){ %><button class="secondary" name="method" value="authenticator">Use enrolled authenticator</button><% } %></form><% }else if(step==='email'){ %><% if(typeof loginError!=='undefined'){ %><p role="alert" class="form-error"><%=loginError%></p><% } %><form method="post" action="/login/verify"><label>Email code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus></label><button>Verify and sign in</button></form><form method="post" action="/login/resend"><button class="secondary">Send a new code</button></form><% }else{ %><% if(secret){ %><p>Add a time-based account named SRCA to your authenticator using this setup key.</p><code class="secret"><%=secret%></code><% } %><form method="post" action="/login/verify"><label>Six-digit authenticator code<input required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" name="code"></label><button>Verify &amp; sign in</button></form><% } %><a class="text-link" href="/">← Public website</a></div></div></main></body></html>
+<h1><%=title%></h1>
+<% if(typeof error==='string'){ %><p role="alert" class="form-error"><%=error%></p><% } %>
+<% if(step==='password'){ %>
+  <p>Enter your password. We’ll email you a six-digit sign-in code.</p>
+  <form method="post" action="/login"><input type="hidden" name="next" value="<%=next%>">
+    <label>Email<input required type="email" name="email" value="<%=typeof address==='string'?address:''%>" autocomplete="username"></label>
+    <label>Password<input required type="password" name="password" autocomplete="current-password"></label>
+    <button>Continue</button>
+  </form><a class="text-link" href="/login/forgot">Forgot password?</a>
+  <a class="text-link" href="/field">Sign in with a field passcode</a>
+<% }else if(step==='email'){ %>
+  <p>Enter the six-digit code we emailed you. It expires in 10 minutes.</p>
+  <form method="post" action="/login/verify"><label>Email code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus></label><button>Verify and sign in</button></form>
+  <form method="post" action="/login/resend"><button class="secondary">Send a new code</button></form>
+<% }else if(step==='forgot'){ %>
+  <form method="post" action="/login/forgot"><label>Staff email<input type="email" name="email" autocomplete="email" required></label><button>Email reset link</button></form>
+<% }else if(step==='requested'){ %>
+  <p>If that address belongs to an active office account, a password reset link is on its way. It expires in 30 minutes.</p>
+<% }else if(['invite','reset','device'].includes(step)){ %>
+  <form method="post" action="/login/<%=step%>">
+    <% if(step==='device' && changing){ %><label>Current office password<input type="password" name="password" autocomplete="current-password" required></label><% } %>
+    <% if(step!=='device'){ %><input type="hidden" name="key" value="<%=key%>"><label>New staff password<input type="password" name="password" autocomplete="new-password" minlength="14" required></label><small>Use at least 14 characters.</small><% } %>
+    <% if(step!=='reset'){ %><label>Field device passcode<input type="password" name="pin" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{8}" maxlength="8" required></label><small>Choose eight digits for signing in to the field notebook.</small><% } %>
+    <button><%=step==='invite'?'Accept invitation':step==='reset'?'Save password':'Save passcode'%></button>
+  </form>
+<% }else if(step==='ready'){ %><p>Sign in with your staff email and password.</p><% } %>
+<% if(step!=='password'){ %><a class="text-link" href="/login">Staff sign-in</a><% } %>
+<a class="text-link" href="/">← Public website</a></div></div></main></body></html>

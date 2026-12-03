@@ -11,7 +11,7 @@
     <% }) %>
   </nav>
   <div class="rail-foot">
-    <% if(user.role!=='viewer'){ %><a class="rail-link" href="/field"><%- include('icon',{name:'notebook'}) %> Field notebook</a><% } %>
+    <a class="rail-link" href="/field"><%- include('icon',{name:'notebook'}) %> Field notebook</a>
     <a class="rail-link" href="/"><%- include('icon',{name:'external'}) %> Public website</a>
     <div class="rail-user"><span class="avatar"><%=user.name.trim().slice(0,1)%></span><div><strong><%=user.name%></strong><small><%=office.titles[user.role]%></small></div>
       <form method="post" action="/logout" data-logout><button title="Sign out" aria-label="Sign out"><%- include('icon',{name:'logout'}) %></button></form>
