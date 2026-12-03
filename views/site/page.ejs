@@ -18,7 +18,10 @@ const featured=program?features[slug]:null; %>
 <%- include('content-sections') %>
 <%- include('work-programs') %>
 <% if(slug==='water'){ %><div id="home-repair"><%- include('repair') %></div><% } %>
-<section class="frame program-proof"><div><h2><%=metricDates[programs.indexOf(program)]?metrics[programs.indexOf(program)].toLocaleString('en-US')+' '+program.metric.toLowerCase():(program.slug==='jobs'?'About ':'')+program.historical.toLocaleString('en-US')+' '+program.stat.replace(' (approx.)','').toLowerCase()%></h2><p><%=metricDates[programs.indexOf(program)]?'Approved field reports through '+metricDates[programs.indexOf(program)]:'Reported by SRCA’s founders in November 2026.'%></p></div><a class="text-cta" href="/impact<%=hasPublishedReports?'#records':'#founders-report'%>"><%=hasPublishedReports?'View published reports':'View the founders’ results'%></a></section>
+<% const result=results[slug]; %>
+<section class="frame program-proof"><div><h2><%=result.value==null?result.label:result.value.toLocaleString('en-US')+' '+result.label.toLowerCase()%></h2>
+<p><%=result.date?'Approved reports through '+result.date:'Awaiting a reported count.'%><% if(includesDemo){ %> · Includes demonstration records<% } %></p></div>
+<a class="text-cta" href="/impact#program-results">See program results</a></section>
 <% } %>
 
 <% if(slug==='impact'||slug==='accountability'){ %>
@@ -37,7 +40,7 @@ const featured=program?features[slug]:null; %>
 <% if(slug==='about'){ %><%- include('v-founders') %><%- include('v-cards') %><%- include('content-sections') %><% if(partners.length){ %><section class="frame field-reports"><h2>Our partners</h2><% partners.forEach(p=>{ %><p><% if(p.website){ %><a href="<%=p.website%>"><%=p.title%></a><% }else{ %><%=p.title%><% } %></p><% }) %></section><% } } %>
 <% if(slug==='businesses'){ %><%- include('content-sections') %><% if(businesses.length){ %><section class="frame field-reports"><h2>Enterprise profiles</h2><% businesses.forEach(b=>{ %><article><h3><a href="/businesses/<%=b.business_id%>"><%=b.business_name%></a></h3><p><%=b.province%> · Since <%=b.start_date.getFullYear()%></p><p><%=b.description%></p></article><% }) %></section><% } } %>
 <% if(slug==='university'){ %><section class="frame field-reports"><div class="spread-heading"><h2>Open projects</h2><a class="text-cta" href="/contact?type=University&amp;from=university">Introduce your team</a></div><p>When reviewing a proposal, we look at what the community needs and what the student team can deliver. We agree on milestones with the teams we select.</p><% if(!calls.length){ %><p>There are no open projects right now. You can still propose one.</p><% } calls.forEach(c=>{ %><article><h3><%=c.title%></h3><p><%=c.body%></p><a class="button" href="/contact?type=University&amp;from=university&amp;call=<%=c.id%>">Apply with your team</a></article><% }) %></section><% } %>
-<% if(slug==='privacy'){ %><section class="frame field-reports"><h2>Your choices</h2><p>If a photo shows you or a child in your care, you can ask our Honiara office to take it down. The office also handles requests to withdraw a story. Staff keep contact details and payment receipts private.</p><a href="mailto:solomonriseandcare@gmail.com">Email the office about your information</a></section><% } %>
+<% if(slug==='privacy'){ %><section class="frame field-reports"><h2>Your choices</h2><p>If a photo shows you or a child in your care, you can ask our Honiara office to take it down. The office also handles requests to withdraw a story. Staff keep contact details and payment receipts private.</p><a href="mailto:solomonriseandcare@gmail.com">Email the office about your information</a><h2>Ask SR&amp;C</h2><p>The guide sends your question to Amazon Bedrock in Sydney to find relevant public information. Please leave out personal details. Closing the browser tab clears the conversation.</p></section><% } %>
 <% if(slug==='home' && video){ %>
 <section class="frame field-reports" aria-label="SRCA video"><a class="button" data-video-player="<%=video.player%>" href="<%=video.watch%>">Watch SRCA’s video</a></section>
 <% } %>

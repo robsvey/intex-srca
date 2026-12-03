@@ -5,6 +5,12 @@
 This guide covers the December 3 release with database migrations 007 and 008. It includes staff email verification, revised office and field workflows, and the brand kit. See the [decision-by-decision rehearsal record](DECEMBER_3_ACCEPTANCE.md) for tested behavior and external checks.
 
 
+### Public guide and results
+
+Visitors can open **Ask SR&C** on donor pages, ask about the founders or programs, and follow the source links. **Export site** downloads the public pages as a single HTML reading copy. The November founders’ report is a separate historical PDF. Staff records and receipt images are private.
+
+Students and water users come from recorded headcounts. The office publishes these during field review. A missing count appears as a dash when no reports supply a value. The site labels totals that include the classroom seed records.
+
 ## Start here
 
 | Where | Who uses it | First task |
@@ -33,7 +39,7 @@ This guide covers the December 3 release with database migrations 007 and 008. I
 | Update contact information | Open an inquiry and expand **Edit contact information**. Change the name, phone, organization, job title or location and save. If someone else saved first, reopen and review their changes. | The same contact shows the correction on other inquiries. For a new email, use **Change primary email**. It takes effect after the recipient confirms. Changed details on a repeat inquiry appear for review. Staff can correct routing in **Triage suggestion**. |
 | Review field work | Open **Field review**. For an incomplete report, return one question. Inspect the evidence, classify school purchases and confirm relevant payment details. For duplicate projects or conflicting visits, compare both versions before choosing. | The record is filed internally or approved for public use as appropriate. Only an eligible complete record cleared for public use contributes to donor-facing measures. |
 | Withdraw a photo or story | Open **Consent**, locate the item, inspect the permission and select the withdrawal action. Check the donor page and public image link in a separate browser. | The item disappears from the public site. Internal evidence can still be retained. Escalate requests about copies already distributed outside the site to the office. |
-| Prepare a donor update | In **Operations**, choose the reporting dates and prepare the update. Follow source links, review the figures, edit the wording and print the approved draft. | A person has checked every figure. Paid school-fee records count payments. They do not establish how many distinct children received help. |
+| Prepare a donor update | In **Operations**, choose the reporting dates and prepare the update. Follow source links, review the figures, edit the wording and print the approved draft. | A person has checked every figure. The office payment count tracks receipts. Donor pages sum the student headcounts on published school-fee payments. Repeat payments can include the same student. |
 | Export the CRM | An admin opens **Inquiries** and selects the CSV export. Store the file in the office’s approved private location. | The CSV contains the full CRM even if a filter was selected. The audit log records the export. |
 | Handle a university project | In **University**, publish a verified call, review an application and score community fit, feasibility and impact from 0 to 100 and save the decision. The overall score is their average. Share the approved team’s private reporting link. Schedule the milestone name, due date and budget. Request changes or accept its report. An admin approves the release and then records the completed payment and reference. Use **Close applications** when a call ends. | The team has a recorded decision and the office can trace each reported disbursement. Payment itself takes place through the office’s financial process. |
 

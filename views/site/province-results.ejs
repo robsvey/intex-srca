@@ -1,9 +1,9 @@
 <section class="frame province-results" id="province-results"><h2>Results by province</h2>
-  <p>These totals come from field reports the office has approved for publication. A school-fee payment counts once, even when the same student receives support again.</p>
+  <p>These totals come from field reports the office has approved for publication. Student totals add the recorded headcounts on school-fee payments.<% if(includesDemo){ %> Includes classroom demonstration records.<% } %></p>
   <div class="province-grid"><% for(const row of footprint){ %>
     <a href="/impact?province=<%=encodeURIComponent(row.name)%>#records"><h3><%=row.name%></h3>
       <span><%=row.count%> published <%=row.count===1?'report':'reports'%> · through <%=row.latest%></span>
-      <dl><% ['School-fee payments','Water installations','Employees in latest business reports'].forEach((label,i)=>{ if(row.totals[i]!==null){ %><div><dt><%=label%></dt><dd><%=row.totals[i]%></dd></div><% } }) %></dl>
+      <dl><% ['Students covered by school-fee payments','Water installations','Employees in latest business reports'].forEach((label,i)=>{ if(row.totals[i]!==null){ %><div><dt><%=label%></dt><dd><%=row.totals[i]%></dd></div><% } }) %></dl>
     </a>
   <% } %></div>
 </section>

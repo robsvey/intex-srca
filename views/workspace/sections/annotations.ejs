@@ -1,6 +1,0 @@
-<section class="surface"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'annotations'}) %></span><h2>Team feedback</h2></div>
-<%- include('../tabs',{label:'Filter feedback',base:'/admin/annotations',items:[['All notes',''],['Open','open'],['Resolved','resolved']]}) %>
-<% if(!rows.length){ %><div class="empty"><strong><%=queue?'No '+queue+' notes':'No team annotations yet'%></strong><p>Choose “Annotate this page” on any workspace screen to leave feedback.</p></div><% } %>
-<% rows.forEach(a=>{ %><article class="feedback-row"><span class="avatar"><%=a.first_name.slice(0,1)%></span><div><div class="row-heading"><strong><%=a.first_name%></strong><small><%=office.day.format(a.created_at)%></small><%- include('../pill',{label:a.resolved?'Resolved':'Open'}) %></div><p class="prose"><%=a.note%></p><a class="text-link" href="<%=a.pathname%>"><%=a.pathname%> ↗</a><% if(a.element_label){ %><small class="element-note"><%=a.element_label%></small><% } %></div>
-<% if(edit&&!a.resolved){ %><form method="post" action="/admin/annotations/<%=a.id%>/resolve"><button class="secondary">Resolve</button></form><% } %>
-</article><% }) %></section>

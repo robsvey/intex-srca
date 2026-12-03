@@ -5,7 +5,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#163f35"><title>Field notebook | Solomon Rise &amp; Care</title>
 <link rel="icon" href="/assets/srca-logo-icon-color.svg"><link rel="manifest" href="/field/manifest.webmanifest"><link rel="stylesheet" href="/css/field.css?v=7">
-<script type="module" src="/js/field-notebook.js?v=8"></script><script src="/js/session.js" defer></script><link rel="stylesheet" href="/css/controls.css"></head><body<% if(isPractice){ %> data-practice<% } %>>
+<script type="module" src="/js/field-notebook.js?v=9"></script><script src="/js/session.js" defer></script><link rel="stylesheet" href="/css/controls.css"></head><body<% if(isPractice){ %> data-practice<% } %>>
 <%- include('field-icons') %><a class="skip" href="#main" data-pijin="Go long buk">Skip to content</a>
 <header class="field-bar"><div class="bar-inner">
   <img src="/assets/srca-logo-full-white.svg" width="133" height="43" alt="Solomon Rise &amp; Care">
@@ -80,7 +80,6 @@
   <section id="queue" class="sheet" hidden><div class="list-head"><h2 tabindex="-1" data-pijin="Long fon">On phone</h2><button type="button" class="outline" id="sync"><%-icon('sync')%><span data-pijin="Sendem nao">Sync now</span></button></div>
     <p id="queue-status" role="status"></p><ul id="local-list" class="visit-list"></ul></section>
   <section id="sent" class="sheet" hidden><h2 tabindex="-1" data-pijin="Send finis">Sent visits</h2><p id="history-status" role="status"></p><ul id="history" class="visit-list"></ul></section>
-  <% if(user){ %><div class="feedback"><%- include('../partials/annotation',{fieldPage:true}) %></div><% } %>
 </main>
 <dialog id="permission" aria-labelledby="permission-title"><h2 id="permission-title" data-pijin="Pamis fo serem">Permission to share</h2>
   <img id="consent-preview" alt="" hidden><p id="consent-scope"></p><blockquote id="consent-story" hidden></blockquote><p id="signed-list"></p>

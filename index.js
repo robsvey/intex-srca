@@ -43,6 +43,7 @@ app.use(auth.router);
 app.use(require('./lib/directory').router);
 app.use(require('./lib/relationships').router);
 app.use(require('./lib/profile-editor'));
+app.use(require('./routes/donor-guide'));
 app.use(require('./routes/public'));
 app.use(require('./routes/field'));
 app.use(require('./routes/admin'));

@@ -23,7 +23,7 @@
   <summary><span class="tile-icon"><%- include('../icon',{name:'people'}) %></span><span><strong>Team access</strong><small>Create an individual sign-in for a teammate.</small></span></summary>
   <form class="inset" method="post" action="/admin/operations/team-access"><div class="pair"><label>First name<input name="first" maxlength="50" required></label><label>Last name<input name="last" maxlength="50" required></label></div>
     <div class="pair"><label>Email address<input type="email" name="email" maxlength="255" required></label>
-    <label>Access level<select name="role"><option value="viewer">Office viewer · read and annotate</option><option value="editor">Editor · edit and use both workspaces</option><option value="field">Field officer · use the notebook</option></select></label></div>
+    <label>Access level<select name="role"><option value="viewer">Office viewer · read only</option><option value="editor">Editor · edit and use both workspaces</option><option value="field">Field officer · use the notebook</option></select></label></div>
     <button>Create individual sign-in</button>
   </form></details><% } %>
 <section class="surface"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'log'}) %></span><h2>Recent audit activity</h2><small class="push">Honiara time</small></div>

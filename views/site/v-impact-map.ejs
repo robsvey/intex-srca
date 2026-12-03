@@ -1,6 +1,6 @@
 <%# Impact map (v12): photo + number pins from approved field reports. Hover, focus or tap a pin for that province's results.
     Numbers come only from published reports (provinceResults). The Honiara office pin uses the office team photo. %>
-<% const totalsLabel=['school-fee payments','water stations installed','people employed (latest business reports)'];
+<% const totalsLabel=['students covered by school-fee payments','water stations installed','people employed (latest business reports)'];
 const provincePhoto={Malaita:'malaita'};
 // Nudge crowded pins apart on the map (Honiara office, Guadalcanal and Central sit close together).
 const nudge={Guadalcanal:[505,372],Central:[468,272]}; %>
@@ -20,7 +20,7 @@ const nudge={Guadalcanal:[505,372],Central:[468,272]}; %>
       <% }else{ %>
         <p class="v-impact-hint">Pins appear here as the Honiara office approves field reports from each province.</p>
       <% } %>
-      <div class="v5-actions" style="justify-content:flex-start"><a class="button donate" href="/contact?type=Donor&amp;from=impact">Donate</a><a class="v5-ghost" href="<%=hasPublishedReports?'#records':'#founders-report'%>"><%=hasPublishedReports?'Read field reports':'See the founders’ results'%></a></div>
+      <div class="v5-actions" style="justify-content:flex-start"><a class="button donate" href="/contact?type=Donor&amp;from=impact">Donate</a><a class="v5-ghost" href="<%=hasPublishedReports?'#records':'#program-results'%>"><%=hasPublishedReports?'Read field reports':'See program results'%></a></div>
       <% } %>
     </div>
     <div class="v-impact-map">

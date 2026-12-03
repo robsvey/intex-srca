@@ -1,14 +1,10 @@
-<section class="frame donor-report" id="founders-report" aria-labelledby="founders-title">
+<section class="frame donor-report" id="program-results" aria-labelledby="results-title">
   <% if(!hasPublishedReports){ %><span id="records"></span><% } %>
-  <div class="report-heading">
-    <div><p class="report-date">November 2026 · Solomon Islands</p><h2 id="founders-title">Founders’ program results</h2></div>
-    <a class="report-download" download href="/reports/november-2026-program-results.pdf"><span aria-hidden="true">↓</span> Download results <small>PDF · 1 page</small></a>
-  </div>
+  <h2 id="results-title">Results from published field reports</h2>
   <dl class="report-figures">
-    <div><dt>Children supported with school fees</dt><dd>977</dd></div>
-    <div><dt>Water and sanitation stations built</dt><dd>105</dd></div>
-    <div><dt>People served by those stations</dt><dd>450+</dd></div>
-    <div><dt>Local employees</dt><dd>110</dd></div>
+    <% for(const result of Object.values(results)){ %><div><dt><%=result.label%><br><small><%=result.date?'Through '+result.date:'Awaiting a reported count'%></small></dt>
+      <dd><%=result.value?.toLocaleString('en-US')??'—'%></dd></div><% } %>
   </dl>
-  <p class="source-note">The founders reported these figures for the association as a whole. They also reported food support for 65 widows and single mothers.</p>
+  <p class="source-note"><% if(includesDemo){ %>These totals include classroom demonstration records. <% } %>Student totals add the headcounts on school-fee payments. A student can appear on more than one payment. Totals include only recorded counts.</p>
+  <a id="founders-report" class="report-download" download href="/reports/november-2026-program-results.pdf">Download the founders’ November 2026 report (PDF)</a>
 </section>

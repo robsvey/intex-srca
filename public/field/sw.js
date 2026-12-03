@@ -1,6 +1,6 @@
-const version='srca-field-offline-v9';
+const version='srca-field-offline-v10';
 const notebook='/field/offline';
-const shell=[notebook,'/css/controls.css','/css/field.css?v=7','/js/field-notebook.js?v=8','/js/field-storage.js?v=6','/js/field-photos.js?v=7','/js/session.js','/field/manifest.webmanifest','/assets/srca-logo-full-white.svg','/assets/srca-logo-icon-color.svg'];
+const shell=[notebook,'/css/controls.css','/css/field.css?v=7','/js/field-notebook.js?v=9','/js/field-storage.js?v=6','/js/field-photos.js?v=7','/js/session.js','/field/manifest.webmanifest','/assets/srca-logo-full-white.svg','/assets/srca-logo-icon-color.svg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(version).then(cache=>cache.addAll(shell)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('srca-field-')&&k!==version).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 

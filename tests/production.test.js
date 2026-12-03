@@ -59,7 +59,7 @@ test('public pages render, classroom field data stays private, sensitive routes 
   for(const path of ['/admin','/field'])assert.equal((await request(path)).status,302);
   assert.equal((await request('/db-check')).status,404);
   assert.equal((await request('/admin',{cookie:field.cookie})).status,403);
-  for(const path of ['/admin','/admin/crm','/admin/field','/admin/content','/admin/consent','/admin/university','/admin/operations','/admin/annotations']){
+  for(const path of ['/admin','/admin/crm','/admin/field','/admin/content','/admin/consent','/admin/university','/admin/operations']){
     assert.equal((await request(path,{cookie:admin.cookie})).status,200,path);
   }
   assert.equal((await request('/admin/export/crm',{cookie:viewer.cookie})).status,403);
@@ -72,15 +72,15 @@ test('team review accepts a valid staff password and re-enabling MFA closes pass
     assert.equal((await signIn('admin','incorrect','/admin')).status,401);
     const officer=await signIn('field',password,'/admin');
     assert.equal(officer.headers.get('location'),'/field');
-    const staff=await signIn('admin',password,'/admin/annotations');
-    assert.equal(staff.status,303);assert.equal(staff.headers.get('location'),'/admin/annotations');
+    const staff=await signIn('admin',password,'/admin/operations');
+    assert.equal(staff.status,303);assert.equal(staff.headers.get('location'),'/admin/operations');
     const cookie=staff.headers.get('set-cookie').split(';')[0];
-    assert.equal((await request('/admin/annotations',{cookie})).status,200);
+    assert.equal((await request('/admin/operations',{cookie})).status,200);
     process.env.STAFF_MFA_REQUIRED='true';
-    assert.equal((await request('/admin/annotations',{cookie})).status,302);
+    assert.equal((await request('/admin/operations',{cookie})).status,302);
   }finally{if(previous===undefined)delete process.env.STAFF_MFA_REQUIRED;else process.env.STAFF_MFA_REQUIRED=previous;}
 });
-test('administrators can issue individual review logins and field officers can annotate the notebook',async()=>{
+test('administrators can issue individual review logins and the retired annotation endpoints are unavailable',async()=>{
   const path='/admin/operations/team-access';
   const form={first:'Team',last:'Review',email:'reviewer@srca.example',role:'field'};
   assert.equal((await request(path,{method:'POST',cookie:viewer.cookie,form})).status,403);
@@ -91,10 +91,8 @@ test('administrators can issue individual review logins and field officers can a
   const {rows:[u]}=await db.query('SELECT password_hash FROM staff WHERE email=$1',[form.email]);
   assert.ok(await bcrypt.compare(issued,u.password_hash));
   assert.equal((await request(path,{method:'POST',cookie:admin.cookie,form})).status,409);
-  const note={path:'/field',element:'Queue',note:'Show when the last sync finished.'};
-  assert.equal((await request('/admin/annotations',{method:'POST',cookie:field.cookie,form:note})).status,303);
-  assert.equal((await request('/admin/annotations',{method:'POST',cookie:field.cookie,form:{...note,path:'/admin'}})).status,403);
-  assert.equal((await request('/admin/annotations',{cookie:field.cookie})).status,403);
+  assert.equal((await request('/admin/annotations',{cookie:admin.cookie})).status,404);
+  assert.equal((await request('/admin/annotations',{method:'POST',cookie:admin.cookie,form:{note:'Test'}})).status,404);
 });
 test('triage keeps private messages local and gives uncertain cases to staff',async()=>{
   const {signals,reviewSuggestion}=require('../lib/assistant');
@@ -200,14 +198,12 @@ test('ten visits with photos survive replay and publish only with separate revie
   assert.equal((await request('/admin/media/'+photo,{cookie:admin.cookie})).status,404);
   assert.equal((await request('/media/'+photo)).status,404);
 });
-test('CMS publication and staff annotations persist across sessions',async()=>{
+test('CMS publication persists across sessions',async()=>{
   assert.equal((await request('/admin/content',{method:'POST',cookie:admin.cookie,form:{slug:'about',title:'A new headline',body:'Approved editorial copy.'}})).status,303);
   const {rows:[draft]}=await db.query('SELECT page_version_id id FROM page_version ORDER BY page_version_id DESC LIMIT 1');
   assert.doesNotMatch(await (await request('/about')).text(),/A new headline/);
   assert.equal((await request('/admin/content/'+draft.id+'/publish',{method:'POST',cookie:admin.cookie,form:{}})).status,303);
   assert.match(await (await request('/about')).text(),/A new headline/);
-  assert.equal((await request('/admin/annotations',{method:'POST',cookie:admin.cookie,form:{path:'/about',element:'Headline',note:'Adjust line break'}})).status,303);
-  assert.match(await (await request('/admin/annotations',{cookie:viewer.cookie})).text(),/Adjust line break/);
 });
 test('page editor previews structured content privately, preserves revisions, and detects stale editors',async()=>{
   const path='/admin/content/water';
@@ -287,6 +283,8 @@ test('field capture files routine work, links offline sites and gates distinct p
   }
   const metrics=async()=>{const r=require('../lib/records');return r.metrics(await r.published());};
   const initial=await metrics();
+  const students=async()=>{const r=require('../lib/records');return r.publicResults(await r.published()).education.value??0;};
+  const beforeStudents=await students();
   const site={id:crypto.randomUUID(),name:'Synthetic local site',village:'Synthetic village'};
   const install=create('installation',{newProject:site});
   const repair=create('water_repair',{newProject:site,note:'Replaced tap'});
@@ -308,7 +306,7 @@ test('field capture files routine work, links offline sites and gates distinct p
   const second=create('installation',{newProject:site});
   assert.equal((await send(second)).status,200);assert.equal((await review(second,{province:'Malaita'})).status,303);
   assert.equal((await metrics())[1],initial[1]+1);
-  const receipt=create('school_payment',{school:'Sample Primary',purchase:'Private purchase note',photos:[{id:crypto.randomUUID(),kind:'paper',data:jpeg}]});
+  const receipt=create('school_payment',{school:'Sample Primary',people:4,purchase:'Private purchase note',photos:[{id:crypto.randomUUID(),kind:'paper',data:jpeg}]});
   assert.equal((await send(receipt)).status,200);
   const first=await row(receipt);
   const history=await request('/api/field/history',{cookie:field.cookie});assert.equal(history.status,200);assert.ok((await history.json()).some(v=>v.client_uuid===receipt.clientId));
@@ -322,6 +320,7 @@ test('field capture files routine work, links offline sites and gates distinct p
   assert.equal((await metrics())[0],initial[0]);
   assert.equal((await review(receipt,{feeClass:'School fee',amount:'100',reference:'S-1'})).status,303);
   assert.equal((await metrics())[0],initial[0]+1);
+  assert.equal(await students(),beforeStudents+4);
   const duplicate=create('school_payment',{...receipt,clientId:crypto.randomUUID(),mutationId:crypto.randomUUID(),family:'Example',photos:[{id:crypto.randomUUID(),kind:'paper',data:jpeg}]});
   assert.equal((await send(duplicate)).status,200);
   assert.equal((await review(duplicate,{feeClass:'School fee',amount:'100',reference:'s-1'})).status,409);
@@ -576,4 +575,39 @@ test('monthly coverage retains unknown, zero, loss and profitable months',async(
   const publicCopy=await (await request('/businesses/'+b.business_id)).text();
   assert.match(publicCopy,/50% of operating costs/);assert.match(publicCopy,/200% of operating costs/);
   assert.doesNotMatch(publicCopy,/NaN|Infinity/);
+});
+
+test('public totals count known student and station headcounts and keep missing counts separate',()=>{
+  const {publicResults,provinceResults}=require('../lib/records');
+  const fee={kind:'school_payment',capture_version:2,fee_class:'School fee',province:'Western',day:'2026-12-01'};
+  const tank={...fee,kind:'installation',project_id:3,station_key:'a'};
+  const rows=[{...fee,people_served:7},{...fee,people_served:null},{...fee,kind:'education_purchase',people_served:4},
+    {...tank,people_served:22},{...tank,day:'2026-10-01',people_served:15}];
+  const totals=publicResults(rows);
+  assert.equal(totals.education.value,7);assert.equal(totals.education.missing,1);
+  assert.equal(totals.water.value,1);assert.equal(totals.reach.value,22);
+  assert.equal(totals.jobs.value,null);assert.equal(provinceResults(rows)[0].totals[0],7);
+  assert.equal(publicResults([{...fee,people_served:0}]).education.value,0);
+});
+
+test('Ask SR&C returns public source links, works during provider outages, and exports a read-only donor site',async()=>{
+  const {answer}=require('../lib/donor-guide');
+  const fromModel=await answer('Tell me more about them',['history'],async()=> '["history"]');
+  assert.equal(fromModel.source,'bedrock');assert.equal(fromModel.links[0].href,'/about');
+  const unknown=await answer('Private staff records',[],async()=> '["private"]');
+  assert.deepEqual(unknown.topics,[]);
+  const query=await request('/api/ask-srca',{method:'POST',body:{question:'What are the latest results?'}});
+  assert.equal(query.status,200);assert.match((await query.json()).answer,/Students covered/);
+  assert.equal((await request('/api/ask-srca',{method:'POST',body:{question:'x'.repeat(401)}})).status,400);
+  const snapshot=await request('/downloads/public-site.html');
+  assert.equal(snapshot.status,200);assert.match(snapshot.headers.get('content-disposition'),/attachment/);
+  const html=await snapshot.text();
+  assert.match(html,/id="page-accountability"/);assert.match(html,/id="page-education"/);
+  assert.match(html,/Results from published field reports/);
+  assert.doesNotMatch(html,/<script|<form|mark-page|\/admin\/crm|Private purchase note|Private example family/);
+  for(const [path,cookie] of [['/',null],['/admin',admin.cookie],['/field',field.cookie]]){
+    const page=await (await request(path,{cookie})).text();
+    assert.doesNotMatch(page,/Annotate this page|js\/annotations.js/);
+    assert.equal(page.includes('id="ask-dialog"'),path==='/');
+  }
 });

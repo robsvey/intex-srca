@@ -3,7 +3,6 @@
   ['New inquiries',counts.inquiries,'/admin/crm?stage=New','crm'],
   ['Awaiting field review',counts.pending,'/admin/field?queue=pending','field'],
   ['Public field records',counts.published,'/admin/field?queue=public','report'],
-  ['Open annotations',counts.notes,'/admin/annotations?queue=open','annotations']
 ].forEach(([label,count,url,icon])=>{ %>
   <a href="<%=url%>"><%- include('../icon',{name:icon}) %><strong><%=count%></strong><span><%=label%> <i aria-hidden="true">↗</i></span></a>
 <% }) %></div></section>

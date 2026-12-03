@@ -455,8 +455,11 @@ function entryLabels() {
   fields.event.replaceChildren(...(actions[kind] || []).map(([v, e, p]) => option(v, t(e, p))));
   if ([...fields.event.options].some((o) => o.value === event)) fields.event.value = event;
   $('#station-field').hidden = kind !== 'installation';
+  $('#people-field span').textContent = kind === 'school_payment'
+    ? t('Students covered by this payment (if known)', 'Haomas studen nao peimen ia kavarem (sapos iu save)')
+    : t('People helped (if known)', 'Haomas pipol kasem help (sapos iu save)');
   $('#people-field').hidden = !(
-    kind === 'visit' ||
+    kind === 'school_payment' || kind === 'visit' ||
     (kind === 'installation' && fields.event.value === 'installation')
   );
   const photoBlock = $('#capture-photos');

@@ -8,6 +8,6 @@
 <a class="skip" href="#main">Skip to content</a>
 <div class="office-layout"><aside class="office-rail"><%- include('nav',{section}) %></aside>
 <div class="office-page">
-<header class="office-top"><div class="crumb"><a href="/admin">Staff workspace</a><span aria-hidden="true">/</span><% if(typeof detail!=='undefined'&&detail){ %><a href="/admin/<%=section%>"><%=office.areas[section]%></a><span aria-hidden="true">/</span><strong><%=detail%></strong><% }else{ %><strong><%=office.areas[section]%></strong><% } %></div><%- include('../partials/annotation') %></header>
+<header class="office-top"><div class="crumb"><a href="/admin">Staff workspace</a><span aria-hidden="true">/</span><% if(typeof detail!=='undefined'&&detail){ %><a href="/admin/<%=section%>"><%=office.areas[section]%></a><span aria-hidden="true">/</span><strong><%=detail%></strong><% }else{ %><strong><%=office.areas[section]%></strong><% } %></div></header>
 <main id="main" tabindex="-1">
 <% if(typeof notice==='string'){ %><p class="save-notice" role="status"><%=notice%></p><% } %>
