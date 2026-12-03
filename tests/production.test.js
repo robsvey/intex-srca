@@ -41,7 +41,7 @@ test('public pages render, classroom field data stays private, sensitive routes 
   for(const path of ['/','/work','/work/education','/work/water','/work/jobs','/about','/impact','/accountability','/businesses','/get-involved','/contact','/university','/privacy','/brand','/field/offline','/health']){
     const response=await request(path);assert.equal(response.status,200,path);assert.doesNotMatch(await response.text(),/Starter page|team review build/i);
   }
-  assert.match(await (await request('/impact')).text(),/No field reports have been cleared/);
+  assert.match(await (await request('/impact')).text(),/We haven’t published any field reports yet/);
   for(const path of ['/admin','/field'])assert.equal((await request(path)).status,302);
   assert.equal((await request('/db-check')).status,404);
   assert.equal((await request('/admin',{cookie:field.cookie})).status,403);
