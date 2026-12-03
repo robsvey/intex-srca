@@ -488,7 +488,7 @@
 .public-site .audience-option:is(:hover,:focus-visible) small{color:#e9f0ea}
 .public-site .giving-context{padding:0;background:transparent;color:var(--ink)}
 .public-site .giving-context :is(h1,.lead,p,a){color:var(--ink)}
-.public-site .giving-context .inquiry-photo{margin:1.5rem 0 0}
+.public-site .giving-context .inquiry-photo{display:block;margin:1.5rem 0 0}
 .public-site .giving-context .inquiry-photo img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px}
 @media(max-width:700px){.public-site .giving-context .inquiry-photo img{max-height:12rem}}
 .public-site:is(.page-impact,.page-accountability) .donor-report{margin-inline:auto;text-align:center;padding-block:clamp(32px,5vw,64px)}
@@ -534,3 +534,8 @@
 @media(prefers-reduced-motion:no-preference){
   .showing-report .report-pin::after { animation:pulse .75s ease-out 1; }
 }
+
+.public-site .report-figures>div{flex-direction:column;align-items:center}
+.public-site .report-figures dd{order:-1}
+.public-site .report-figures small{margin-top:.3rem}
+.public-site #report-list>[id]{scroll-margin-top:5rem}

@@ -447,8 +447,7 @@ textarea {
 .quiet,
 .light,
 .photo-action,
-.file-link,
-.feedback button {
+.file-link {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -642,15 +641,6 @@ canvas {
   margin: 1rem 0 0;
   background: #ffe8db;
   color: #782d1b;
-}
-.feedback {
-  margin-top: 1.3rem;
-  text-align: right;
-}
-.feedback button {
-  background: transparent;
-  border-color: var(--line);
-  color: var(--muted);
 }
 dialog {
   border: 1px solid var(--line);

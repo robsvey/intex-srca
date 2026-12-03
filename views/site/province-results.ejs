@@ -1,5 +1,5 @@
 <section class="frame province-results" id="province-results"><h2>Results by province</h2>
-  <p>These totals come from field reports the office has approved for publication. Student totals add the recorded headcounts on school-fee payments.</p>
+  <p>These totals come from field reports the office has approved for publication. Student totals add the recorded headcounts on school-fee payments.<% if(includesDemo){ %> Includes classroom demonstration records.<% } %></p>
   <div class="province-grid"><% for(const row of footprint){ %>
     <a href="/impact?province=<%=encodeURIComponent(row.name)%>#records"><h3><%=row.name%></h3>
       <span><%=row.count%> published <%=row.count===1?'report':'reports'%> · through <%=row.latest%></span>

@@ -1,9 +1,9 @@
 const express=require('express');
 const {rateLimit}=require('express-rate-limit');
 const sanitize=require('sanitize-html');
-const {wrap,fail}=require('../lib/common');
+const {wrap,fail,db}=require('../lib/common');
 const {paths,labels}=require('../lib/page-content');
-const {pageCopy}=require('../lib/records');
+const {pageCopy,published}=require('../lib/records');
 const renderPage=require('../lib/render-page');
 const {answer}=require('../lib/donor-guide');
 const router=express.Router();
@@ -15,9 +15,7 @@ router.post('/api/ask-srca',limit(20),limit(120,true),wrap(async(req,res)=>{
   res.set('Cache-Control','no-store').json(await answer(question.trim(),previous));
 }));
 const site='https://risesolomons.org';
-async function exportChapter(app,slug){
-  const render=(template,values)=>new Promise((resolve,reject)=>app.render(template,{...values,user:null,cmsPreview:true},(error,html)=>error?reject(error):resolve(html)));
-  const html=await renderPage({query:{}},{render},slug,pageCopy(slug));
+function chapterText(html,path,chaptersByPath){
   const main=html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
   if(!main)throw Error('Missing public page');
   return sanitize(main[1],{
@@ -26,14 +24,30 @@ async function exportChapter(app,slug){
     nonTextTags:['style','script','textarea','form','button','noscript','svg','picture'],
     transformTags:{a:(_,attrs)=>{
       let href;
-      try{href=new URL(attrs.href,site+paths[slug]).href;}catch{}
+      try{
+        const link=new URL(attrs.href,site+path);
+        const local=link.origin===site&&!link.search&&!link.hash&&chaptersByPath.get(link.pathname);
+        href=local?'#page-'+local:link.href;
+      }catch{}
       return {tagName:'a',attribs:href?{href}:{}};
     }}
   });
 }
-router.get('/downloads/public-site.html',limit(5),wrap(async(req,res)=>{
-  const chapters=[];
-  for(const [slug,path] of Object.entries(paths))chapters.push({slug,path,label:labels[slug],body:await exportChapter(req.app,slug)});
+router.get('/downloads/public-site.html',limit(5),limit(40,true),wrap(async(req,res)=>{
+  const [reports,businesses]=await Promise.all([published(),db.query(
+    'SELECT business_id,business_name,description,province,start_date FROM business WHERE published ORDER BY business_name')]);
+  const chapters=Object.entries(paths).map(([slug,path])=>({slug,path,label:labels[slug]}));
+  for(const business of businesses.rows){
+    chapters.push({slug:'business-'+business.business_id,path:'/businesses/'+business.business_id,label:business.business_name,business});
+  }
+  const chaptersByPath=new Map(chapters.map(chapter=>[chapter.path,chapter.slug]));
+  const render=(template,values)=>new Promise((resolve,reject)=>req.app.render(template,{...values,user:null,cmsPreview:true},(error,html)=>error?reject(error):resolve(html)));
+  for(const chapter of chapters){
+    const html=chapter.business?await render('site/business',{publicPage:true,title:chapter.label,business:chapter.business,
+      reports:reports.filter(r=>r.kind==='business_metrics'&&r.business_id===chapter.business.business_id)}):
+      await renderPage({query:{}},{render},chapter.slug,pageCopy(chapter.slug),reports);
+    chapter.body=chapterText(html,chapter.path,chaptersByPath);
+  }
   res.set('Cache-Control','no-store').attachment('Solomon-Rise-and-Care.html').render('site/public-export',{chapters,site,day:new Date().toISOString().slice(0,10)});
 }));
 module.exports=router;

@@ -283,6 +283,8 @@ test('field capture files routine work, links offline sites and gates distinct p
   }
   const metrics=async()=>{const r=require('../lib/records');return r.metrics(await r.published());};
   const initial=await metrics();
+  const students=async()=>{const r=require('../lib/records');return r.publicResults(await r.published()).education.value??0;};
+  const beforeStudents=await students();
   const site={id:crypto.randomUUID(),name:'Synthetic local site',village:'Synthetic village'};
   const install=create('installation',{newProject:site});
   const repair=create('water_repair',{newProject:site,note:'Replaced tap'});
@@ -304,7 +306,7 @@ test('field capture files routine work, links offline sites and gates distinct p
   const second=create('installation',{newProject:site});
   assert.equal((await send(second)).status,200);assert.equal((await review(second,{province:'Malaita'})).status,303);
   assert.equal((await metrics())[1],initial[1]+1);
-  const receipt=create('school_payment',{school:'Sample Primary',purchase:'Private purchase note',photos:[{id:crypto.randomUUID(),kind:'paper',data:jpeg}]});
+  const receipt=create('school_payment',{school:'Sample Primary',people:4,purchase:'Private purchase note',photos:[{id:crypto.randomUUID(),kind:'paper',data:jpeg}]});
   assert.equal((await send(receipt)).status,200);
   const first=await row(receipt);
   const history=await request('/api/field/history',{cookie:field.cookie});assert.equal(history.status,200);assert.ok((await history.json()).some(v=>v.client_uuid===receipt.clientId));
@@ -318,6 +320,7 @@ test('field capture files routine work, links offline sites and gates distinct p
   assert.equal((await metrics())[0],initial[0]);
   assert.equal((await review(receipt,{feeClass:'School fee',amount:'100',reference:'S-1'})).status,303);
   assert.equal((await metrics())[0],initial[0]+1);
+  assert.equal(await students(),beforeStudents+4);
   const duplicate=create('school_payment',{...receipt,clientId:crypto.randomUUID(),mutationId:crypto.randomUUID(),family:'Example',photos:[{id:crypto.randomUUID(),kind:'paper',data:jpeg}]});
   assert.equal((await send(duplicate)).status,200);
   assert.equal((await review(duplicate,{feeClass:'School fee',amount:'100',reference:'s-1'})).status,409);
@@ -572,4 +575,39 @@ test('monthly coverage retains unknown, zero, loss and profitable months',async(
   const publicCopy=await (await request('/businesses/'+b.business_id)).text();
   assert.match(publicCopy,/50% of operating costs/);assert.match(publicCopy,/200% of operating costs/);
   assert.doesNotMatch(publicCopy,/NaN|Infinity/);
+});
+
+test('public totals count known student and station headcounts and keep missing counts separate',()=>{
+  const {publicResults,provinceResults}=require('../lib/records');
+  const fee={kind:'school_payment',capture_version:2,fee_class:'School fee',province:'Western',day:'2026-12-01'};
+  const tank={...fee,kind:'installation',project_id:3,station_key:'a'};
+  const rows=[{...fee,people_served:7},{...fee,people_served:null},{...fee,kind:'education_purchase',people_served:4},
+    {...tank,people_served:22},{...tank,day:'2026-10-01',people_served:15}];
+  const totals=publicResults(rows);
+  assert.equal(totals.education.value,7);assert.equal(totals.education.missing,1);
+  assert.equal(totals.water.value,1);assert.equal(totals.reach.value,22);
+  assert.equal(totals.jobs.value,null);assert.equal(provinceResults(rows)[0].totals[0],7);
+  assert.equal(publicResults([{...fee,people_served:0}]).education.value,0);
+});
+
+test('Ask SR&C returns public source links, works during provider outages, and exports a read-only donor site',async()=>{
+  const {answer}=require('../lib/donor-guide');
+  const fromModel=await answer('Tell me more about them',['history'],async()=> '["history"]');
+  assert.equal(fromModel.source,'bedrock');assert.equal(fromModel.links[0].href,'/about');
+  const unknown=await answer('Private staff records',[],async()=> '["private"]');
+  assert.deepEqual(unknown.topics,[]);
+  const query=await request('/api/ask-srca',{method:'POST',body:{question:'What are the latest results?'}});
+  assert.equal(query.status,200);assert.match((await query.json()).answer,/Students covered/);
+  assert.equal((await request('/api/ask-srca',{method:'POST',body:{question:'x'.repeat(401)}})).status,400);
+  const snapshot=await request('/downloads/public-site.html');
+  assert.equal(snapshot.status,200);assert.match(snapshot.headers.get('content-disposition'),/attachment/);
+  const html=await snapshot.text();
+  assert.match(html,/id="page-accountability"/);assert.match(html,/id="page-education"/);
+  assert.match(html,/Results from published field reports/);
+  assert.doesNotMatch(html,/<script|<form|mark-page|\/admin\/crm|Private purchase note|Private example family/);
+  for(const [path,cookie] of [['/',null],['/admin',admin.cookie],['/field',field.cookie]]){
+    const page=await (await request(path,{cookie})).text();
+    assert.doesNotMatch(page,/Annotate this page|js\/annotations.js/);
+    assert.equal(page.includes('id="ask-dialog"'),path==='/');
+  }
 });

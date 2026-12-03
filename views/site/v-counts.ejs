@@ -5,4 +5,5 @@
         <span><%=result.label%></span><small><a href="/impact#program-results"><%=result.date?'Through '+result.date:'Awaiting a reported count'%></a></small></div>
     <% } %>
   </div>
+  <% if(includesDemo){ %><p class="v6-counts-note">Includes classroom demonstration records.</p><% } %>
 </section>

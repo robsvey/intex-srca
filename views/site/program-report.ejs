@@ -2,10 +2,9 @@
   <% if(!hasPublishedReports){ %><span id="records"></span><% } %>
   <h2 id="results-title">Results from published field reports</h2>
   <dl class="report-figures">
-    <% for(const result of Object.values(results)){ %><div><dt><%=result.label%></dt>
-      <dd><%=result.value?.toLocaleString('en-US')??'—'%></dd>
-      <small><%=result.date?'Through '+result.date:'Awaiting a reported count'%></small></div><% } %>
+    <% for(const result of Object.values(results)){ %><div><dt><%=result.label%><br><small><%=result.date?'Through '+result.date:'Awaiting a reported count'%></small></dt>
+      <dd><%=result.value?.toLocaleString('en-US')??'—'%></dd></div><% } %>
   </dl>
-  <p class="source-note">Student totals add the headcounts on school-fee payments. A student can appear on more than one payment. Totals include only recorded counts.</p>
+  <p class="source-note"><% if(includesDemo){ %>These totals include classroom demonstration records. <% } %>Student totals add the headcounts on school-fee payments. A student can appear on more than one payment. Totals include only recorded counts.</p>
   <a id="founders-report" class="report-download" download href="/reports/november-2026-program-results.pdf">Download the founders’ November 2026 report (PDF)</a>
 </section>
