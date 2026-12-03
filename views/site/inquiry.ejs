@@ -13,7 +13,7 @@ const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:
     <h1 data-form-heading><%=formTitle%></h1>
     <p class="lead" data-role-copy><%=formLead%></p>
     <a class="text-cta inquiry-jump" href="#inquiry-sheet">Start your inquiry ↓</a>
-    <section class="gift-planning" data-gift-context>
+    <section class="gift-planning" data-gift-context <%=givingType?'':'hidden'%>>
       <h2>Plan a gift in USD</h2>
       <p>Choose a starting budget. The office can prepare a proposal around the costs you want to cover.</p>
       <div class="gift-budgets"><% giftBudgets.forEach(({amount,purpose})=>{ %>
@@ -36,7 +36,7 @@ const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:
         <nav class="role-links" aria-label="Inquiry type"><% roleTypes.filter(t=>t!==preselected).forEach(t=>{ %><a href="/contact?<%=new URLSearchParams({type:t,from:sourceSlug}).toString()%>#inquiry-sheet"><%=t%></a><% }) %></nav>
       </noscript>
       <label class="enhanced-role">I’m contacting you as<select name="type"><% roleTypes.forEach(t=>{ %><option value="<%=t%>" data-heading="<%=contactOverride&&t==='Donor'?title:inquiryCopy[t]?.[0]||title%>" data-lead="<%=contactOverride&&t==='Donor'?lead:inquiryCopy[t]?.[1]||lead%>" <%=t===preselected?'selected':''%>><%=t%></option><% }) %></select></label>
-      <fieldset class="choice-field" data-choice-group><legend>Which programs interest you?</legend><p class="choice-hint">Choose one or more.</p><div class="program-choices"><% options.pillars.forEach(o=>{ %><label class="choice-pill program-choice"><input type="checkbox" name="pillar" value="<%=o.id%>" <%=o.name===presetPillar?'checked':''%>><span><strong data-choice-name><%=o.name==='Basic Human Needs'?'Water and housing':o.name%></strong><small><%=({'Education':'School fees, uniforms and books','Basic Human Needs':'Water points and home repairs','Job Creation':'Paid work and practical training'})[o.name]||''%></small></span></label><% }) %></div></fieldset>
+      <fieldset class="choice-field" data-choice-group><legend>Which programs interest you?</legend><p class="choice-hint">Choose one or more.<% if(source==='/'&&preselected==='Donor'){ %> Keep all three to give where it’s needed most.<% } %></p><div class="program-choices"><% options.pillars.forEach(o=>{ %><label class="choice-pill program-choice"><input type="checkbox" name="pillar" value="<%=o.id%>" <%=(o.name===presetPillar||(source==='/'&&preselected==='Donor'))?'checked':''%>><span><strong data-choice-name><%=o.name==='Basic Human Needs'?'Water and housing':o.name%></strong><small><%=({'Education':'School fees, uniforms and books','Basic Human Needs':'Water points and home repairs','Job Creation':'Paid work and practical training'})[o.name]||''%></small></span></label><% }) %></div></fieldset>
       <fieldset class="choice-field" data-choice-group><legend>How would you like to contribute?</legend><div><% options.support.forEach(o=>{ %><label class="choice-pill" <%=donorSupport.includes(o.name)?'':'data-nondonor'%>><input type="checkbox" name="support" value="<%=o.id%>" <%=preselected==='Donor'&&!donorSupport.includes(o.name)?'disabled':''%> data-support="<%=o.name%>" <%=firstSupport===o.name?'checked':''%>><span><%=o.name%></span></label><% }) %></div></fieldset>
       <label data-types="Donor|Institutional funder" <%=givingType?'':'hidden'%>>Giving budget (USD)<select id="gift-range" name="giving"><option>Prefer to discuss</option><optgroup label="Suggested budgets"><% giftBudgets.forEach(({amount})=>{ %><option <%=amount===giftBudget?'selected':''%>><%=amount%></option><% }) %></optgroup><optgroup label="Estimated range"><option>Under $1,000</option><option>$1,000–$9,999</option><option>$10,000 or more</option></optgroup></select></label>
       <fieldset data-types="University" <%=preselected==='University'?'':'hidden'%>><legend>Your university project</legend><label>University<input name="university" maxlength="150" data-required-for="University"></label><label>Academic program<input name="program" maxlength="150" data-required-for="University"></label><label>Project<select name="call"><option value="">General inquiry</option><% calls.forEach(c=>{ %><option value="<%=c.id%>" <%=String(c.id)===call?'selected':''%>><%=c.title%></option><% }) %></select></label></fieldset>
@@ -59,7 +59,7 @@ const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:
       <label data-job data-types="Business|Institutional funder|University|Other">Your role<input name="role" maxlength="100" autocomplete="organization-title"></label>
       <label class="check"><input type="checkbox" name="consent" value="yes" required>I agree to be contacted about this inquiry.</label>
       <label class="check"><input type="checkbox" name="newsletter" value="yes">Send me occasional program updates.</label>
-      <div class="form-actions"><button type="button" data-back hidden>← Back</button><button class="donate" data-submit><%=givingType?'Send gift inquiry':'Send inquiry'%> ↗</button></div>
+      <div class="form-actions"><button type="button" data-back hidden>← Back</button><button class="donate" data-submit><%=givingType?'Send gift inquiry':'Send inquiry'%></button></div>
     </section>
   </form>
 </section>

@@ -3,6 +3,6 @@
   <% if(block.photo){ %><figure><%- include('photo',{key:block.photo}) %></figure><% } %>
   <div><h2><%=block.heading%></h2>
   <% block.body.split(/\n\s*\n/).forEach(paragraph=>{ %><p><%=paragraph%></p><% }) %>
-  <% if(block.link){ %><a class="text-cta" href="<%=block.link%>"><%=block.linkText%> ↗</a><% } %></div>
+  <% if(block.link){ %><a class="text-cta" href="<%=block.link%>"><%=block.linkText%></a><% } %></div>
 </section>
 <% }) %>

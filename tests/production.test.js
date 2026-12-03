@@ -358,16 +358,22 @@ test('signed stories and monthly alternatives retain their own evidence',async()
 
 test('home video follows page revisions and compact print downloads resolve',async()=>{
   const page='/admin/content/home';
-  const form={slug:'home',title:'Local home',body:'Local introduction',videoUrl:'https://youtu.be/abcdefghijk'};
+  const form={slug:'home',title:'Local home',body:'Local introduction',sectionEditor:'1',heroPhoto:'rainwater',heading:'From the Honiara office',sectionBody:'Update from our team.',photo:'',link:'',linkText:'',videoUrl:'https://youtu.be/abcdefghijk'};
   const post=(path,values)=>request(path,{cookie:admin.cookie,method:'POST',form:values});
   const home=async()=>(await request('/')).text();
   assert.equal((await post(page+'/preview',{...form,videoUrl:'https://example.org/video'})).status,400);
   const draft=await post(page+'/preview',form);
-  assert.match(await draft.text(),/data-video-player="https:\/\/www.youtube-nocookie.com\/embed\/abcdefghijk"/);
+  const preview=await draft.text();
+  assert.match(preview,/<source[^>]*srcset="\/assets\/rainwater-small.webp"/);
+  assert.match(preview,/From the Honiara office/);
+  assert.match(preview,/data-video-player="https:\/\/www.youtube-nocookie.com\/embed\/abcdefghijk"/);
   assert.equal((await post('/admin/content',form)).status,303);
   assert.doesNotMatch(await home(),/data-video-player/);
   assert.equal((await post('/admin/content',{...form,action:'publish'})).status,303);
-  assert.match(await home(),/data-video-player/);
+  const publishedHome=await home();
+  assert.match(publishedHome,/data-video-player/);
+  assert.match(publishedHome,/<source[^>]*srcset="\/assets\/rainwater-small.webp"/);
+  assert.match(publishedHome,/From the Honiara office/);
   assert.equal((await post('/admin/content',{slug:'home',title:'Older editor',body:'Existing client',action:'publish'})).status,303);
   assert.match(await home(),/data-video-player/);
   assert.equal((await post('/admin/content',{...form,action:'publish',videoUrl:''})).status,303);
