@@ -119,3 +119,17 @@ document.querySelectorAll('[data-comparison]').forEach(comparison=>{
   controls.hidden=false;
   applyView();
 });
+
+const videoLink = document.querySelector('[data-video-player]');
+videoLink?.addEventListener('click', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const player = document.createElement('iframe');
+  player.title = 'SRCA video';
+  player.className = 'donor-video';
+  player.allowFullscreen = true;
+  player.referrerPolicy = 'strict-origin-when-cross-origin';
+  player.src = videoLink.dataset.videoPlayer;
+  videoLink.replaceWith(player);
+  player.focus();
+});

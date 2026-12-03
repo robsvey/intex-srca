@@ -18,6 +18,8 @@ Use Mobbin MCP as the primary reference library for UI work on the donor site, s
 
 Open the [public site](https://risesolomons.org/), [staff workspace](https://risesolomons.org/admin), or [field notebook](https://risesolomons.org/field). Staff can sign in and select **Annotate this page** to leave feedback for the team. See the [production release and verification instructions](docs/PRODUCTION_RELEASE.md).
 
+Office staff and the receiving maintainer can use the [client handoff](docs/CLIENT_HANDOFF.md) for daily work, publishing, brand files, recovery and transfer.
+
 ## Archived design review
 
 [Open the donor site](https://srca-intex-team-review-f26.nate882004.chatgpt.site/r/2fa95c703a1f4f78a891881c#home) or [try the field and staff walkthroughs](planning/teammate-demo-review.md). The hosted demo shares screen comments through **Feedback**. Workflow records use fictional data and stay in each reviewer’s browser.

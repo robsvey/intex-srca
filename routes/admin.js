@@ -74,7 +74,7 @@ router.get('/admin/crm',read,wrap(async(req,res)=>{
   view(res,'crm',{rows,staff,pillars,filter,page,more:result.rows.length>office.pageSize});
 }));
 router.get('/admin/crm/:id(\\d+)',read,wrap(async(req,res)=>{
-  const {rows:[item]}=await db.query('SELECT i.*,c.first_name,c.last_name,c.email,c.org_name,c.country FROM inquiry i JOIN contact c USING(contact_id) WHERE inquiry_id=$1',[id(req.params.id)]);
+  const {rows:[item]}=await db.query('SELECT i.*,c.first_name,c.last_name,c.email,c.phone,c.org_name,c.org_role,c.country,c.state,c.xmin::text AS contact_version FROM inquiry i JOIN contact c USING(contact_id) WHERE inquiry_id=$1',[id(req.params.id)]);
   if(!item)fail(404,'Inquiry unavailable.');
   const {rows:[interests]}=await db.query(`SELECT
     ARRAY(SELECT p.pillar_name FROM inquiry_pillar ip JOIN pillar p USING(pillar_id) WHERE ip.inquiry_id=$1 ORDER BY p.pillar_id) programs,
@@ -90,6 +90,15 @@ router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
   await transaction(async c=>{
     const {rows:[q]}=await c.query('SELECT * FROM inquiry WHERE inquiry_id=$1 FOR UPDATE',[n]);
     if(!q)fail(404,'Inquiry unavailable.');
+    if(b.action==='profile'){
+      const profile=await c.query(`UPDATE contact SET first_name=$1,last_name=$2,phone=$3,org_name=$4,
+        org_role=$5,country=$6,state=$7 WHERE contact_id=$8 AND xmin::text=$9`,
+        [text(b.first,50),text(b.last,50),text(b.phone,30,false),text(b.organization,150,false),
+         text(b.role,100,false),text(b.country,60),text(b.state,60,false),q.contact_id,text(b.contactVersion,20)]);
+      if(!profile.rowCount)fail(409,'This contact has changed. Reopen the inquiry before saving your changes.');
+      await audit(c,req.user.id,'update','contact',q.contact_id);
+      return;
+    }
     if(b.action==='update'){
       if(!stages.includes(b.stage)||!roleTypes.includes(b.type))fail(400,'Choose a listed stage and inquiry type.');
       const owner=b.owner?id(b.owner):null;
@@ -111,7 +120,7 @@ router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
       }
     }else fail(400,'Unknown action.');
     await audit(c,req.user.id,'update','inquiry',n);
-  });saved(req,res,'/admin/crm/'+n,({update:'Contact details saved.',note:'Staff note added.',person:'Contact added.',draft:'Reply draft saved.',send:'Reply queued for delivery.'})[b.action]);
+  });saved(req,res,'/admin/crm/'+n,({profile:'Contact information saved.',update:'Contact details saved.',note:'Staff note added.',person:'Contact added.',draft:'Reply draft saved.',send:'Reply queued for delivery.'})[b.action]);
 }));
 router.post('/admin/crm/:id/triage',write,wrap(async(req,res)=>{await require('../lib/assistant').triage(id(req.params.id));saved(req,res,'/admin/crm/'+id(req.params.id),'Triage refreshed.');}));
 router.post('/admin/crm/:id/ai',write,wrap(async(req,res)=>{
@@ -276,6 +285,10 @@ router.post('/admin/content',write,wrap(async(req,res)=>{
     const {rows:history}=await c.query('SELECT page_version_id AS id,version_no,status,body FROM page_version WHERE page_id=$1 ORDER BY version_no DESC',[p.page_id]);
     if(b.base!==undefined&&b.base!==revisionKey(history))fail(409,'Another editor changed this page. Open the latest version before saving your changes.');
     const active=history.find(v=>v.status!=='archived');
+    if(slug==='home' && active && !Object.hasOwn(copy,'videoUrl')){
+      const previous=office.pageText(active);
+      if(previous.videoUrl)copy.videoUrl=previous.videoUrl;
+    }
     // Older clients submit only the introduction. Keep sections saved by a newer editor.
     if(active && !Object.hasOwn(copy,'sections')){
       const previous=office.pageText(active);

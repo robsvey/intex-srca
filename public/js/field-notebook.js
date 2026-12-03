@@ -440,12 +440,16 @@ function entryLabels() {
     kind === 'school_payment'
       ? t('Photograph receipt', 'Tekem foto blong risit')
       : t('Photos', 'Olketa foto');
+  form.classList.toggle('photo-story', kind === 'story');
+  $('#visit-note span').textContent = kind === 'story'
+    ? t('Description (optional)', 'Stori (sapos iu laek)')
+    : t('Visit note', 'Stori o not blong visit');
   $('#school-fields').hidden = kind !== 'school_payment';
   $('#target-fields').hidden = ['school_payment', 'food_distribution'].includes(kind);
   $('#visit-note').hidden = kind === 'school_payment';
   $('#business-numbers').hidden = kind !== 'business_metrics';
   $('#date-details').hidden = kind === 'business_metrics';
-  $('#story-sign').hidden = kind !== 'story' && (!fields.note.value.trim() || kind === 'school_payment');
+  $('#story-sign').hidden = !fields.note.value.trim() || kind === 'school_payment';
   $('#action-field').hidden = !actions[kind];
   const event = fields.event.value;
   fields.event.replaceChildren(...(actions[kind] || []).map(([v, e, p]) => option(v, t(e, p))));
@@ -456,7 +460,7 @@ function entryLabels() {
     (kind === 'installation' && fields.event.value === 'installation')
   );
   const photoBlock = $('#capture-photos');
-  if (['school_payment', 'food_distribution'].includes(kind)) $('#school-fields').before(photoBlock);
+  if (['school_payment', 'food_distribution', 'story'].includes(kind)) $('#school-fields').before(photoBlock);
   else $('#visit-note').after(photoBlock);
 }
 function startVisit(value, record = null) {
@@ -627,7 +631,7 @@ form.addEventListener('input', (event) => {
   dirty = true;
   previewMissing();
   if (event.target === fields.note)
-    $('#story-sign').hidden = kind !== 'story' && (!fields.note.value.trim() || kind === 'school_payment');
+    $('#story-sign').hidden = !fields.note.value.trim() || kind === 'school_payment';
   error('');
   event.target.removeAttribute('aria-invalid');
   event.target.removeAttribute('aria-describedby');

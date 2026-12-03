@@ -17,6 +17,18 @@
 <% if(user.role!=='viewer'){ %><form method="post"><input type="hidden" name="action" value="note"><label>Internal note<textarea name="note" required></textarea></label><button class="secondary">Add note</button></form><% } %></div></section></div>
 <div class="stack"><section class="surface"><div class="surface-head"><h2>Contact details</h2></div><div class="inset">
 <% if(user.role!=='viewer'){ %><form method="post"><input type="hidden" name="action" value="update"><label>Pipeline stage<select name="stage"><% stages.forEach(s=>{ %><option <%=s===item.pipeline_stage?'selected':''%>><%=s%></option><% }) %></select></label><label>Inquiry type<select name="type"><% roleTypes.forEach(s=>{ %><option <%=s===item.inquiry_type?'selected':''%>><%=s%></option><% }) %></select></label><label>Owner<select name="owner"><option value="">Unassigned</option><% staff.forEach(s=>{ %><option value="<%=s.staff_id%>" <%=s.staff_id===item.owner_staff_id?'selected':''%>><%=s.first_name%> <%=s.last_name%></option><% }) %></select></label><button>Save changes</button></form><% }else{ %><p><%=item.inquiry_type%> · <%=item.pipeline_stage%></p><p>Owner · <%=staff.find(s=>s.staff_id===item.owner_staff_id)?.first_name||'Unassigned'%></p><% } %></div>
+<% if(user.role!=='viewer'){ %>
+<details class="record"><summary>Edit contact information</summary>
+  <form class="record-body" method="post">
+    <input type="hidden" name="action" value="profile"><input type="hidden" name="contactVersion" value="<%=item.contact_version%>">
+    <% const profileFields=[['First name','first','first_name',50,true],['Last name','last','last_name',50,true],
+      ['Phone','phone','phone',30,false],['Organization','organization','org_name',150,false],
+      ['Job title','role','org_role',100,false],['Country','country','country',60,true],['State or province','state','state',60,false]];
+    for(const [label,name,key,max,required] of profileFields){ %>
+    <label><%=label%><input name="<%=name%>" type="<%=name==='phone'?'tel':'text'%>" maxlength="<%=max%>" <%=required?'required':''%> value="<%=item[key]||''%>"></label><% } %>
+    <button>Save contact information</button>
+  </form>
+</details><% } %>
 <details class="record"><summary>Triage suggestion</summary><div class="record-body"><p><%=item.ai_state==='rules'?'Suggested from form answers':item.ai_state==='manual'?'Manual triage':suggestion?'AI suggestion available':'Awaiting triage'%></p><% if(suggestion&&item.ai_state!=='manual'){ %><p><%=[suggestion.suggested_type,suggestion.pillar_name,suggestion.suggested_value,suggestion.suggested_spam?'Potential spam':'Standard review',suggestion.owner||'No suggested owner'].filter(Boolean).join(' · ')%></p><% } if(user.role!=='viewer'&&ai){ %><form action="/admin/crm/<%=item.inquiry_id%>/triage" method="post"><button class="secondary">Refresh suggestion</button></form><% } %></div></details></section>
 <section class="surface"><div class="surface-head"><h2>Additional contacts</h2><span class="count"><%=people.length%></span></div><% if(!people.length){ %><p class="empty">No additional contacts.</p><% } people.forEach(p=>{ %><div class="plain-row"><strong><%=p.first_name%> <%=p.last_name%></strong><small><%=p.email%></small></div><% }) %>
 <% if(user.role!=='viewer'){ %><details class="record"><summary>Add a contact</summary><form class="record-body" method="post"><input type="hidden" name="action" value="person"><label>First name<input required name="first"></label><label>Last name<input required name="last"></label><label>Email<input type="email" required name="email"></label><label>Role<input name="role"></label><button>Save contact</button></form></details><% } %></section></div></div>

@@ -335,3 +335,56 @@ test('signed stories and monthly alternatives retain their own evidence',async()
   const {rows:[selected]}=await db.query('SELECT superseded,monthly_revenue FROM field_entry WHERE field_entry_id=$1',[alt.alternative_id]);
   assert.equal(selected.superseded,false);assert.equal(Number(selected.monthly_revenue),206);
 });
+
+test('home video follows page revisions and compact print downloads resolve',async()=>{
+  const page='/admin/content/home';
+  const form={slug:'home',title:'Local home',body:'Local introduction',videoUrl:'https://youtu.be/abcdefghijk'};
+  const post=(path,values)=>request(path,{cookie:admin.cookie,method:'POST',form:values});
+  const home=async()=>(await request('/')).text();
+  assert.equal((await post(page+'/preview',{...form,videoUrl:'https://example.org/video'})).status,400);
+  const draft=await post(page+'/preview',form);
+  assert.match(await draft.text(),/data-video-player="https:\/\/www.youtube-nocookie.com\/embed\/abcdefghijk"/);
+  assert.equal((await post('/admin/content',form)).status,303);
+  assert.doesNotMatch(await home(),/data-video-player/);
+  assert.equal((await post('/admin/content',{...form,action:'publish'})).status,303);
+  assert.match(await home(),/data-video-player/);
+  assert.equal((await post('/admin/content',{slug:'home',title:'Older editor',body:'Existing client',action:'publish'})).status,303);
+  assert.match(await home(),/data-video-player/);
+  assert.equal((await post('/admin/content',{...form,action:'publish',videoUrl:''})).status,303);
+  assert.doesNotMatch(await home(),/data-video-player/);
+  const brand=await (await request('/brand')).text();
+  for(const variant of ['color','black','white']){
+    const path='/assets/srca-logo-icon-'+variant+'-print.pdf';
+    assert.ok(brand.includes(path));
+    assert.equal((await request(path)).headers.get('content-type'),'application/pdf');
+  }
+});
+
+test('routine CRM profile edits preserve identity, consent and concurrent corrections',async()=>{
+  const {rows:[contact]}=await db.query('SELECT c.*,i.inquiry_id FROM contact c JOIN inquiry i USING(contact_id) ORDER BY i.inquiry_id LIMIT 1');
+  const path='/admin/crm/'+contact.inquiry_id;
+  const html=await (await request(path,{cookie:admin.cookie})).text();
+  const form={action:'profile',first:'Updated',last:'Contact',phone:'12345',country:'Solomon Islands',
+    organization:'Local partner',role:'Liaison',state:'',contactVersion:html.match(/name="contactVersion" value="(\d+)"/)[1]};
+  const save=cookie=>request(path,{method:'POST',cookie,form});
+  assert.equal((await save(viewer.cookie)).status,403);
+  assert.equal((await save(admin.cookie)).status,303);
+  assert.equal((await save(admin.cookie)).status,409);
+  const {rows:[saved]}=await db.query('SELECT * FROM contact WHERE contact_id=$1',[contact.contact_id]);
+  assert.equal(saved.phone,'12345');
+  assert.equal(saved.email,contact.email);
+  assert.equal(saved.newsletter_opt_in,contact.newsletter_opt_in);
+});
+
+test('a private photo-only field story is complete and can stay private',async()=>{
+  const {rows:[project]}=await db.query('SELECT project_id FROM project ORDER BY project_id LIMIT 1');
+  const clientId=crypto.randomUUID();
+  const response=await request('/api/field/sync',{cookie:field.cookie,method:'POST',body:{
+    captureVersion:2,clientId,mutationId:crypto.randomUUID(),staffId:field.id,kind:'story',
+    project:project.project_id,day:'2026-12-03',village:'Practice place',photos:[{kind:'internal',id:crypto.randomUUID(),data:jpeg}]
+  }});
+  assert.equal(response.status,200);
+  const {rows:[entry]}=await db.query('SELECT missing_details,public_verified FROM field_entry WHERE client_uuid=$1',[clientId]);
+  assert.deepEqual(entry.missing_details,[]);
+  assert.equal(entry.public_verified,false);
+});

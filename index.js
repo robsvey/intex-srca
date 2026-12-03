@@ -14,7 +14,7 @@ app.disable('x-powered-by');
 app.set('trust proxy',1);
 app.set('view engine','ejs');
 app.set('views',path.join(__dirname,'views'));
-app.use(helmet({referrerPolicy:{policy:'same-origin'},contentSecurityPolicy:{directives:{'img-src':["'self'",'data:','blob:'],'style-src':["'self'","'unsafe-inline'"],'upgrade-insecure-requests':production?[]:null}},strictTransportSecurity:production?undefined:false}));
+app.use(helmet({referrerPolicy:{policy:'same-origin'},contentSecurityPolicy:{directives:{'img-src':["'self'",'data:','blob:'],'frame-src':["'self'",'https://www.youtube-nocookie.com','https://player.vimeo.com'],'style-src':["'self'","'unsafe-inline'"],'upgrade-insecure-requests':production?[]:null}},strictTransportSecurity:production?undefined:false}));
 app.use(compression());
 app.get('/health',(_req,res)=>res.json({status:'ok'}));
 // Modern browsers send Origin on form and fetch mutations. Reject cross-site requests
