@@ -3,7 +3,7 @@ const {provinces}=require('../lib/field-capture');
 const express=require('express');
 const {db,wrap,fail,text,id,email,transaction,audit,allowed,tokenHash}=require('../lib/common');
 const {stages,roleTypes,pages}=require('../lib/site');
-const {published,metrics}=require('../lib/records');
+const {donorCardSQL,programProvinceSQL,published,metrics}=require('../lib/records');
 const router=express.Router();
 const read=allowed('admin','editor','viewer'),write=allowed('admin','editor'),admin=allowed('admin');
 const office=require('../lib/office');
@@ -22,7 +22,7 @@ router.use('/admin',(req,res,next)=>{
   next();
 });
 function saved(req,res,path,message){
-  req.session.officeNotice={path:path.split('#')[0],message};
+  req.session.officeNotice={path:path.split(/[?#]/)[0],message};
   res.redirect(303,path);
 }
 function view(res,section,values={}){return res.render('workspace/admin',{section,title:office.areas[section],stages,roleTypes,pages,...values});}
@@ -139,10 +139,12 @@ router.get('/admin/field',read,wrap(async(req,res)=>{
   const entry=req.query.entry?id(req.query.entry):null;
   const project=req.query.project?id(req.query.project):null;
   const page=office.pageNumber(req.query.page);
-  const result=await db.query(`SELECT f.*,coalesce(f.school_name,p.project_name,b.business_name,f.business_hint,replace(f.entry_type,'_',' ')) target,s.first_name officer,
+  const result=await db.query(`SELECT f.*,row_to_json(card) donor, ${programProvinceSQL} program_province, nullif(p.province,'') project_province,
+    coalesce(f.school_name,p.project_name,b.business_name,f.business_hint,replace(f.entry_type,'_',' ')) target,s.first_name officer,
     (f.review_status='pending' AND f.synced_at<now()-interval '7 days') stale,
     ARRAY(SELECT photo_id FROM photo ph WHERE ph.field_entry_id=f.field_entry_id) photos
     FROM field_entry f LEFT JOIN project p USING(project_id) LEFT JOIN business b USING(business_id) JOIN staff s ON s.staff_id=f.recorded_by
+    CROSS JOIN LATERAL (SELECT ${donorCardSQL}) card
     WHERE ($5::int IS NULL OR f.project_id=$5) AND ($2::int=f.field_entry_id OR ($2 IS NULL AND (NOT f.superseded OR $1='archive'))) AND ($1='' OR ($1='archive' AND f.superseded) OR ($1='missing' AND cardinality(f.missing_details)>0) OR ($1='filed' AND f.filed) OR (f.review_status=$1 AND NOT f.filed AND cardinality(f.missing_details)=0) OR ($1='public' AND f.review_status='approved' AND f.public_verified))
     ORDER BY (f.review_status='pending') DESC, f.synced_at DESC,f.field_entry_id DESC LIMIT $3 OFFSET $4`,[queue,entry,office.pageSize+1,(page-1)*office.pageSize,project]);
   const {rows:conflicts}=await db.query('SELECT x.*,f.note,f.monthly_revenue,f.hours_worked,f.employees,f.people_served,f.operating_cost FROM entry_conflict x JOIN field_entry f USING(field_entry_id) WHERE NOT resolved ORDER BY x.created_at');
@@ -151,7 +153,7 @@ router.get('/admin/field',read,wrap(async(req,res)=>{
     AND (lower(trim(a.project_name))=lower(trim(b.project_name)) OR (length(a.village)>0 AND lower(a.village)=lower(b.village)))
     WHERE (a.field_uuid IS NOT NULL OR b.field_uuid IS NOT NULL) AND a.merged_into IS NULL AND b.merged_into IS NULL
     AND NOT EXISTS(SELECT 1 FROM field_project_distinct d WHERE d.first_id=a.project_id AND d.second_id=b.project_id) ORDER BY a.project_id LIMIT 25`);
-  const {rows:businessList}=await db.query('SELECT business_id,business_name FROM business ORDER BY business_name');
+  const {rows:businessList}=await db.query('SELECT business_id,business_name,province FROM business ORDER BY business_name');
   view(res,'field',{similar,provinces,businessList,project,rows:result.rows.slice(0,office.pageSize),conflicts,queue,entry,page,more:result.rows.length>office.pageSize});
 }));
 router.post('/admin/field-projects/reconcile',write,wrap(async(req,res)=>{
@@ -205,7 +207,9 @@ router.post('/admin/field/:id',write,wrap(async(req,res)=>{
     const result=await c.query('UPDATE field_entry SET review_status=$2,public_verified=$3,public_summary=$4,review_note=$5,reviewed_by=$6,reviewed_at=now(),version=version+1 WHERE field_entry_id=$1 AND version=$7',[n,b.status,b.status==='approved'&&b.publish==='yes',text(b.summary,750,false),text(b.note,1500,false),req.user.id,id(b.version)]);
     if(!result.rowCount)fail(409,'The record changed. Reload it and review the newest version.');
     await audit(c,req.user.id,'review','field_entry',n);
-  });saved(req,res,'/admin/field','Review decision saved.');
+  });
+  if(b.status==='approved' && b.publish==='yes') return saved(req,res,'/admin/field?entry='+n,'Public reporting decision saved.');
+  saved(req,res,'/admin/field','Review decision saved.');
 }));
 router.post('/admin/conflicts/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id);
