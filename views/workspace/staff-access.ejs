@@ -1,4 +1,4 @@
-<%- include('start',{section:'operations',detail:'Teammate sign-in'}) %>
-<section class="surface inset receipt"><h1>Teammate sign-in</h1><p>Share these details privately with your teammate. The password is displayed once.</p>
-<dl><dt>Email</dt><dd><%=address%></dd><dt>Password</dt><dd><code class="secret"><%=password%></code></dd><dt>Sign-in page</dt><dd><a href="<%=role==='field'?'/field':'/admin'%>"><%=role==='field'?'Field notebook':'Staff workspace'%></a></dd></dl>
-<a href="/admin/operations">Back to operations</a></section><%- include('end') %>
+<%- include('start',{section:'operations',detail:'Field passcode'}) %>
+<section class="surface inset receipt"><h1>Field officer added</h1><p>Share this passcode privately with the officer. It is shown once.</p>
+<dl><dt>Field email</dt><dd><%=address%></dd><dt>Device passcode</dt><dd><code class="secret"><%=pin%></code></dd></dl>
+<a href="/admin/operations#team-access">Back to team access</a></section><%- include('end') %>

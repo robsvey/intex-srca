@@ -1,0 +1,3 @@
+<label>Email verification<select name="verification">
+  <% for(const [value,label] of [['default','Use team setting'],['on','Require an email code'],['off','Passcode only']]){ %><option value="<%=value%>" <%=choice===value?'selected':''%>><%=label%></option><% } %>
+</select></label>

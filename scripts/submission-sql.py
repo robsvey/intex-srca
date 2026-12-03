@@ -12,7 +12,7 @@ DO $$ BEGIN
    RAISE EXCEPTION 'Use an empty database for the classroom submission.';
  END IF;
 END $$;""")
-for prefix in ("002", "003", "004", "005", "007", "008"):
+for prefix in ("002", "003", "004", "005", "007", "008", "009"):
     source, = base.glob(prefix + "_*.sql")
     print("\n-- " + source.name)
     for line in source.read_text().splitlines():

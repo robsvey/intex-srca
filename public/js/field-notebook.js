@@ -1,4 +1,4 @@
-import { openNotebook, sendVisit } from './field-storage.js?v=6';
+import { openNotebook, sendVisit } from './field-storage.js?v=7';
 import { photoControls } from './field-photos.js?v=7';
 
 const $ = (selector) => document.querySelector(selector);
@@ -63,19 +63,33 @@ function kindLabel(value) {
     t('Visit', 'Visit')
   );
 }
+let emailStep=false, switching=false;
 function lockText() {
-  const exists = notebook?.exists();
-  $('#lock-title').textContent = exists
-    ? t('Unlock notebook', 'Openem buk')
-    : t('Protect this phone', 'Lukautem disfala fon');
-  $('#lock-hint').textContent = exists
-    ? t('Enter your device passphrase.', 'Raetem paswod blong disfala fon.')
-    : t(
-        'Choose 8 or more characters. Use the same passphrase to open saved visits.',
-        'Susim paswod wea garem 8 leta o namba o moa. Iusim sem paswod fo openem olketa visit.'
-      );
-  lock.elements.pin.autocomplete = exists ? 'current-password' : 'new-password';
-  $('#lock-submit').textContent = exists ? t('Unlock', 'Openem') : t('Set passphrase', 'Sevem paswod');
+  const remembered=!switching && ctx?.staff.email;
+  $('#lock-title').textContent=emailStep?t('Check your email','Sekem imel'):t('Unlock notebook','Openem buk');
+  $('#lock-hint').textContent=emailStep?t('Enter the six-digit code we sent.','Raetem sikis namba long imel.'):
+    remembered?ctx.staff.name:t('Use your field email and device passcode.','Iusim imel an paswod blong fon.');
+  $('#lock-address').hidden=Boolean(remembered)||emailStep;
+  lock.elements.email.disabled=Boolean(remembered)||emailStep;
+  $('#lock-switch').hidden=!remembered||emailStep||!connected();
+  $('#lock-pin').hidden=emailStep;
+  lock.elements.pin.disabled=emailStep;
+  $('#lock-code').hidden=$('#lock-resend').hidden=!emailStep;
+  lock.elements.code.disabled=!emailStep;
+  lock.elements.code.required=emailStep;
+  $('#lock-submit').textContent=emailStep?t('Verify code','Sekem kod'):t('Unlock','Openem');
+}
+function remember(context){
+  ctx=context;
+  localStorage.setItem('srca-field-context',JSON.stringify(ctx));
+}
+async function authPost(path,data){
+  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(data)});
+  if(!response.ok){
+    const result=await response.json().catch(()=>({}));
+    throw Error(result.error || (response.status===429?'Too many attempts. Please wait and try again.':'Sign-in is unavailable. Try again when connected.'));
+  }
+  return response.json();
 }
 function renderNetwork() {
   const online = connected() && officeReachable,
@@ -259,6 +273,7 @@ async function sync() {
     if (view === 'history') await fetchHistory();
   } catch (err) {
     if (err instanceof TypeError) officeReachable = false;
+    if(!practiceMode && ['401','403'].includes(err.message))$('#reauth').hidden=false;
     notice.textContent = ['401', '403'].includes(err.message)
       ? t('Sign in again to send saved visits.', 'Saen in moa fo sendem olketa visit.')
       : t(
@@ -555,11 +570,8 @@ function navigate(next, value) {
     return;
   }
   if (!ctx || !notebook) {
-    notice.textContent = t(
-      'Connect and sign in to set up this phone.',
-      'Konek an saen in fo redim disfala fon.'
-    );
-    return;
+    pending = {view:next,value};
+    lockText();show('lock');return;
   }
   if (!unlocked) {
     pending = { view: next, value };
@@ -606,28 +618,60 @@ for (const button of document.querySelectorAll('[data-lang]')) {
 for (const button of visitButtons) button.onclick = () => navigate('entry', button.dataset.kind);
 for (const button of tabs) button.onclick = () => navigate(button.dataset.view);
 $('#open-queue').onclick = () => navigate('queue');
-$('#lock-back').onclick = () => navigate('home');
+$('#lock-back').onclick = () => {
+  emailStep=false;switching=false;lock.reset();$('#lock-error').textContent='';$('#lock-old').hidden=true;
+  lockText();navigate('home');
+};
 $('#lock-now').onclick = () => location.reload();
+$('#lock-switch').onclick=()=>{
+  switching=true;lock.reset();$('#lock-old').hidden=true;$('#lock-error').textContent='';lockText();lock.elements.email.focus();
+};
+$('#lock-resend').onclick=async()=>{
+  try{await authPost('/login/resend',{});$('#lock-error').textContent=t('New code sent.','Niu kod i go finis.');}
+  catch(err){$('#lock-error').textContent=err.message;}
+};
 lock.onsubmit = async (event) => {
   event.preventDefault();
-  $('#lock-submit').disabled = true;
-  try {
-    await notebook.unlock(lock.elements.pin.value);
-    unlocked = true;
-    lock.reset();
-    $('#lock-now').hidden = false;
-    await refreshQueue();
-    navigate(pending.view, pending.value);
-    sync().catch(storageError);
-  } catch {
-    notice.textContent = t(
-      'Could not unlock. Check the device passphrase.',
-      'Buk no open. Sekem paswod blong fon.'
-    );
-    lock.elements.pin.focus();
-  } finally {
-    $('#lock-submit').disabled = false;
-  }
+  const pin=lock.elements.pin.value;
+  $('#lock-submit').disabled=true;
+  $('#lock-error').textContent='';
+  try{
+    let online=connected() && officeReachable;
+    if(online){
+      const address=switching||!ctx?.staff.email?lock.elements.email.value:ctx.staff.email;
+      let result;
+      try{
+        result=emailStep?await authPost('/login/verify',{code:lock.elements.code.value}):await authPost('/login/field',{email:address,pin});
+      }catch(err){
+        if(!(err instanceof TypeError) || emailStep || switching)throw err;
+        officeReachable=online=false;
+      }
+      if(result?.step==='email'){
+        if(ctx?.staff.email===address)remember({...ctx,staff:{...ctx.staff,requireEmail:true,offlineUntil:0}});
+        emailStep=true;lockText();lock.elements.code.focus();return;
+      }
+      if(online){
+        const response=await fetch('/api/field/context',{headers:{Accept:'application/json'}});
+        if(!response.ok)throw Error('Sign in again to open the notebook.');
+        const next=await response.json();
+        if(next.staff.email.toLowerCase()!==address.toLowerCase())throw Error('Sign in again with your field email.');
+        if(!notebook || next.staff.id!==ctx?.staff.id)notebook=await openNotebook(next.staff.id);
+        remember(next);switching=false;emailStep=false;authenticated=true;lockText();
+      }
+    }
+    if(!online){
+      if(switching || !notebook?.exists())throw Error(t('Connect once to set up this phone.','Konek fastaem fo redim fon.'));
+      if(ctx.staff.requireEmail!==false && !(ctx.staff.offlineUntil>Date.now()))
+        throw Error(t('Connect to verify your email before opening this notebook.','Konek fo sekem imel fastaem.'));
+    }
+    await notebook.unlock(pin,{version:ctx.staff.pinVersion,online,previousPasscode:lock.elements.previous.value});
+    unlocked=true;lock.reset();$('#lock-old').hidden=true;$('#lock-now').hidden=false;$('#field-permissions').hidden=!online;
+    if(location.pathname==='/field/offline')history.replaceState(null,'','/field');
+    enableVisits();await refreshQueue();navigate(pending.view,pending.value);sync().catch(storageError);
+  }catch(err){
+    if(err.needsPrevious){$('#lock-old').hidden=false;lock.elements.previous.focus();}
+    $('#lock-error').textContent=err.name==='OperationError'?t('Check your device passcode.','Sekem paswod blong fon.'):err.message;
+  }finally{$('#lock-submit').disabled=false;renderNetwork();}
 };
 fields.target.onchange = updateTarget;
 fields.event.onchange = entryLabels;
@@ -799,33 +843,24 @@ async function initialize() {
       headers: { Accept: 'application/json' },
       signal: controller.signal
     });
-    if (response.status === 401 || response.status === 403) {
-      localStorage.removeItem('srca-field-context');
-      location.replace('/login?next=/field');
-      return;
+    if(response.status===409 && (await response.json()).setup){location.replace('/login/device');return;}
+    if(response.status===401 || response.status===403){
+      ctx=JSON.parse(cached || 'null');
+    }else{
+      if(!response.ok)throw Error();
+      remember(await response.json());
+      authenticated=true;
     }
-    if (!response.ok) throw Error();
-    ctx = await response.json();
-    authenticated = true;
-    localStorage.setItem('srca-field-context', JSON.stringify(ctx));
   } catch {
-    officeReachable = false;
-    ctx = JSON.parse(cached || 'null');
+    officeReachable=false;
+    ctx=JSON.parse(cached || 'null');
   } finally {
     clearTimeout(timeout);
     renderNetwork();
   }
-  if (!ctx) {
-    notice.textContent = t(
-      'Connect and sign in once to use this phone offline.',
-      'Konek an saen in fastaem fo iusim fon oflaen.'
-    );
-    return;
-  }
-  notebook = await openNotebook(ctx.staff.id);
-  if (!notebook.exists() && !authenticated) {
-    notebook = null;
-    notice.textContent = t('Connect once to protect this phone.', 'Konek fastaem fo lukautem disfala fon.');
+  if(ctx)notebook=await openNotebook(ctx.staff.id);
+  if(!ctx || !authenticated || !notebook?.exists()){
+    lockText();show('lock',false);
     return;
   }
   enableVisits();

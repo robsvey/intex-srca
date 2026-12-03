@@ -228,3 +228,8 @@ main.signin{min-height:100vh;display:grid;place-items:center;padding:24px}
   .donor-preview { position:sticky; top:1rem; }
   .donor-review > .actions { grid-column:1/-1; }
 }
+
+[data-field-options][hidden]{display:none}
+.team-person{padding:0.85rem 0;border-top:1px solid var(--line,#d6ded8)}
+.team-person small{display:block}
+.team-person details{margin-top:.4rem}

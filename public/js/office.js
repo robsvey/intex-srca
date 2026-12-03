@@ -63,3 +63,16 @@ document.querySelectorAll('.donor-review').forEach(form => {
   form.addEventListener('change', updatePreview);
   updatePreview();
 });
+
+const teamForm=document.querySelector('[data-team-form]');
+if(teamForm){
+  function updateTeamForm(){
+    const field=teamForm.elements.role.value==='field';
+    const options=teamForm.querySelector('[data-field-options]');
+    options.hidden=!field;
+    for(const control of options.querySelectorAll('input,select'))control.disabled=!field;
+    teamForm.querySelector('[data-team-submit]').textContent=field?'Add field officer':'Email invitation';
+  }
+  teamForm.elements.role.addEventListener('change',updateTeamForm);
+  updateTeamForm();
+}

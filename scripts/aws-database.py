@@ -10,7 +10,7 @@ REGION = 'ap-southeast-2'
 ACCOUNT = '243530875466'
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
-parser.add_argument('operation', choices=['check','apply','apply-007','apply-008'])
+parser.add_argument('operation', choices=['check','apply','apply-007','apply-008','apply-009'])
 parser.add_argument('--profile', default='intex-srca')
 args = parser.parse_args()
 
@@ -76,7 +76,7 @@ else:
     backups = aws('rds','describe-db-snapshots','--db-instance-identifier','srca-db','--snapshot-type','automated')['DBSnapshots']
     if not any(s['Status']=='available' for s in backups):
         raise SystemExit('No available automated RDS backup.')
-    release = {'apply':'004_production','apply-007':'007_office_workflows','apply-008':'008_audit_permissions'}[args.operation]
+    release = {'apply':'004_production','apply-007':'007_office_workflows','apply-008':'008_audit_permissions','apply-009':'009_teammate_access'}[args.operation]
     sql = (ROOT/'db/migrations'/(release+'.sql')).read_bytes()
     commands = setup + """aws secretsmanager get-secret-value --secret-id srca/db/master --query SecretString --output text > "$tmpdir/master.json"
 export PGUSER=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["username"])' "$tmpdir/master.json")
@@ -85,7 +85,7 @@ rm "$tmpdir/master.json"
 export PGOPTIONS='-c lock_timeout=5s -c statement_timeout=60s'
 """
     if args.operation != 'apply':
-        predecessor = '005_field_capture' if args.operation == 'apply-007' else '007_office_workflows'
+        predecessor = {'apply-007':'005_field_capture', 'apply-008':'007_office_workflows', 'apply-009':'008_audit_permissions'}[args.operation]
         commands += f"""psql -XAtc "SELECT version FROM srca_release WHERE version='{predecessor}'" | grep -Fx {predecessor}
 test "$PGUSER" = srca_admin
 """
