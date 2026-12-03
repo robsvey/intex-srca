@@ -1,11 +1,11 @@
 <section class="audience-layout frame">
-  <div class="audience-photo"><%- include('photo',{key:slug==='partner'?heroPhoto:'village-jetty'}) %></div>
+  <div class="audience-photo"><%- include('photo',{key:slug==='partner'?heroPhoto:'mother-baby'}) %></div>
   <div class="audience-choices">
     <% if(slug==='partner'){ %><h1><%=title%></h1><p><%=lead%></p><% }else{ %><h2>How would you like to help?</h2><% } %>
     <div class="audience-list">
       <% audiences.forEach(a=>{ %>
         <a class="audience-option" href="/contact?type=<%=encodeURIComponent(a.type)%>&amp;from=<%=slug%>">
-          <span><strong><%=a.title%></strong><small><%=a.description%></small></span><span class="round-arrow" aria-hidden="true">↗</span>
+          <span><strong><%=a.title%></strong><small><%=a.description%></small></span><span class="round-arrow" aria-hidden="true">→</span>
         </a>
       <% }) %>
     </div>

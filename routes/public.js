@@ -9,6 +9,7 @@ const router=express.Router();
 const limit=rateLimit({windowMs:15*60e3,limit:18,standardHeaders:'draft-7',legacyHeaders:false});
 const {paths}=require('../lib/page-content');
 const renderPage=require('../lib/render-page');
+router.get('/work',(req,res)=>res.redirect(301,'/about#programs'));
 for(const [slug,path] of Object.entries(paths)){
   router.get(path,wrap(async(req,res)=>renderPage(req,res,slug,pageCopy(slug))));
 }

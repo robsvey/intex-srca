@@ -1,11 +1,5 @@
-<section class="repair-spread frame" data-comparison>
+<section class="repair-spread frame">
   <div class="spread-heading"><h2>Before and after a home repair</h2><p>The team photographed this home before work began and again after the repairs. The finished house has a covered veranda with steps up to the entrance.</p></div>
-  <fieldset class="photo-views" hidden>
-    <legend>Photo view</legend>
-    <% [['both','Both photos'],['before','Before'],['after','After']].forEach(([value,label])=>{ %>
-      <label><input type="radio" name="repair-view" value="<%=value%>" <%=value==='both'?'checked':''%>><span><%=label%></span></label>
-    <% }) %>
-  </fieldset>
   <div class="repair-pair">
     <% [['before','Timber walls beneath a corrugated roof.'],['after','A red roof, covered veranda and exterior steps.']].forEach(([phase,caption])=>{ const key='repair-'+phase;
       const label=phase==='before'?'Before repair':'After repair'; %>

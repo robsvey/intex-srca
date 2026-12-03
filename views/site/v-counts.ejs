@@ -1,0 +1,10 @@
+<% const stat=(i)=>metricDates[i]?metrics[i]:programs[i].historical; %>
+<section class="v6-counts" aria-label="Program results">
+  <div class="frame v6-counts-row">
+    <div><b><span data-count="<%=stat(0)%>"><%=stat(0).toLocaleString('en-US')%></span></b><span>children kept in school</span></div>
+    <div><b><span data-count="<%=stat(1)%>"><%=stat(1).toLocaleString('en-US')%></span></b><span>water stations built</span></div>
+    <div><b><span data-count="450">450</span>+</b><span>people with clean water</span></div>
+    <div><b><span data-count="<%=stat(2)%>"><%=stat(2).toLocaleString('en-US')%></span></b><span>local jobs</span></div>
+  </div>
+  <p class="frame v6-counts-note"><%=metricDates.some(Boolean)?'From approved field reports.':'From the founders’ program report, November 2026.'%> <a href="/impact#founders-report">See the source</a></p>
+</section>

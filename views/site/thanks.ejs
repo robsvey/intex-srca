@@ -5,7 +5,7 @@
     <h1><%=title%></h1>
     <% if(giving){ %><p class="lead">Thank you for offering to support our work in the Solomon Islands.</p><% } %>
     <div class="receipt-next"><h2>What happens next?</h2><p><%=giving?'Someone from our Honiara office will email you to discuss the program you chose and how to make your gift.':'Our partnerships team will read your message and reply by email.'%></p></div>
-    <div class="hero-actions"><a class="button donate" href="/impact">Explore our impact ↗</a><a class="text-cta" href="/">Return home</a></div>
+    <div class="hero-actions"><a class="button donate" href="/impact">Explore our impact</a><a class="text-cta" href="/">Return home</a></div>
   </div>
   <figure><%- include('photo',{key:'honiara-team',eager:true}) %><figcaption>The SRCA team in Honiara.</figcaption></figure>
 </section><%- include('../partials/footer') %>

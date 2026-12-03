@@ -24,7 +24,7 @@ if(inquiry){
     }
     context.textContent=role.selectedOptions[0].dataset.heading;
     explanation.textContent=role.selectedOptions[0].dataset.lead;
-    inquiry.querySelector('[data-submit]').textContent=(['Donor','Institutional funder'].includes(selected)?'Send gift inquiry':'Send inquiry')+' ↗';
+    inquiry.querySelector('[data-submit]').textContent=(['Donor','Institutional funder'].includes(selected)?'Send gift inquiry':'Send inquiry');
   }
   document.querySelectorAll('[data-budget]').forEach(link=>link.addEventListener('click',event=>{
     event.preventDefault();
@@ -52,14 +52,44 @@ if(inquiry){
     [...progress.children].forEach((node,i)=>{if(i===step)node.setAttribute('aria-current','step');else node.removeAttribute('aria-current');});
     if(moveFocus)stages[step].querySelector('h2').focus();
   }
+  // Friendly inline errors instead of the browser's pop-up bubbles (peer review + heuristic eval).
+  const friendly={message:'Tell us a little about what you’d like to support.',first:'Please add your first name.',last:'Please add your last name.',
+    email:'Please add an email like name@example.com.',country:'Please add your country.',consent:'Please agree so our team can reply to you.',
+    university:'Please add your university.',program:'Please add your academic program.',organization:'Please add your organization.'};
+  function messageFor(input){
+    if(input.closest('[data-choice-group]'))return 'Choose at least one option.';
+    if(input.name==='email'&&input.value.trim())return friendly.email;
+    return friendly[input.name]||'Please complete this field.';
+  }
+  function clearError(input){
+    const box=input.closest('[data-choice-group]')||input.closest('label');
+    if(!box)return;
+    box.classList.remove('is-invalid');input.removeAttribute('aria-invalid');
+    box.querySelector(':scope > .field-error')?.remove();
+  }
   function validate(stage){
     stage.querySelectorAll('[data-choice-group]').forEach(group=>{
       group.querySelector('input:enabled').setCustomValidity(group.querySelector('input:enabled:checked')?'':'Choose at least one option.');
     });
-    const invalid=[...stage.querySelectorAll('select,input,textarea')].find(input=>input.willValidate&&!input.validity.valid);
-    if(invalid){show(stages.indexOf(stage),false);const details=invalid.closest('details');if(details)details.open=true;invalid.reportValidity();return false;}
+    stage.querySelectorAll('.field-error').forEach(e=>e.remove());
+    stage.querySelectorAll('.is-invalid').forEach(e=>e.classList.remove('is-invalid'));
+    const invalid=[...stage.querySelectorAll('select,input,textarea')].filter(input=>input.willValidate&&!input.validity.valid);
+    const seen=new Set();
+    invalid.forEach(input=>{
+      const box=input.closest('[data-choice-group]')||input.closest('label');
+      if(!box||seen.has(box))return;seen.add(box);
+      box.classList.add('is-invalid');input.setAttribute('aria-invalid','true');
+      const note=document.createElement('p');note.className='field-error';note.id='err-'+(input.name||'field')+'-'+seen.size;note.textContent=messageFor(input);
+      box.append(note);input.setAttribute('aria-describedby',note.id);
+    });
+    let summary=stage.querySelector('.error-summary');
+    if(!summary){summary=document.createElement('p');summary.className='error-summary';summary.setAttribute('role','alert');stage.querySelector('h2').after(summary);}
+    summary.hidden=!seen.size;
+    summary.textContent=seen.size?'Please fix '+seen.size+(seen.size===1?' thing':' things')+' below.':'';
+    if(invalid.length){show(stages.indexOf(stage),false);const details=invalid[0].closest('details');if(details)details.open=true;invalid[0].focus();return false;}
     return true;
   }
+  inquiry.addEventListener('input',event=>{if(event.target.validity?.valid)clearError(event.target);});
   role.addEventListener('change',()=>setRole(true));
   inquiry.addEventListener('change',event=>{
     if(event.target.matches('[data-support]'))supportEdited=true;
@@ -90,32 +120,33 @@ if((counts.length||heading)&&!matchMedia('(prefers-reduced-motion: reduce)').mat
     if(!window.gsap)return;
     if(heading)window.gsap.from(heading,{y:6,duration:.38,ease:'power2.out',clearProps:'transform'});
     if(!counts.length)return;
-    function animate(){
-      counts.forEach(counter=>{
-        const state={value:0};
-        window.gsap.to(state,{value:Number(counter.dataset.count),duration:1.15,ease:'power2.out',
-          onUpdate:()=>{counter.textContent=Math.round(state.value).toLocaleString('en-US');}
-        });
+    // Count each number up from zero when it scrolls into view ("running numbers").
+    function animate(counter){
+      const state={value:0};
+      window.gsap.to(state,{value:Number(counter.dataset.count),duration:1.4,ease:'power2.out',
+        onUpdate:()=>{counter.textContent=Math.round(state.value).toLocaleString('en-US');}
       });
     }
-    if(!('IntersectionObserver' in window)){animate();return;}
+    if(!('IntersectionObserver' in window)){counts.forEach(animate);return;}
     const observer=new IntersectionObserver(entries=>{
-      if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();animate();}
-    },{threshold:.2});
-    observer.observe(counts[0]);
+      entries.forEach(entry=>{if(entry.isIntersecting){observer.unobserve(entry.target);animate(entry.target);}});
+    },{threshold:.4});
+    counts.forEach(counter=>observer.observe(counter));
   };
   document.head.append(script);
 }
 
-document.querySelectorAll('[data-comparison]').forEach(comparison=>{
-  const controls=comparison.querySelector('.photo-views');
-  const photos=comparison.querySelectorAll('[data-phase]');
-  function applyView(){
-    const view=controls.querySelector('input:checked').value;
-    comparison.dataset.view=view;
-    photos.forEach(photo=>{photo.hidden=view!=='both'&&photo.dataset.phase!==view;});
-  }
-  controls.addEventListener('change',applyView);
-  controls.hidden=false;
-  applyView();
+
+// v5: results ticker pause (WCAG 2.2.2) and pulldown menu close on Escape / outside click
+document.querySelectorAll('[data-ticker-toggle]').forEach(button=>{
+  const bar=button.closest('.v5-ticker');
+  button.addEventListener('click',()=>{
+    const paused=bar.classList.toggle('paused');
+    button.setAttribute('aria-pressed',paused);button.textContent=paused?'Play':'Pause';
+  });
 });
+const pulldown=document.querySelector('.pulldown');
+if(pulldown){
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&pulldown.open){pulldown.open=false;pulldown.querySelector('summary').focus();}});
+  document.addEventListener('click',event=>{if(pulldown.open&&!pulldown.contains(event.target))pulldown.open=false;});
+}

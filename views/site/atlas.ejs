@@ -1,10 +1,10 @@
 <figure class="photo-atlas footprint-atlas" aria-label="Solomon Islands program map">
   <div class="atlas-sheet">
-    <img class="coastline" src="/css/atlas.svg" width="800" height="560" alt="Solomon Islands coastline">
+    <img class="coastline" src="/css/atlas-night.svg" width="800" height="560" alt="Solomon Islands coastline">
     <% if(footprint.length){ %>
       <% footprint.forEach(row=>{ %><a class="footprint-pin" style="left:<%=row.x/8%>%;top:<%=row.y/5.6%>%" href="/impact?province=<%=encodeURIComponent(row.name)%>#records" title="<%=row.name%>" aria-label="<%=row.name%>, <%=row.count%> published <%=row.count===1?'report':'reports'%>"><%=row.count%></a><% }) %>
     <% }else{ %><span class="office-marker"><span aria-hidden="true">●</span> Honiara office</span><% } %>
   </div>
-  <figcaption><% if(footprint.length){ %>Pins show the number of published reports in each province. <a href="/impact#province-results">See provincial totals ↗</a>
+  <figcaption><% if(footprint.length){ %>Pins show the number of published reports in each province. <a href="/impact#province-results">See provincial totals</a>
     <% }else{ %>SRCA coordinates its work from Honiara on Guadalcanal.<% } %></figcaption>
 </figure>
