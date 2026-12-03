@@ -38,7 +38,8 @@ const samples=[
 const {signals,reviewSuggestion}=require('../lib/assistant');
 const supports=['Funding','Funding','Student project','In-kind donation','Volunteering','Technical expertise'];
 async function evaluate(){
-  if(!process.env.BEDROCK_MODEL_ID)throw Error('Set BEDROCK_MODEL_ID to the production model before evaluating.');
+  if(process.argv.includes('--rules-only'))delete process.env.BEDROCK_MODEL_ID;
+  else if(!process.env.BEDROCK_MODEL_ID)throw Error('Set BEDROCK_MODEL_ID to the production model before evaluating.');
   const results={sample:samples.length,usable:0,modelSuggestions:0,ruleSuggestions:0,type:0,pillar:0,value:0,spam:0,spamCaught:0,falseSpam:0,realSpam:3};
   let index=0;
   for(const [role,focus,priority,message,spam=false] of samples){

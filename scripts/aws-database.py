@@ -1,4 +1,4 @@
-"""Check the live schema or apply 004 through the existing Sydney Beanstalk instance."""
+"""Check the live schema or apply production migrations through the existing Sydney Beanstalk instance."""
 import argparse
 import base64
 import json
@@ -10,7 +10,7 @@ REGION = 'ap-southeast-2'
 ACCOUNT = '243530875466'
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
-parser.add_argument('operation', choices=['check','apply'])
+parser.add_argument('operation', choices=['check','apply','apply-007'])
 parser.add_argument('--profile', default='intex-srca')
 args = parser.parse_args()
 
@@ -21,7 +21,7 @@ def aws(*command):
 if aws('sts','get-caller-identity')['Account'] != ACCOUNT:
     raise SystemExit('Select the Ready Set Build project before running this command.')
 env = aws('elasticbeanstalk','describe-environments','--environment-names','srca-prod')['Environments'][0]
-if env['ApplicationName'] != 'srca' or (args.operation == 'apply' and env['Status'] != 'Ready'):
+if env['ApplicationName'] != 'srca' or (args.operation != 'check' and env['Status'] != 'Ready'):
     raise SystemExit('Wait for srca-prod to be Ready.')
 instances = aws('elasticbeanstalk','describe-environment-resources','--environment-name','srca-prod')['EnvironmentResources']['Instances']
 database = aws('rds','describe-db-instances','--db-instance-identifier','srca-db')['DBInstances'][0]
@@ -55,6 +55,10 @@ SELECT 'field_columns=' || string_agg(column_name,',' ORDER BY ordinal_position)
 SELECT 'staff_columns=' || string_agg(column_name,',' ORDER BY ordinal_position) FROM information_schema.columns WHERE table_name='staff' AND table_schema='public';
 SELECT 'tables=' || string_agg(table_name,',' ORDER BY table_name) FROM information_schema.tables WHERE table_schema='public';
 SELECT 'lookup_pillars=' || count(*) FROM pillar;
+SELECT 'active_monitored_address_check_required=' || count(*) FROM staff WHERE is_active AND password_hash LIKE '$2%';
+SELECT 'active_reserved_example_addresses=' || count(*) FROM staff WHERE is_active AND password_hash LIKE '$2%'
+  AND lower(email) ~ '(@|[.])(example[.](org|com|net)|example|invalid|test|localhost)$';
+SELECT 'active_enrolled_authenticators=' || count(*) FROM staff WHERE is_active AND password_hash LIKE '$2%' AND mfa_secret IS NOT NULL;
 SQL
 """
 if args.operation == 'check':
@@ -62,26 +66,36 @@ if args.operation == 'check':
   psql -XAtc "SELECT 'release=' || version FROM srca_release"
   psql -XAtc "SELECT 'runtime_table_grants=' || bool_and(has_table_privilege(current_user,name,'SELECT,INSERT,UPDATE')) FROM unnest(ARRAY['staff','inquiry','photo','field_entry','team_annotation','mail_outbox','field_upload_part']) name"
 fi
+if [ "$(psql -XAtc "SELECT to_regclass('public.editorial_revision') IS NOT NULL")" = 't' ]; then
+  psql -XAtc "SELECT 'office_tables_writable=' || bool_and(has_table_privilege(current_user,name,'INSERT') AND has_table_privilege(current_user,name,'SELECT')) FROM unnest(ARRAY['editorial_revision','editorial_signature','contact_preference_event','triage_review','milestone_plan','public_directory_item','staff_email_challenge','contact_email_change']) name"
+  psql -XAtc "SELECT 'audit_immutable=' || NOT bool_or(has_table_privilege(current_user,name,'UPDATE') OR has_table_privilege(current_user,name,'DELETE')) FROM unnest(ARRAY['audit_log','editorial_revision','editorial_signature','contact_preference_event','triage_review']) name"
+fi
 aws secretsmanager get-secret-value --secret-id srca/app/session-secret --query SecretString --output text | python3 -c 'import sys; print("Session key sufficient:",len(sys.stdin.read().strip())>=32)'
 """
 else:
     backups = aws('rds','describe-db-snapshots','--db-instance-identifier','srca-db','--snapshot-type','automated')['DBSnapshots']
     if not any(s['Status']=='available' for s in backups):
         raise SystemExit('No available automated RDS backup.')
-    sql = (ROOT/'db/migrations/004_production.sql').read_bytes()
+    release = '007_office_workflows' if args.operation == 'apply-007' else '004_production'
+    sql = (ROOT/'db/migrations'/(release+'.sql')).read_bytes()
     commands = setup + """aws secretsmanager get-secret-value --secret-id srca/db/master --query SecretString --output text > "$tmpdir/master.json"
 export PGUSER=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["username"])' "$tmpdir/master.json")
 export PGPASSWORD=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["password"])' "$tmpdir/master.json")
 rm "$tmpdir/master.json"
-if [ "$(psql -XAtc "SELECT to_regclass('public.srca_release') IS NOT NULL")" = 't' ]; then
-  psql -XAtc "SELECT version FROM srca_release WHERE version='004_production'" | grep -Fx 004_production
-  exit 0
-fi
 export PGOPTIONS='-c lock_timeout=5s -c statement_timeout=60s'
 """
+    if args.operation == 'apply-007':
+        commands += """psql -XAtc "SELECT version FROM srca_release WHERE version='005_field_capture'" | grep -Fx 005_field_capture
+test "$PGUSER" = srca_admin
+"""
+    commands += f"""if [ "$(psql -XAtc "SELECT to_regclass('public.srca_release') IS NOT NULL")" = 't' ] && [ "$(psql -XAtc "SELECT EXISTS(SELECT 1 FROM srca_release WHERE version='{release}')")" = 't' ]; then
+  echo 'Already applied {release}'
+  exit 0
+fi
+"""
     commands += "echo '"+embedded(sql)+"' | base64 -d > \"$tmpdir/release.sql\"\n"
-    commands += """psql -X -v ON_ERROR_STOP=1 -q -f "$tmpdir/release.sql"
-psql -XAtc "SELECT version FROM srca_release WHERE version='004_production'"
+    commands += f"""psql -X -v ON_ERROR_STOP=1 -q -f "$tmpdir/release.sql"
+psql -XAtc "SELECT version FROM srca_release WHERE version='{release}'"
 """
 response = aws('ssm','send-command','--instance-ids',instances[0]['Id'],'--document-name','AWS-RunShellScript','--comment','SRCA production database '+args.operation,'--parameters',json.dumps({'commands':[commands]}))
 identifier = response['Command']['CommandId']

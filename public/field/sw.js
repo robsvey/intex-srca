@@ -1,6 +1,6 @@
-const version='srca-field-offline-v8';
+const version='srca-field-offline-v9';
 const notebook='/field/offline';
-const shell=[notebook,'/css/controls.css','/css/field.css?v=7','/js/field-notebook.js?v=7','/js/field-storage.js?v=6','/js/field-photos.js?v=6','/js/session.js','/field/manifest.webmanifest','/assets/srca-logo-full-white.svg','/assets/srca-logo-icon-color.svg'];
+const shell=[notebook,'/css/controls.css','/css/field.css?v=7','/js/field-notebook.js?v=8','/js/field-storage.js?v=6','/js/field-photos.js?v=7','/js/session.js','/field/manifest.webmanifest','/assets/srca-logo-full-white.svg','/assets/srca-logo-icon-color.svg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(version).then(cache=>cache.addAll(shell)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('srca-field-')&&k!==version).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 
@@ -8,7 +8,7 @@ async function cachedNotebook(cache){
   const cached=await cache.match(notebook,{ignoreVary:true});
   if(!cached) return null;
   const until=cached.headers.get('X-SRCA-Access-Until');
-  if(Number(until)>Date.now() || (!until && ['localhost','127.0.0.1'].includes(location.hostname))) return cached;
+  if(cached.headers.get('X-SRCA-Offline-Mode')==='device' || Number(until)>Date.now() || (!until && ['localhost','127.0.0.1'].includes(location.hostname))) return cached;
   return null;
 }
 async function navigate(request){
@@ -25,7 +25,7 @@ async function navigate(request){
     }else{
       const grant=response.headers.get('X-SRCA-Access-Until');
       const cached=await cachedNotebook(cache);
-      if(!cached || cached.headers.get('X-SRCA-Access-Until')!==grant){
+      if(!cached || cached.headers.get('X-SRCA-Access-Until')!==grant || cached.headers.get('X-SRCA-Offline-Mode')!==response.headers.get('X-SRCA-Offline-Mode')){
         try{
           const latest=await fetch(notebook,{cache:'no-store'});
           if(latest.ok && !latest.redirected) await cache.put(notebook,latest);

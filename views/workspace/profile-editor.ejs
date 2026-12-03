@@ -1,0 +1,13 @@
+<%- include('start',{section,detail:'Edit profile'}) %>
+<header class="page-title"><h1><%=title%></h1></header>
+<section class="surface inset">
+<% const current=history[0]; if(!item.withdrawn_at){ %>
+<form method="post"><input type="hidden" name="version" value="<%=version%>">
+<% if(kind==='story'){ %><label>Public title<input name="title" maxlength="150" required value="<%=current?.title??item.title%>"></label><% } %>
+<label><%=kind==='story'?'Story':'Business description'%><textarea name="body" rows="7" required><%=current?.body??item.description??item.body%></textarea></label>
+<div class="actions"><button name="action" value="draft">Save draft</button><button class="secondary" name="action" value="publish">Publish</button></div></form>
+<% if(kind==='story'){ %><p>For revised wording, save the draft. The recording officer can collect signatures under Story permissions in the notebook.</p><% } %>
+<details><summary>Withdraw public use</summary><form method="post"><input type="hidden" name="version" value="<%=version%>"><button class="danger" name="action" value="withdraw">Confirm withdrawal</button></form></details>
+<% }else{ %><p>Permission withdrawn.</p><% } %></section>
+<section class="surface inset"><h2>Revision history</h2><% for(const row of history){ %><details class="record"><summary><%=row.action%> · <%=office.day.format(row.created_at)%></summary><p><%=row.title%></p><p class="prose"><%=row.body%></p><% for(const sig of signatures.filter(s=>s.revision_id===row.id)){ %><p>Signed by <%=sig.signature%> · <%=office.day.format(sig.signed_at)%></p><% } %>
+<% if(!item.withdrawn_at){ %><form method="post"><input type="hidden" name="version" value="<%=version%>"><input type="hidden" name="revision" value="<%=row.id%>"><button name="action" value="restore">Restore as draft</button></form><% } %></details><% } %></section><%- include('end') %>

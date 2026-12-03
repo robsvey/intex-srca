@@ -28,7 +28,7 @@ app.use((req,res,next)=>{
   } catch {}
   return res.status(403).send('Submit this form from the SRCA website.');
 });
-app.use(require('./lib/site-access')({hash:process.env.SITE_PASSWORD_HASH,secret:process.env.SESSION_SECRET,production}));
+app.use(require('./lib/site-access')({hash:process.env.SITE_PASSWORD_HASH,secret:process.env.SESSION_SECRET,production,presentation:process.env.PUBLIC_PRESENTATION_ENABLED==='true'}));
 app.use('/assets',express.static(path.join(__dirname,'prototype/assets'),{maxAge:'4h',index:false}));
 app.use('/field/sw.js',(_req,res,next)=>{res.set({'Service-Worker-Allowed':'/field','Cache-Control':'private, no-cache'});next();});
 app.use(express.static(path.join(__dirname,'public'),{index:false,redirect:false}));
@@ -40,6 +40,9 @@ app.use(session({name:'srca.sid',store:new PgSession({pool:db,tableName:'session
   cookie:{httpOnly:true,secure:production,sameSite:'lax',maxAge:8*3600e3}}));
 app.use(auth.loadUser);
 app.use(auth.router);
+app.use(require('./lib/directory').router);
+app.use(require('./lib/relationships').router);
+app.use(require('./lib/profile-editor'));
 app.use(require('./routes/public'));
 app.use(require('./routes/field'));
 app.use(require('./routes/admin'));

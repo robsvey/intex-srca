@@ -4,6 +4,7 @@
 <% }else{ %>
 <label class="print-hide">Opening paragraph<textarea data-print-source rows="4"><%=intro%></textarea></label><p class="print-only prose" data-print-copy><%=intro%></p>
 <h2>Verified field reports</h2>
+<% const counted=entries.filter(entry=>entry.people_served!=null); %><p><%=counted.length%> of <%=entries.length%> reports include a headcount.<% if(counted.length){ %> Recorded across visits: <strong><%=counted.reduce((sum,entry)=>sum+Number(entry.people_served),0)%></strong>. A person can appear on several visits.<% } %></p>
 <% entries.forEach(entry=>{ %>
 <article class="note"><h3><%=entry.target%></h3><p><%=entry.summary||entry.kind.replaceAll('_',' ')%></p>
 <% if(entry.people_served!=null){ %><p>People served: <%=entry.people_served%></p><% } %>

@@ -32,6 +32,7 @@ export function photoControls(form, t, translate, icon, error) {
     busy = false,
     generation = 0;
   function clear() {
+    find('#typed-signature').value = '';
     pen.clearRect(0, 0, canvas.width, canvas.height);
     signed = false;
   }
@@ -43,6 +44,7 @@ export function photoControls(form, t, translate, icon, error) {
     ];
   }
   canvas.onpointerdown = (e) => {
+    if (find('#typed-signature').value) clear();
     canvas.setPointerCapture(e.pointerId);
     drawing = true;
     pen.lineWidth = 3;
@@ -58,6 +60,13 @@ export function photoControls(form, t, translate, icon, error) {
   };
   canvas.onpointerup = canvas.onpointercancel = () => {
     drawing = false;
+  };
+  find('#typed-signature').oninput = (event) => {
+    const signature = event.target.value.trim();
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    pen.font = '22px sans-serif';
+    pen.fillText(signature, 8, canvas.height / 2, canvas.width - 16);
+    signed = Boolean(signature);
   };
   find('#clear-signature').onclick = clear;
   find('#minor').onchange = () => (find('#guardian-field').hidden = !find('#minor').checked);
@@ -79,12 +88,20 @@ export function photoControls(form, t, translate, icon, error) {
     find('#consent-scope').textContent = photo
       ? t('Share this photo publicly?', 'Serem disfala foto long pablik?')
       : t('Share this story publicly?', 'Serem disfala stori long pablik?');
+    find('#consent-story').hidden = Boolean(photo);
+    find('#consent-story').textContent = photo ? '' : form.elements.note.value.trim();
     dialog.showModal();
   }
   function collectSigner() {
     const name = find('#subject-name').value.trim(),
       minor = find('#minor').checked,
       guardian = find('#guardian').value.trim();
+    const typed = find('#typed-signature').value.trim().toLowerCase();
+    if (typed && typed !== (minor ? guardian : name).toLowerCase()) {
+      find('#permission-error').textContent = t('Type the signer’s full name.', 'Raetem ful nem blong man o woman wea saen.');
+      find('#typed-signature').focus();
+      return false;
+    }
     if (!name || !signed || !find('#grant').checked || (minor && !guardian) || people.length >= 15) {
       find('#permission-error').textContent = t(
         'Add the name, permission and signature for each person or guardian.',

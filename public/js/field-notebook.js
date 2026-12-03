@@ -1,5 +1,5 @@
 import { openNotebook, sendVisit } from './field-storage.js?v=6';
-import { photoControls } from './field-photos.js?v=6';
+import { photoControls } from './field-photos.js?v=7';
 
 const $ = (selector) => document.querySelector(selector);
 const form = $('#entry'),
@@ -108,7 +108,7 @@ function renderQueue() {
   const info = !unlocked
     ? t('Save visits here, even offline.', 'Sevem olketa visit long fon, nomata no gat internet.')
     : count
-      ? count + t(' waiting to send', ' weit fo send')
+      ? count + t(' waiting. Open notebook to finish sending.', ' weit. Openem buk fo sendem finis.')
       : t('No visits waiting to send.', 'No gat visit wea i weit fo send.');
   $('#phone-info').textContent = info;
   const badge = $('[data-view=queue] [data-badge]');
@@ -491,7 +491,8 @@ function startVisit(value, record = null) {
       people: 'people_served',
       employees: 'employees',
       hours: 'hours_worked',
-      revenue: 'monthly_revenue'
+      revenue: 'monthly_revenue',
+      cost: 'operating_cost'
     }))
       fields[name].value = record[key] ?? '';
     fields.target.value = record.business_id
@@ -696,7 +697,7 @@ form.onsubmit = async (event) => {
         row.newProject = { id: crypto.randomUUID(), name: fields.newName.value.trim(), village: row.village };
     }
     if (business)
-      for (const n of ['employees', 'hours', 'revenue']) {
+      for (const n of ['employees', 'hours', 'revenue', 'cost']) {
         if (!fields[n].validity.valid)
           throw Error(t('Check the business figures.', 'Sekem olketa namba blong bisnis.'));
         row[n] = fields[n].value;

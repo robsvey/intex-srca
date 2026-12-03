@@ -174,7 +174,7 @@ test('ten visits with photos survive replay and publish only with separate revie
   const fieldQueue=async queue=>(await request('/admin/field?queue='+queue,{cookie:admin.cookie})).text();
   assert.ok((await fieldQueue('pending')).includes(decisionForm));
   assert.ok(!(await fieldQueue('public')).includes(decisionForm));
-  const storyForm={action:'publish',title:'Approved story headline',body:'Public story copy.'};
+  const storyForm={version:'0',action:'publish',title:'Approved story headline',body:'Public story copy.'};
   assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:storyForm})).status,409);
   assert.equal((await request('/media/'+photo)).status,404);
   assert.equal((await request('/admin/field/'+record.id,{method:'POST',cookie:admin.cookie,form:{status:'approved',version:record.version,publish:'yes',summary:'Verified public visit'}})).status,303);
@@ -183,6 +183,13 @@ test('ten visits with photos survive replay and publish only with separate revie
   assert.ok(!(await fieldQueue('pending')).includes(decisionForm));
   assert.equal((await request('/admin/consent/'+photo,{method:'POST',cookie:admin.cookie,form:{action:'verify'}})).status,303);
   assert.equal((await request('/media/'+photo)).status,200);
+  assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:storyForm})).status,409);
+  assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:{...storyForm,action:'draft'}})).status,303);
+  const {rows:[revision]}=await db.query('SELECT id FROM editorial_revision WHERE story_id=$1 ORDER BY id DESC LIMIT 1',[story.story_id]);
+  storyForm.version=revision.id;
+  const {rows:[signer]}=await db.query('SELECT person_id FROM story_consent WHERE story_id=$1',[story.story_id]);
+  assert.equal((await request('/field/story-permissions',{cookie:field.cookie})).status,200);
+  assert.equal((await request('/field/story-permissions',{method:'POST',cookie:field.cookie,form:{revision:revision.id,person:signer.person_id,signature:'Test guardian',grant:'yes'}})).status,303);
   assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:storyForm})).status,303);
   const publicPage=await (await request('/impact')).text();
   assert.match(publicPage,/Verified public visit/);assert.match(publicPage,/Approved story headline/);
@@ -247,14 +254,27 @@ test('university milestone access is private and records a disbursement only onc
   const {rows:[i]}=await db.query('SELECT inquiry_id FROM inquiry ORDER BY inquiry_id LIMIT 1');
   const {rows:[c]}=await db.query("INSERT INTO university_call(title,body,open) VALUES('Test call','Test brief',true) RETURNING id");
   const {rows:[a]}=await db.query('INSERT INTO university_application(call_id,inquiry_id) VALUES($1,$2) RETURNING id',[c.id,i.inquiry_id]);
-  const decision=await request('/admin/university/'+a.id,{method:'POST',cookie:admin.cookie,form:{decision:'Approved',score:85}});
+  const decision=await request('/admin/university/'+a.id,{method:'POST',cookie:admin.cookie,form:{decision:'Approved',fit:80,feasibility:85,impact:90}});
   const token=(await decision.text()).match(/href="(\/milestone\/[\w-]+)"/)[1];assert.ok(token);
-  assert.equal((await request(token,{method:'POST',form:{title:'Site visit',body:'Synthetic milestone report'}})).status,200);
+  const post=(path,form)=>request(path,{method:'POST',cookie:admin.cookie,form});
+  assert.equal((await post('/admin/university/'+a.id+'/plan',{title:'Site visit',due:'2027-02-01',amount:50})).status,303);
+  assert.equal((await request('/admin/university',{cookie:admin.cookie})).status,200);
+  const {rows:[plan]}=await db.query('SELECT id FROM milestone_plan WHERE application_id=$1',[a.id]);
+  const formData={plan:plan.id,body:'Synthetic milestone report',ack:'yes'};
+  assert.equal((await request(token)).status,200);
+  assert.equal((await request(token,{method:'POST',form:{...formData,ack:''}})).status,400);
+  assert.equal((await request(token,{method:'POST',form:formData})).status,200);
+  assert.equal((await request(token,{method:'POST',form:formData})).status,409);
   const {rows:[r]}=await db.query('SELECT id FROM milestone_report WHERE application_id=$1',[a.id]);
+  assert.equal((await post('/admin/milestones/'+r.id,{status:'Changes requested'})).status,303);
+  assert.equal((await request(token,{method:'POST',form:{...formData,body:'Revised evidence'}})).status,200);
   assert.equal((await request('/admin/milestones/'+r.id,{method:'POST',cookie:admin.cookie,form:{status:'Accepted'}})).status,303);
   const path='/admin/milestones/'+r.id+'/funding',form={amount:45,reference:'Test ledger reference'};
-  assert.equal((await request(path,{method:'POST',cookie:admin.cookie,form})).status,303);
-  assert.equal((await request(path,{method:'POST',cookie:admin.cookie,form})).status,409);
+  assert.equal((await post(path,form)).status,409);
+  assert.equal((await post('/admin/milestones/'+r.id+'/approve-release',{})).status,303);
+  assert.equal((await post(path,{...form,amount:51})).status,409);
+  assert.equal((await post(path,form)).status,303);
+  assert.equal((await post(path,form)).status,409);
 });
 
 test('field capture files routine work, links offline sites and gates distinct public results',async()=>{
@@ -387,4 +407,156 @@ test('a private photo-only field story is complete and can stay private',async()
   const {rows:[entry]}=await db.query('SELECT missing_details,public_verified FROM field_entry WHERE client_uuid=$1',[clientId]);
   assert.deepEqual(entry.missing_details,[]);
   assert.equal(entry.public_verified,false);
+});
+
+test('a verified document and partner can be published and withdrawn by the office',async()=>{
+  assert.equal((await request('/admin/directory',{cookie:admin.cookie})).status,200);
+  async function submit(fields,role=admin){
+    const data=new FormData();
+    for(const [key,val] of Object.entries(fields))data.append(key,val);
+    return fetch(base+'/admin/directory',{method:'POST',redirect:'manual',headers:{Origin:base,Cookie:role.cookie},body:data});
+  }
+  const file=new Blob([require('node:fs').readFileSync('public/reports/srca-company-profile.pdf')],{type:'application/pdf'});
+  for(const [kind,title] of [['Document','Rehearsal company profile'],['Partner','Practice partner']]){
+    const fields={kind,title,action:'publish',permitted:'yes',...(kind==='Document'?{date:'2026-12-03',file}:{website:'https://example.org'})};
+    assert.equal((await submit(fields,viewer)).status,403);
+    assert.equal((await submit(fields)).status,303);
+    const {rows:[item]}=await db.query('SELECT id,version FROM public_directory_item WHERE title=$1',[title]);
+    const page=kind==='Document'?'/accountability':'/about';
+    assert.ok((await (await request(page)).text()).includes(title));
+    if(kind==='Document')assert.equal((await request('/documents/'+item.id)).status,200);
+    assert.equal((await submit({...fields,...item,action:'withdraw'})).status,303);
+    assert.equal((await submit({...fields,...item})).status,409);
+    assert.ok(!(await (await request(page)).text()).includes(title));
+    if(kind==='Document')assert.equal((await request('/documents/'+item.id)).status,404);
+  }
+});
+test('business drafts stay private, reject stale edits, and can be restored',async()=>{
+  const {rows:[b]}=await db.query('SELECT business_id FROM business ORDER BY business_id LIMIT 1');
+  const path='/admin/editorial/business/'+b.business_id;
+  const current=async()=>(await db.query('SELECT id FROM editorial_revision WHERE business_id=$1 ORDER BY id DESC LIMIT 1',[b.business_id])).rows[0]?.id||0;
+  const save=(form)=>request(path,{method:'POST',cookie:admin.cookie,form});
+  assert.equal((await request(path,{cookie:admin.cookie})).status,200);
+  const v=await current();
+  assert.equal((await save({action:'publish',body:'Verified demo profile',version:v})).status,303);
+  const published=await current();
+  assert.equal((await save({action:'draft',body:'Private change',version:published})).status,303);
+  assert.equal((await save({action:'publish',body:'Concurrent change',version:published})).status,409);
+  const page=await (await request('/businesses/'+b.business_id)).text();
+  assert.match(page,/Verified demo profile/);assert.doesNotMatch(page,/Private change/);
+  assert.equal((await save({action:'restore',revision:published,version:await current()})).status,303);
+  assert.equal((await save({action:'withdraw',version:await current()})).status,303);
+  assert.equal((await request('/businesses/'+b.business_id)).status,404);
+});
+test('email two-step sign-in covers roles, cooldown, expiry, guessing limit, replay and sender outage',async()=>{
+  const mail=require('../lib/mail'),challenge=require('../lib/email-challenge'),previous=mail.send;
+  const staff=await account('editor');
+  let code;
+  mail.send=async(recipient,subject,body)=>{assert.match(recipient,/@sr-ca.example$/);code=body.match(/\b\d{6}\b/)[0];};
+  process.env.STAFF_VERIFICATION_METHOD='email';
+  try{
+    for(const [role,person] of [['editor',staff],['field',field],['admin',admin],['viewer',viewer]]){
+      const r=await request('/login',{method:'POST',form:{email:role+'@sr-ca.example',password,next:'/admin'}});
+      assert.equal(r.status,200);assert.match(await r.text(),/Email code/);
+      const cookie=r.headers.get('set-cookie').split(';')[0];
+      assert.equal((await request('/login/resend',{method:'POST',cookie,form:{}})).status,429);
+      assert.equal((await request('/login/verify',{method:'POST',cookie,form:{code}})).status,303);
+      assert.equal((await db.query('SELECT 1 FROM staff_email_challenge WHERE staff_id=$1',[person.id])).rowCount,0);
+    }
+    await challenge.issue(admin.id,'practice');
+    const oldCode=code;
+    await db.query("UPDATE staff_email_challenge SET issued_at=now()-interval '2 minutes' WHERE staff_id=$1",[admin.id]);
+    await challenge.issue(admin.id,'replacement');
+    await assert.rejects(challenge.verify(admin.id,'practice',oldCode),{status:401});
+    for(let n=0;n<5;n++)await assert.rejects(challenge.verify(admin.id,'replacement','bad'),{status:401});
+    await assert.rejects(challenge.verify(admin.id,'replacement',code),{status:401});
+    await db.query('DELETE FROM staff_email_challenge WHERE staff_id=$1',[admin.id]);
+    await challenge.issue(admin.id,'expired');
+    await db.query("UPDATE staff_email_challenge SET expires_at=now()-interval '1 minute' WHERE staff_id=$1",[admin.id]);
+    await assert.rejects(challenge.verify(admin.id,'expired',code),{status:401});
+    mail.send=async()=>{throw Error('test outage');};
+    await assert.rejects(challenge.issue(field.id,'outage'),{status:503});
+    assert.equal((await db.query('SELECT 1 FROM staff_email_challenge WHERE staff_id=$1',[field.id])).rowCount,0);
+  }finally{mail.send=previous;delete process.env.STAFF_VERIFICATION_METHOD;}
+});
+test('mentoring, verified email changes, repeat opt-in and triage corrections reach staff',async()=>{
+  const ids=(await db.query("SELECT (SELECT pillar_id FROM pillar LIMIT 1) AS pillar,(SELECT support_type_id FROM support_type WHERE support_type_name='Mentoring') AS support")).rows[0];
+  const form={...ids,type:'Business',first:'Practice',last:'Mentor',email:'practice.mentor@example.org',organization:'Demo business',role:'Mentor',country:'Solomon Islands',locationVersion:1,state:'Malaita',message:'I can mentor people.',consent:'yes',newsletter:'yes',requestId:crypto.randomUUID()};
+  const send=f=>request('/inquiries',{method:'POST',form:f});
+  assert.equal((await send({...form,role:''})).status,400);
+  assert.equal((await send(form)).status,303);
+  assert.equal((await send(form)).status,303);
+  const second={...form,requestId:crypto.randomUUID(),first:'Changed',newsletter:''};
+  assert.equal((await send(second)).status,303);
+  const {rows:records}=await db.query('SELECT i.*,c.email,c.newsletter_opt_in FROM inquiry i JOIN contact c USING(contact_id) WHERE c.email=$1 ORDER BY inquiry_id',[form.email]);
+  assert.equal(records.length,2);assert.equal(records[1].submitted_profile.first_name,'Changed');
+  assert.equal(records[1].owner_staff_id,records[0].owner_staff_id);assert.equal(records[1].newsletter_opt_in,true);
+  const n=records[0].inquiry_id,path='/admin/crm/'+n;
+  const ack=(await db.query("SELECT body FROM mail_outbox WHERE inquiry_id=$1 AND kind='ack'",[n])).rows[0].body;
+  const unsub=new URL(ack.match(/https?:\/\/\S+/)[0]).pathname;
+  assert.equal((await request(unsub)).status,200);
+  assert.equal((await request(unsub,{method:'POST',form:{}})).status,200);
+  assert.equal((await db.query('SELECT newsletter_opt_in FROM contact WHERE contact_id=$1',[records[0].contact_id])).rows[0].newsletter_opt_in,false);
+  await require('../lib/assistant').triage(n);
+  const review=await request(path+'/review-triage',{cookie:admin.cookie,method:'POST',form:{type:'Other',pillar:ids.pillar,priority:'strategic',spam:'yes',owner:admin.id}});
+  assert.equal(review.status,303);
+  assert.ok((await db.query('SELECT proposed,reviewed FROM triage_review WHERE inquiry_id=$1',[n])).rows[0].reviewed.spam);
+  const exportFile=await request('/admin/export/crm',{cookie:admin.cookie});
+  assert.match(await exportFile.text(),/Mentoring/);
+  assert.equal((await request(path+'/change-email',{cookie:admin.cookie,method:'POST',form:{email:'confirmed@example.org'}})).status,303);
+  const message=(await db.query("SELECT body FROM mail_outbox WHERE recipient='confirmed@example.org' AND kind='verification'")).rows[0];
+  const verify=new URL(message.body.match(/https?:\/\/\S+/)[0]).pathname;
+  assert.equal((await request(verify)).status,200);
+  assert.equal((await request(verify,{method:'POST',form:{}})).status,200);
+  assert.equal((await request(verify,{method:'POST',form:{}})).status,410);
+  assert.equal((await db.query('SELECT email FROM contact WHERE contact_id=$1',[records[0].contact_id])).rows[0].email,'confirmed@example.org');
+});
+test('Honiara follow-up falls due on the fifth weekday and only the first human reply counts',async()=>{
+  const {rows:[days]}=await db.query("SELECT srca_business_days('2026-12-04 14:00+11','2026-12-06 20:00+11') weekend,srca_business_days('2026-12-04 14:00+11','2026-12-10 23:59+11') early,srca_business_days('2026-12-04 14:00+11','2026-12-11 00:00+11') due");
+  assert.deepEqual(days,{weekend:0,early:4,due:5});
+  const {rows:[item]}=await db.query("SELECT inquiry_id FROM inquiry WHERE first_response_at IS NULL ORDER BY inquiry_id LIMIT 1");
+  const n=item.inquiry_id,path='/admin/crm/'+n;
+  assert.equal((await request(path,{method:'POST',cookie:admin.cookie,form:{action:'update',stage:'Contacted',type:'Donor',owner:admin.id}})).status,303);
+  const responded=async()=>(await db.query('SELECT first_response_at FROM inquiry WHERE inquiry_id=$1',[n])).rows[0].first_response_at;
+  assert.equal(await responded(),null);
+  const mail=require('../lib/mail'),original=mail.send;
+  await db.query("UPDATE mail_outbox SET next_attempt=now()+interval '2 days'");
+  await db.query("DELETE FROM mail_outbox WHERE inquiry_id=$1 AND kind='reply'",[n]);
+  await db.query("INSERT INTO mail_outbox(inquiry_id,recipient,subject,body,kind) VALUES ($1,'fixture@example.org','Test','Test','reply')",[n]);
+  process.env.MAIL_FROM='local@example.org';process.env.MAIL_DELIVERY_ENABLED='true';
+  try{
+    mail.send=async()=>{throw Error('local test');};await mail.deliver();assert.equal(await responded(),null);
+    await db.query("UPDATE mail_outbox SET next_attempt=now() WHERE inquiry_id=$1 AND kind='reply'",[n]);
+    mail.send=async()=>{};await mail.deliver();assert.ok(await responded());
+  }finally{mail.send=original;delete process.env.MAIL_FROM;delete process.env.MAIL_DELIVERY_ENABLED;}
+});
+test('a university can apply to an open call and submit a general proposal after it closes',async()=>{
+  const post=(path,form,cookie)=>request(path,{method:'POST',cookie,form});
+  const title='Coastal workforce rehearsal';
+  assert.equal((await post('/admin/university',{title,body:'Synthetic project brief',open:'yes'},admin.cookie)).status,303);
+  const {rows:[c]}=await db.query('SELECT id FROM university_call WHERE title=$1',[title]);
+  assert.match(await (await request('/university')).text(),/Coastal workforce rehearsal/);
+  const {rows:[choices]}=await db.query("SELECT (SELECT pillar_id FROM pillar LIMIT 1) pillar,(SELECT support_type_id FROM support_type WHERE support_type_name='Student project') support");
+  const form={...choices,first:'Sample',last:'Professor',type:'University',country:'Ireland',state:'Does not apply',locationVersion:'1',role:'Supervisor',university:'Course University',program:'Water management',message:'Classroom proposal',consent:'yes',email:'course-team@example.org',call:c.id,requestId:crypto.randomUUID()};
+  assert.equal((await post('/inquiries',form)).status,303);
+  assert.equal((await post('/admin/university/'+c.id+'/call-status',{open:'no'},admin.cookie)).status,303);
+  assert.doesNotMatch(await (await request('/university')).text(),/Coastal workforce rehearsal/);
+  assert.equal((await post('/inquiries',{...form,requestId:crypto.randomUUID()})).status,400);
+  assert.equal((await post('/inquiries',{...form,call:'',requestId:crypto.randomUUID()})).status,303);
+});
+test('monthly coverage retains unknown, zero, loss and profitable months',async()=>{
+  const {rows:[b]}=await db.query('SELECT business_id FROM business ORDER BY business_id LIMIT 1');
+  await db.query('UPDATE business SET published=true WHERE business_id=$1',[b.business_id]);
+  let month=1;
+  for(const cost of [undefined,0,200,50]){
+    const day='2033-0'+month+++'-01',clientId=crypto.randomUUID();
+    const r=await request('/api/field/sync',{method:'POST',cookie:field.cookie,body:{captureVersion:2,clientId,mutationId:crypto.randomUUID(),staffId:field.id,kind:'business_metrics',business:b.business_id,day,village:'Office test',employees:1,hours:10,revenue:100,cost,photos:[]}});
+    assert.equal(r.status,200);
+    const {rows:[entry]}=await db.query('SELECT field_entry_id,operating_cost FROM field_entry WHERE client_uuid=$1',[clientId]);
+    assert.equal(entry.operating_cost===null?null:Number(entry.operating_cost),cost??null);
+    await db.query("UPDATE field_entry SET public_verified=true,review_status='approved' WHERE field_entry_id=$1",[entry.field_entry_id]);
+  }
+  const publicCopy=await (await request('/businesses/'+b.business_id)).text();
+  assert.match(publicCopy,/50% of operating costs/);assert.match(publicCopy,/200% of operating costs/);
+  assert.doesNotMatch(publicCopy,/NaN|Infinity/);
 });
