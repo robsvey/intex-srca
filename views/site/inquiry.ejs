@@ -1,7 +1,7 @@
 <% const givingType=['Donor','Institutional funder'].includes(preselected);
 const presetPillar=({'/work/education':'Education','/work/water':'Basic Human Needs','/work/jobs':'Job Creation'})[source];
 const firstSupport=preselected==='University'?'Student project':givingType?'Funding':'';
-const [formTitle,formLead]=inquiryCopy[preselected]||[title,lead];
+const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:inquiryCopy[preselected])||[title,lead];
 %>
 <section class="frame giving-form-layout" id="giving-form">
   <aside class="giving-context">
@@ -19,7 +19,7 @@ const [formTitle,formLead]=inquiryCopy[preselected]||[title,lead];
     <label hidden>Website<input name="website" tabindex="-1" autocomplete="off"></label>
     <ol class="form-progress" hidden aria-label="Form progress"><li aria-current="step">Your interests</li><li>Your details</li></ol>
     <section data-step="1"><h2 tabindex="-1">Your interests</h2>
-      <label>I’m contacting you as<select name="type"><% roleTypes.forEach(t=>{ %><option data-heading="<%=inquiryCopy[t]?.[0]||title%>" data-lead="<%=inquiryCopy[t]?.[1]||lead%>" <%=t===preselected?'selected':''%>><%=t%></option><% }) %></select></label>
+      <label>I’m contacting you as<select name="type"><% roleTypes.forEach(t=>{ %><option data-heading="<%=contactOverride&&t==='Donor'?title:inquiryCopy[t]?.[0]||title%>" data-lead="<%=contactOverride&&t==='Donor'?lead:inquiryCopy[t]?.[1]||lead%>" <%=t===preselected?'selected':''%>><%=t%></option><% }) %></select></label>
       <fieldset class="choice-field" data-choice-group><legend>Which programs interest you?</legend><p class="choice-hint">Choose one or more.</p><div class="program-choices"><% options.pillars.forEach(o=>{ %><label class="choice-pill program-choice"><input type="checkbox" name="pillar" value="<%=o.id%>" <%=o.name===presetPillar?'checked':''%>><span><strong data-choice-name><%=o.name==='Basic Human Needs'?'Water and housing':o.name%></strong><small><%=({'Education':'School fees, uniforms and books','Basic Human Needs':'Water points and home repairs','Job Creation':'Paid work and practical training'})[o.name]||''%></small></span></label><% }) %></div></fieldset>
       <fieldset class="choice-field" data-choice-group><legend>How would you like to contribute?</legend><div><% options.support.forEach(o=>{ %><label class="choice-pill"><input type="checkbox" name="support" value="<%=o.id%>" data-support="<%=o.name%>" <%=firstSupport===o.name?'checked':''%>><span><%=o.name%></span></label><% }) %></div></fieldset>
       <label data-types="Donor|Institutional funder">Giving range (USD)<select name="giving"><option>Prefer to discuss</option><option>Under $1,000</option><option>$1,000–$9,999</option><option>$10,000 or more</option></select></label>

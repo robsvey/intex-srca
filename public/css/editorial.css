@@ -75,7 +75,7 @@
 .field-portrait a{color:#ffe5ab;font-weight:600}
 .hero-map-switch{margin:0}.hero-map-switch summary{list-style:none;display:flex;align-items:center;gap:9px;padding:10px 16px;min-height:44px;background:#e4e9d9;color:var(--ink);font-size:.85rem}
 .hero-map-switch summary::-webkit-details-marker{display:none}.hero-map-switch summary:hover{background:#d7e1ce}
-.hero-map-switch summary>span:last-child{margin-left:auto}.map-symbol{font:1.5rem/1 Georgia,serif}
+.hero-map-switch summary>span:last-child{margin-inline-start:0}.map-symbol{font:1.5rem/1 Georgia,serif}
 .hero-map-switch:not([open]) .when-map,.hero-map-switch[open] .when-photo,.hero-media:has(.hero-map-switch[open])>.field-portrait{display:none}
 .hero-map-switch[open] .atlas-sheet{max-width:505px}
 .giving-invite{display:grid;grid-template-columns:1.05fr 1fr;align-items:stretch;background:#173d32;color:#faf6e8;margin-block:clamp(20px,3.5vw,50px);overflow:hidden}

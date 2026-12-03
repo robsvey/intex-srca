@@ -22,7 +22,7 @@ router.use('/admin',(req,res,next)=>{
   next();
 });
 function saved(req,res,path,message){
-  req.session.officeNotice={path,message};
+  req.session.officeNotice={path:path.split('#')[0],message};
   res.redirect(303,path);
 }
 function view(res,section,values={}){return res.render('workspace/admin',{section,title:office.areas[section],stages,roleTypes,pages,...values});}
@@ -215,29 +215,98 @@ router.post('/admin/conflicts/:id',write,wrap(async(req,res)=>{
     await c.query('UPDATE entry_conflict SET resolved=true WHERE conflict_id=$1',[n]);await audit(c,req.user.id,'resolve','entry_conflict',n);
   });saved(req,res,'/admin/field','Conflicting edits resolved.');
 }));
+const cms=require('../lib/page-content');
+const renderPage=require('../lib/render-page');
+const {photos}=require('../lib/editorial');
 router.get('/admin/content',read,wrap(async(req,res)=>{
-  const {rows}=await db.query('SELECT p.slug,v.version_no,v.status,v.body,v.page_version_id FROM page p JOIN page_version v USING(page_id) ORDER BY v.created_at DESC LIMIT 80');
-  const {rows:businesses}=await db.query('SELECT business_id,business_name,description,published FROM business ORDER BY business_name');
-  const {rows:pillars}=await db.query('SELECT pillar_id,pillar_name FROM pillar ORDER BY pillar_id');
-  const {rows:projects}=await db.query('SELECT project_name,province FROM project ORDER BY project_name');
-  view(res,'content',{rows,businesses,pillars,projects});
+  const [{rows:versions},{rows:businesses},{rows:pillars},{rows:projects}]=await Promise.all([
+    db.query("SELECT DISTINCT ON (p.slug) p.slug,v.status,v.created_at FROM page p JOIN page_version v USING(page_id) WHERE v.status IN ('published','draft') ORDER BY p.slug,v.version_no DESC"),
+    db.query('SELECT business_id,business_name,description,published FROM business ORDER BY business_name'),
+    db.query('SELECT pillar_id,pillar_name FROM pillar ORDER BY pillar_id'),
+    db.query('SELECT project_name,province FROM project ORDER BY project_name')
+  ]);
+  view(res,'content',{cms,versions,businesses,pillars,projects});
+}));
+async function revisions(slug){
+  if(!Object.hasOwn(cms.paths,slug))fail(404,'Page unavailable.');
+  return (await db.query(`SELECT v.page_version_id AS id,v.version_no,v.status,v.created_at,s.first_name,s.last_name
+    FROM page p JOIN page_version v USING(page_id) JOIN staff s ON s.staff_id=v.edited_by
+    WHERE p.slug=$1 ORDER BY v.version_no DESC`,[slug])).rows;
+}
+function revisionKey(history){
+  return [history[0]?.id||0,history.find(v=>v.status==='published')?.id||0].join('-');
+}
+async function selectedContent(slug,history,version){
+  if(version==='original')return {selected:null,raw:null,copy:cms.contentFor(slug,null)};
+  const selected=version===undefined?history.find(v=>v.status!=='archived'):history.find(v=>v.id===id(version));
+  if(version!==undefined&&!selected)fail(404,'Page version unavailable.');
+  const record=selected?(await db.query('SELECT body FROM page_version WHERE page_version_id=$1',[selected.id])).rows[0]:null;
+  const raw=record?office.pageText(record):null;
+  return {selected,raw,copy:cms.contentFor(slug,raw)};
+}
+router.get('/admin/content/:slug',read,wrap(async(req,res)=>{
+  const slug=req.params.slug,history=await revisions(slug);
+  const page=await selectedContent(slug,history,req.query.version);
+  res.set('Cache-Control','private, no-store').render('workspace/content-editor',{
+    ...page,slug,history,cms,photos,original:req.query.version==='original',base:revisionKey(history),section:'content',
+    title:cms.labels[slug],detail:cms.labels[slug],edit:req.user.role!=='viewer'
+  });
+}));
+router.get('/admin/content/:slug/preview',read,wrap(async(req,res)=>{
+  const slug=req.params.slug,history=await revisions(slug),{raw}=await selectedContent(slug,history,req.query.version);
+  res.locals.cmsPreview=true;
+  res.locals.user=null;
+  res.set({'Cache-Control':'private, no-store','X-SRCA-Preview':'page','X-Robots-Tag':'noindex'});
+  return renderPage(req,res,slug,raw);
+}));
+router.post('/admin/content/:slug/preview',write,wrap(async(req,res)=>{
+  const slug=req.params.slug;
+  if(!Object.hasOwn(cms.paths,slug))fail(404,'Page unavailable.');
+  res.locals.cmsPreview=true;
+  res.locals.user=null;
+  res.set({'Cache-Control':'private, no-store','X-SRCA-Preview':'page','X-Robots-Tag':'noindex'});
+  return renderPage(req,res,slug,cms.fromForm(slug,req.body));
 }));
 router.post('/admin/content',write,wrap(async(req,res)=>{
-  const b=req.body;if(!Object.hasOwn(pages,b.slug))fail(400,'Choose a public page.');
+  const b=req.body,slug=b.slug;
+  if(!Object.hasOwn(cms.paths,slug))fail(400,'Choose a public page.');
+  const copy=cms.fromForm(slug,b),publish=b.action==='publish';
   await transaction(async c=>{
-    const {rows:[p]}=await c.query('INSERT INTO page(slug,title) VALUES($1,$2) ON CONFLICT(slug) DO UPDATE SET slug=excluded.slug RETURNING page_id',[b.slug,pages[b.slug][0]]);
-    const body=JSON.stringify({title:text(b.title,150),body:text(b.body,6000)});
-    const {rows:[v]}=await c.query("INSERT INTO page_version(page_id,version_no,body,status,edited_by) SELECT $1,coalesce(max(version_no),0)+1,$2,'draft',$3 FROM page_version WHERE page_id=$1 RETURNING page_version_id",[p.page_id,body,req.user.id]);
-    await audit(c,req.user.id,'draft','page_version',v.page_version_id);
-  });saved(req,res,'/admin/content','Page draft saved.');
+    const {rows:[p]}=await c.query('INSERT INTO page(slug,title) VALUES($1,$2) ON CONFLICT(slug) DO UPDATE SET slug=excluded.slug RETURNING page_id',[slug,pages[slug][0]]);
+    const {rows:history}=await c.query('SELECT page_version_id AS id,version_no,status,body FROM page_version WHERE page_id=$1 ORDER BY version_no DESC',[p.page_id]);
+    if(b.base!==undefined&&b.base!==revisionKey(history))fail(409,'Another editor changed this page. Open the latest version before saving your changes.');
+    const active=history.find(v=>v.status!=='archived');
+    // Older clients submit only the introduction. Keep sections saved by a newer editor.
+    if(active && !Object.hasOwn(copy,'sections')){
+      const previous=office.pageText(active);
+      if(Array.isArray(previous.sections))copy.sections=previous.sections;
+      if(previous.heroPhoto)copy.heroPhoto=previous.heroPhoto;
+    }
+    let versionId=active?.id;
+    const same=active && JSON.stringify(cms.contentFor(slug,office.pageText(active)))===JSON.stringify(cms.contentFor(slug,copy));
+    if(!same || (!publish && active?.status==='published')){
+      await c.query("UPDATE page_version SET status='archived' WHERE page_id=$1 AND status='draft'",[p.page_id]);
+      const {rows:[v]}=await c.query("INSERT INTO page_version(page_id,version_no,body,status,edited_by) VALUES($1,$2,$3,'draft',$4) RETURNING page_version_id",[p.page_id,(history[0]?.version_no||0)+1,JSON.stringify(copy),req.user.id]);
+      versionId=v.page_version_id;
+      await audit(c,req.user.id,'draft','page_version',versionId);
+    }
+    if(publish)await publishVersion(c,p.page_id,versionId,req.user.id);
+  });
+  saved(req,res,'/admin/content/'+slug,publish?'Page published.':'Draft saved.');
 }));
+async function publishVersion(c,pageId,versionId,staffId){
+  await c.query("UPDATE page_version SET status='archived' WHERE page_id=$1 AND status='published' AND page_version_id<>$2",[pageId,versionId]);
+  const result=await c.query("UPDATE page_version SET status='published',published_at=now() WHERE page_version_id=$1 AND status<>'published'",[versionId]);
+  if(result.rowCount)await audit(c,staffId,'publish','page_version',versionId);
+}
 router.post('/admin/content/:id/publish',write,wrap(async(req,res)=>{
   const n=id(req.params.id);
-  await transaction(async c=>{
-    const {rows:[v]}=await c.query('SELECT p.page_id FROM page p JOIN page_version v USING(page_id) WHERE v.page_version_id=$1 FOR UPDATE OF p',[n]);if(!v)fail(404,'Version unavailable.');
-    await c.query("UPDATE page_version SET status='archived' WHERE page_id=$1 AND status='published'",[v.page_id]);
-    await c.query("UPDATE page_version SET status='published',published_at=now() WHERE page_version_id=$1",[n]);await audit(c,req.user.id,'publish','page_version',n);
-  });saved(req,res,'/admin/content','Page version published.');
+  const slug=await transaction(async c=>{
+    const {rows:[v]}=await c.query('SELECT p.page_id,p.slug FROM page p JOIN page_version v USING(page_id) WHERE v.page_version_id=$1 FOR UPDATE OF p',[n]);
+    if(!v)fail(404,'Version unavailable.');
+    await publishVersion(c,v.page_id,n,req.user.id);
+    return v.slug;
+  });saved(req,res,'/admin/content/'+slug,'Page published.');
 }));
 router.post('/admin/targets',write,wrap(async(req,res)=>{
   const b=req.body,name=text(b.name,150),province=text(b.province,50),description=text(b.description,3000);
@@ -252,13 +321,13 @@ router.post('/admin/targets',write,wrap(async(req,res)=>{
       const {rows:[a]}=await c.query('INSERT INTO business(business_name,description,start_date,province,latitude,longitude,sustain_target_revenue) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING business_id',[name,description,b.start,province,b.lat,b.lon,Number(b.target)]);
       await audit(c,req.user.id,'create','business',a.business_id);
     }else fail(400,'Choose a target type.');
-  });saved(req,res,'/admin/content','Field program added.');
+  });saved(req,res,'/admin/content#programs','Field program added.');
 }));
 router.post('/admin/business/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id);await transaction(async c=>{
     const r=await c.query('UPDATE business SET description=$2,published=$3 WHERE business_id=$1',[n,text(req.body.description,3000),req.body.publish==='yes']);
     if(!r.rowCount)fail(404,'Business unavailable.');await audit(c,req.user.id,'update','business',n);
-  });saved(req,res,'/admin/content','Business profile saved.');
+  });saved(req,res,'/admin/content#businesses','Business profile saved.');
 }));
 router.get('/admin/consent',read,wrap(async(req,res)=>{
   const search=String(req.query.q||'').trim().slice(0,100),page=office.pageNumber(req.query.page);
