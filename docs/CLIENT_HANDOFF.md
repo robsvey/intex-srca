@@ -2,7 +2,7 @@
 
 **Prepared December 3, 2026 for the Honiara office, the board and the person maintaining the website.** The donor website, staff workspace and field notebook share one database. An officer can capture evidence without signal. Office staff decide what is complete, what is private and what donors can see.
 
-This guide describes the December 3 release candidate. Production was last reviewed on main at `cb1c77a`. The release candidate adds email verification, revised office and field workflows, and the brand kit. See the [decision-by-decision rehearsal record](DECEMBER_3_ACCEPTANCE.md) for tested behavior and external checks.
+This guide covers the December 3 release with database migrations 007 and 008. It includes staff email verification, revised office and field workflows, and the brand kit. See the [decision-by-decision rehearsal record](DECEMBER_3_ACCEPTANCE.md) for tested behavior and external checks.
 
 
 ## Start here
@@ -14,7 +14,7 @@ This guide describes the December 3 release candidate. Production was last revie
 | [Field notebook](https://risesolomons.org/field) | Field officers | Open once with signal, sign in, set up the device passphrase and allow the notebook to finish loading before traveling. |
 | [Practice notebook](https://risesolomons.org/field/practice) | Trainers and new officers | Try the activity buttons with made-up details. This training path keeps practice visits in the browser tab. |
 
-**Access.** The office administrator can issue named staff accounts through Operations. An editor can handle inquiries, review entries and publish. A viewer can read. Field officers capture their own visits. Admins also manage access, export the CRM and record disbursements. Give people the role their job requires. Transfer passwords, recovery methods and team links privately. The production review used individual passwords. The application also supports authenticator codes. The candidate supports email two-step verification. After the operator enables it, enter the six-digit code sent to your individual staff mailbox. An enrolled authenticator can also be used.
+**Access.** The office administrator can issue named staff accounts through Operations. An editor can handle inquiries, review entries and publish. A viewer can read. Field officers capture their own visits. Admins also manage access, export the CRM and record disbursements. Give people the role their job requires. Transfer passwords, recovery methods and team links privately. For email two-step verification, enter the six-digit code sent to your individual staff mailbox. An enrolled authenticator can also be used.
 
 ## A field officer’s shift
 
@@ -50,7 +50,7 @@ This guide describes the December 3 release candidate. Production was last revie
 | Asset | Location and intended use | Handoff status |
 | --- | --- | --- |
 | Editable full logo and icon | The [asset directory](../prototype/assets) contains srca-logo-full and srca-logo-icon artwork in color, black and white. Choose SVG for editing or scalable digital use. | Six editable SVGs in the release. |
-| Print versions | Use the corresponding print PDF for a printer. Use the white version on a dark surface. Compare a sample at actual size. | Six PDFs in the release. The local Brand page exposes direct downloads for all six. |
+| Print versions | Use the corresponding print PDF for a printer. Use the white version on a dark surface. Compare a sample at actual size. | Six PDFs in the release. The Brand page exposes direct downloads for all six. |
 | PNG exports | For systems that require a bitmap, download the brand kit from the Brand resources page. | Twelve transparent PNGs at widths of 512 and 1024 pixels, alongside six SVGs and six print PDFs. |
 | Type, photos and content | Inspect the [design source](../context/sources/SRC-design-handoff) and the supplied organizational materials. Keep font licenses, photo provenance and each person’s consent with the handoff. | Individual photo or third-party permissions must follow the original material. A public-use decision can be withdrawn. |
 | Ownership record | Intended recipient: Solomon Rise & Care Association. Have the team and SRCA identify the original works, contributors, third-party material, rights granted and actual acceptance date. Send a copy of the executed record to both parties. | The guide documents the package. A signed assignment and accepted transfer have not been verified. |
