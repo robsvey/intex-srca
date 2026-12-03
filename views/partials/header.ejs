@@ -1,19 +1,31 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#122e28"><title><%= title %> | Solomon Rise &amp; Care</title><link rel="icon" href="/assets/srca-logo-icon-color.svg"><link rel="stylesheet" href="/css/styles.css"><% if (typeof fieldPage !== 'undefined') { %><link rel="manifest" href="/field/manifest.webmanifest"><% } %><% if(typeof publicPage!=='undefined'&&publicPage){ %><link rel="stylesheet" href="/css/editorial.css"><% } %><link rel="stylesheet" href="/css/controls.css"></head><body class="<%=typeof publicPage!=='undefined'&&publicPage?'public-site':''%>">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12332a"><title><%= title %> | Solomon Rise &amp; Care</title><link rel="icon" href="/assets/srca-logo-icon-color.svg"><link rel="stylesheet" href="/css/styles.css"><% if (typeof fieldPage !== 'undefined') { %><link rel="manifest" href="/field/manifest.webmanifest"><% } %><% if(typeof publicPage!=='undefined'&&publicPage){ %><link rel="stylesheet" href="/css/editorial.css"><% } %><link rel="stylesheet" href="/css/controls.css"><% if(typeof publicPage!=='undefined'&&publicPage){ %><link rel="stylesheet" href="/css/v4.css"><% } %></head><body class="<%=typeof publicPage!=='undefined'&&publicPage?'public-site page-'+(typeof slug==='string'?slug:'other'):''%>">
 <a class="skip" href="#main">Skip to content</a>
 <% const currentSlug=typeof slug==='string'?slug:'';
-const navItems=[['work','/work','Our work'],['impact','/impact','Impact map'],['about','/about','About'],['accountability','/accountability','Accountability'],['partner','/get-involved','Get involved']];
-const primary=currentSlug=== 'education'||currentSlug==='water'||currentSlug==='jobs'?'work':currentSlug;
+const donorLayout=typeof publicPage!=='undefined'&&publicPage;
+const navItems=[['about','/about','Our story'],['impact','/impact','Impact map'],['accountability','/accountability','Accountability'],['partner','/get-involved','Get involved']];
+const primary=['education','water','jobs','work'].includes(currentSlug)?'about':currentSlug;
 const giveUrl='/contact?type=Donor'+(currentSlug?'&from='+currentSlug:'');
 %>
-<header class="mast"><div class="frame mast-inner">
-  <a href="/" aria-label="Solomon Rise and Care home"><img class="wordmark" src="/assets/srca-logo-full-color.svg" alt="Solomon Rise &amp; Care" width="172" height="54"></a>
+<header class="mast <%=currentSlug==='home'?'mast--over':''%>"><div class="frame mast-inner">
+  <a href="/" aria-label="Solomon Rise and Care home"><img class="wordmark" src="/assets/srca-logo-full-<%=typeof publicPage!=='undefined'&&publicPage?'white':'color'%>.svg" alt="Solomon Rise &amp; Care" width="172" height="54"></a>
   <nav aria-label="Main navigation">
     <% navItems.forEach(([key,href,label])=>{ %><a href="<%=href%>" <% if(primary===key){ %>aria-current="<%=key===currentSlug?'page':'location'%>"<% } %>><%=label%></a><% }) %>
-    <a class="cta" href="<%=giveUrl%>">Donate <span aria-hidden="true">↗</span></a>
+    <% if(!donorLayout){ %><a class="cta" href="<%=giveUrl%>">Donate</a><% } %>
   </nav>
-  <a class="mobile-give cta" href="<%=giveUrl%>">Donate ↗</a>
+  <% if(donorLayout){ %>
+  <a class="cta" href="<%=giveUrl%>">Donate</a>
+  <details class="pulldown"><summary><span class="burger" aria-hidden="true"></span>Menu</summary>
+    <div class="pulldown-panel"><div class="frame pulldown-grid">
+      <section><h2>Who we are</h2><a href="/about">Our story</a><a href="/accountability">Accountability</a><a href="/privacy">Privacy &amp; consent</a></section>
+      <section><h2>Our work</h2><a href="/work">All programs</a><a href="/work/education">Education</a><a href="/work/water">Water and housing</a><a href="/work/jobs">Job creation</a><a href="/businesses">Our businesses</a></section>
+      <section><h2>Impact</h2><a href="/impact">Impact map</a><a href="/impact#founders-report">Founders’ results</a><a href="/work/water#home-repair">Before and after</a></section>
+      <section><h2>Get involved</h2><a class="pulldown-give" href="<%=giveUrl%>">Donate</a><a href="/university">University projects</a><a href="/get-involved">Businesses and partners</a><a href="/contact?type=Other">Contact the team</a></section>
+    </div></div>
+  </details>
+  <% }else{ %><a class="mobile-give cta" href="<%=giveUrl%>">Donate</a>
   <details class="mobile-nav"><summary>Menu</summary><section>
-    <% navItems.forEach(([key,href,label])=>{ %><a href="<%=href%>" <% if(primary===key){ %>aria-current="<%=key===currentSlug?'page':'location'%>"<% } %>><%=label%></a><% }) %>
-  </section></details>
+    <% navItems.forEach(([,href,label])=>{ %><a href="<%=href%>"><%=label%></a><% }) %>
+    <a href="/work">Our work</a>
+  </section></details><% } %>
 </div></header>
 <main id="main" tabindex="-1">

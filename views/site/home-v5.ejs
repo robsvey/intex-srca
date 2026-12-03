@@ -1,0 +1,46 @@
+<section class="v6-hero" aria-labelledby="home-title">
+  <picture class="v6-hero-photo">
+    <source media="(max-width: 760px)" srcset="/assets/<%=heroPhoto%>-small.webp">
+    <img src="/assets/<%=heroPhoto%>.webp" alt="<%=photos[heroPhoto]%>" width="1200" height="1600" fetchpriority="high">
+  </picture>
+  <div class="frame v6-hero-copy">
+    <p class="v5-kicker">Solomon Rise &amp; Care &middot; Honiara</p>
+    <% const split=title.indexOf('. '); %>
+    <h1 id="home-title"><% if(split>0){ %><%=title.slice(0,split+1)%> <em><%=title.slice(split+2)%></em><% }else{ %><%=title%><% } %></h1>
+    <p class="v5-lead"><%=lead%></p>
+    <div class="v5-actions"><a class="button donate v5-big" href="#give">Donate</a><a class="v5-ghost" href="/about#programs">See where it goes</a></div>
+  </div>
+</section>
+
+<%- include('v-counts') %>
+
+<section class="v5-give" id="give" aria-labelledby="give-title">
+  <div class="frame v5-give-inner">
+    <div>
+      <p class="v5-eyebrow">Give today</p>
+      <h2 id="give-title">Give where it’s <em>needed most.</em></h2>
+      <p>Your gift goes to SR&amp;C’s work in the Solomon Islands, wherever the need is greatest. Our Honiara team will email you how to give from your country.</p>
+      <a class="button donate v5-big" href="/contact?type=Donor&amp;from=home">Donate</a>
+      <p class="v5-small">No payment is taken on this site.</p>
+    </div>
+    <ul class="v-needs" aria-label="What your gift supports">
+      <li><span class="v-needs-icon i-edu" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5L2 9z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/></svg></span><div><b>School fees</b><span>Fees, uniforms and books so children can stay in school.</span></div></li>
+      <li><span class="v-needs-icon i-water" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg></span><div><b>Clean water and safe homes</b><span>Water tanks, wash stations and repairs for families who need them most.</span></div></li>
+      <li><span class="v-needs-icon i-jobs" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2"/></svg></span><div><b>First jobs</b><span>A wage while people learn the skills to run a business.</span></div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="v-people" aria-labelledby="people-title">
+  <div class="frame">
+    <div class="v-people-head"><div><p class="v5-eyebrow">The people behind the numbers</p>
+      <h2 id="people-title">Every number <em>is a family, a crew, a team.</em></h2></div>
+      <a class="text-cta" href="/about">Read our story</a></div>
+    <div class="v-people-grid">
+      <figure class="p1"><img src="/assets/kids-beach-small.webp" srcset="/assets/kids-beach-small.webp 560w, /assets/kids-beach.webp 1100w" sizes="(max-width: 840px) 46vw, 24vw" alt="Children playing on a dark sand beach" loading="lazy"><figcaption>On the coast</figcaption></figure>
+      <figure class="p2"><img src="/assets/crew-orange-small.webp" srcset="/assets/crew-orange-small.webp 420w, /assets/crew-orange.webp 825w" sizes="(max-width: 840px) 46vw, 24vw" alt="A local water crew in orange and yellow work shirts beside a new tank" loading="lazy"><figcaption>A local water crew</figcaption></figure>
+      <figure class="p3"><img src="/assets/mother-baby-small.webp" srcset="/assets/mother-baby-small.webp 480w, /assets/mother-baby.webp 1050w" sizes="(max-width: 840px) 46vw, 24vw" alt="A young woman holding a baby in her village" loading="lazy"><figcaption>Family first</figcaption></figure>
+      <figure class="p4"><img src="/assets/kids-boat-small.webp" srcset="/assets/kids-boat-small.webp 420w, /assets/kids-boat.webp 825w" sizes="(max-width: 840px) 46vw, 24vw" alt="Children sitting together under a boat on the beach" loading="lazy"><figcaption>The next generation</figcaption></figure>
+    </div>
+  </div>
+</section>
