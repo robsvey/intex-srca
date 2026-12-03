@@ -35,8 +35,7 @@ async function recentActivity(limit,includeSignIns=true){
 router.get('/admin',read,wrap(async(req,res)=>{
   const {rows:[counts]}=await db.query(`SELECT (SELECT count(*) FROM inquiry WHERE pipeline_stage='New') inquiries,
     (SELECT count(*) FROM field_entry WHERE review_status='pending' AND NOT superseded AND cardinality(missing_details)=0) pending,
-    (SELECT count(*) FROM field_entry WHERE review_status='approved' AND public_verified) published,
-    (SELECT count(*) FROM team_annotation WHERE NOT resolved) notes`);
+    (SELECT count(*) FROM field_entry WHERE review_status='approved' AND public_verified) published`);
   const [{rows:waiting},log]=await Promise.all([
     db.query(`SELECT * FROM (
       (SELECT 'crm' kind,i.inquiry_id id,concat_ws(' ',c.first_name,c.last_name) label,i.inquiry_type detail,i.submitted_at waiting_since
@@ -472,20 +471,6 @@ router.post('/admin/milestones/:id/funding',admin,wrap(async(req,res)=>{
     await audit(c,req.user.id,'record funding','milestone_report',n);
   });saved(req,res,'/admin/university','Payment recorded.');
 }));
-router.get('/admin/annotations',read,wrap(async(req,res)=>{
-  const queue=['open','resolved'].includes(req.query.queue)?req.query.queue:'';
-  const {rows}=await db.query(`SELECT a.*,s.first_name FROM team_annotation a JOIN staff s USING(staff_id)
-    WHERE ($1='' OR ($1='open' AND NOT resolved) OR ($1='resolved' AND resolved))
-    ORDER BY resolved,created_at DESC LIMIT 400`,[queue]);view(res,'annotations',{rows,queue});
-}));
-router.post('/admin/annotations',allowed('admin','editor','viewer','field'),wrap(async(req,res)=>{
-  const path=text(req.body.path,220);
-  if(!/^\/(?:[a-zA-Z0-9_-]+\/?)*$/.test(path))fail(400,'Invalid page path.');
-  if(req.user.role==='field'&&path!=='/field')fail(403,'Field notes can be added on the field notebook.');
-  if(path.startsWith('/milestone/'))fail(400,'Annotate milestone screens in the side browser to keep the private link out of shared notes.');
-  await db.query('INSERT INTO team_annotation(staff_id,pathname,element_label,note) VALUES($1,$2,$3,$4)',[req.user.id,path,text(req.body.element,160,false),text(req.body.note,3000)]);if(path.startsWith('/admin'))return saved(req,res,path,'Annotation saved.');res.redirect(303,path);
-}));
-router.post('/admin/annotations/:id/resolve',write,wrap(async(req,res)=>{await db.query('UPDATE team_annotation SET resolved=true WHERE id=$1',[id(req.params.id)]);saved(req,res,'/admin/annotations','Annotation resolved.');}));
 router.get('/admin/operations',read,wrap(async(req,res)=>{
   const {rows:[stats]}=await db.query('SELECT now() db_time,(SELECT count(*) FROM mail_outbox WHERE sent_at IS NULL) waiting,(SELECT count(*) FROM entry_conflict WHERE NOT resolved) conflicts');
   const log=await recentActivity(25);

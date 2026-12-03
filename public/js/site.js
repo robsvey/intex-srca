@@ -39,7 +39,6 @@ if(inquiry){
       label.hidden=input.disabled=selected==='Donor'||(input.dataset.support==='Mentoring'&&!['Business','University','Volunteer / mentor'].includes(selected));
       if(input.disabled)input.checked=false;
     });
-    document.querySelector('[data-gift-context]').hidden=!['Donor','Institutional funder'].includes(selected);
     orgFields();
     if(changed&&(!supportEdited||!inquiry.querySelector('[data-support]:enabled:checked'))){
       const preferred=selected==='University'?'Student project':['Donor','Institutional funder'].includes(selected)?'Funding':'';
@@ -49,12 +48,6 @@ if(inquiry){
     explanation.textContent=role.selectedOptions[0].dataset.lead;
     inquiry.querySelector('[data-submit]').textContent=(['Donor','Institutional funder'].includes(selected)?'Send gift inquiry':'Send inquiry');
   }
-  document.querySelectorAll('[data-budget]').forEach(link=>link.addEventListener('click',event=>{
-    event.preventDefault();
-    show(0,false);
-    inquiry.elements.giving.value=link.dataset.budget;
-    inquiry.elements.giving.focus();
-  }));
   const summary=inquiry.querySelector('[data-request-summary]');
   function updateSummary(){
     const choices=name=>[...inquiry.querySelectorAll('input[name="'+name+'"]:checked:enabled')].map(input=>{
@@ -195,3 +188,33 @@ videoLink?.addEventListener('click', event => {
   videoLink.replaceWith(player);
   player.focus();
 });
+
+const provinceFilter=document.querySelector('[data-province-filter]');
+if(provinceFilter){
+  provinceFilter.querySelector('button').hidden=true;
+  provinceFilter.elements.province.addEventListener('change',()=>provinceFilter.requestSubmit());
+}
+const reportList=document.getElementById('report-list');
+if(reportList){
+  const toggle=document.querySelector('.report-toggle');
+  const cards=[...reportList.children];
+  const narrow=matchMedia('(max-width:840px)');
+  let expanded=false;
+  function renderReports(){
+    const limit=narrow.matches?2:6;
+    cards.forEach((card,i)=>{card.hidden=!expanded&&i>=limit;});
+    toggle.hidden=cards.length<=limit;
+    toggle.setAttribute('aria-expanded',String(expanded));
+    toggle.textContent=expanded?'Show fewer reports':'Show more reports ('+(cards.length-limit)+')';
+  }
+  function revealLinkedReport(){
+    const target=document.getElementById(location.hash.slice(1));
+    if(target&&reportList.contains(target)){
+      expanded=true;renderReports();target.scrollIntoView();
+    }else renderReports();
+  }
+  toggle.addEventListener('click',()=>{expanded=!expanded;renderReports();if(!expanded)toggle.focus();});
+  narrow.addEventListener('change',renderReports);
+  window.addEventListener('hashchange',revealLinkedReport);
+  revealLinkedReport();
+}

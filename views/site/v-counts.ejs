@@ -1,17 +1,8 @@
-<% const results=programs.map((program,i)=>({
-  value:metricDates[i]?metrics[i]:program.historical,
-  label:metricDates[i]?program.metric:program.stat,
-  date:metricDates[i]
-}));
-results.splice(2,0,{value:450,suffix:'+',label:'People served by water stations'}); %>
 <section class="v6-counts" aria-label="Program results">
   <div class="frame v6-counts-row">
-    <% for(const result of results){ %>
-      <div><b><span data-count="<%=result.value%>"><%=result.value.toLocaleString('en-US')%></span><%=result.suffix||''%></b>
-        <span><%=result.label%></span>
-        <% if(metricDates.some(Boolean)){ %><small><a href="<%=result.date?'/impact#records':'/impact#founders-report'%>"><%=result.date?'Field reports through '+result.date:'Founders · Nov 2026'%></a></small><% } %>
-      </div>
+    <% for(const result of Object.values(results)){ %>
+      <div><b><% if(result.value!=null){ %><span data-count="<%=result.value%>"><%=result.value.toLocaleString('en-US')%></span><% }else{ %>—<% } %></b>
+        <span><%=result.label%></span><small><a href="/impact#program-results"><%=result.date?'Through '+result.date:'Awaiting a reported count'%></a></small></div>
     <% } %>
   </div>
-  <% if(!metricDates.some(Boolean)){ %><p class="frame v6-counts-note"><a href="/impact#founders-report">Founders’ program report · November 2026</a></p><% } %>
 </section>

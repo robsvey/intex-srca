@@ -18,7 +18,10 @@ const featured=program?features[slug]:null; %>
 <%- include('content-sections') %>
 <%- include('work-programs') %>
 <% if(slug==='water'){ %><div id="home-repair"><%- include('repair') %></div><% } %>
-<section class="frame program-proof"><div><h2><%=metricDates[programs.indexOf(program)]?metrics[programs.indexOf(program)].toLocaleString('en-US')+' '+program.metric.toLowerCase():(program.slug==='jobs'?'About ':'')+program.historical.toLocaleString('en-US')+' '+program.stat.replace(' (approx.)','').toLowerCase()%></h2><p><%=metricDates[programs.indexOf(program)]?'Approved field reports through '+metricDates[programs.indexOf(program)]:'Reported by SRCA’s founders in November 2026.'%></p></div><a class="text-cta" href="/impact<%=hasPublishedReports?'#records':'#founders-report'%>"><%=hasPublishedReports?'View published reports':'View the founders’ results'%></a></section>
+<% const result=results[slug]; %>
+<section class="frame program-proof"><div><h2><%=result.value==null?result.label:result.value.toLocaleString('en-US')+' '+result.label.toLowerCase()%></h2>
+<p><%=result.date?'Approved reports through '+result.date:'Awaiting a reported count.'%></p></div>
+<a class="text-cta" href="/impact#program-results">See program results</a></section>
 <% } %>
 
 <% if(slug==='impact'||slug==='accountability'){ %>

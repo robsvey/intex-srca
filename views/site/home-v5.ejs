@@ -4,7 +4,6 @@
     <img src="/assets/<%=heroPhoto%>.webp" alt="<%=photos[heroPhoto]%>" width="1200" height="1600" fetchpriority="high">
   </picture>
   <div class="frame v6-hero-copy">
-    <p class="v5-kicker">Solomon Rise &amp; Care &middot; Honiara</p>
     <% const split=title.indexOf('. '); %>
     <h1 id="home-title"><% if(split>0){ %><%=title.slice(0,split+1)%> <em><%=title.slice(split+2)%></em><% }else{ %><%=title%><% } %></h1>
     <p class="v5-lead"><%=lead%></p>
@@ -17,7 +16,6 @@
 <section class="v5-give" id="give" aria-labelledby="give-title">
   <div class="frame v5-give-inner">
     <div>
-      <p class="v5-eyebrow">Give today</p>
       <h2 id="give-title">Give where it’s <em>needed most.</em></h2>
       <p>Your gift goes to SR&amp;C’s work in the Solomon Islands, wherever the need is greatest. Our Honiara team will email you how to give from your country.</p>
       <a class="button donate v5-big" href="/contact?type=Donor&amp;from=home">Donate</a>
@@ -33,7 +31,7 @@
 
 <section class="v-people" aria-labelledby="people-title">
   <div class="frame">
-    <div class="v-people-head"><div><p class="v5-eyebrow">The people behind the numbers</p>
+    <div class="v-people-head"><div>
       <h2 id="people-title">Every number <em>is a family, a crew, a team.</em></h2></div>
       <a class="text-cta" href="/about">Read our story</a></div>
     <div class="v-people-grid">

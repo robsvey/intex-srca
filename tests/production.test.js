@@ -59,7 +59,7 @@ test('public pages render, classroom field data stays private, sensitive routes 
   for(const path of ['/admin','/field'])assert.equal((await request(path)).status,302);
   assert.equal((await request('/db-check')).status,404);
   assert.equal((await request('/admin',{cookie:field.cookie})).status,403);
-  for(const path of ['/admin','/admin/crm','/admin/field','/admin/content','/admin/consent','/admin/university','/admin/operations','/admin/annotations']){
+  for(const path of ['/admin','/admin/crm','/admin/field','/admin/content','/admin/consent','/admin/university','/admin/operations']){
     assert.equal((await request(path,{cookie:admin.cookie})).status,200,path);
   }
   assert.equal((await request('/admin/export/crm',{cookie:viewer.cookie})).status,403);
@@ -72,15 +72,15 @@ test('team review accepts a valid staff password and re-enabling MFA closes pass
     assert.equal((await signIn('admin','incorrect','/admin')).status,401);
     const officer=await signIn('field',password,'/admin');
     assert.equal(officer.headers.get('location'),'/field');
-    const staff=await signIn('admin',password,'/admin/annotations');
-    assert.equal(staff.status,303);assert.equal(staff.headers.get('location'),'/admin/annotations');
+    const staff=await signIn('admin',password,'/admin/operations');
+    assert.equal(staff.status,303);assert.equal(staff.headers.get('location'),'/admin/operations');
     const cookie=staff.headers.get('set-cookie').split(';')[0];
-    assert.equal((await request('/admin/annotations',{cookie})).status,200);
+    assert.equal((await request('/admin/operations',{cookie})).status,200);
     process.env.STAFF_MFA_REQUIRED='true';
-    assert.equal((await request('/admin/annotations',{cookie})).status,302);
+    assert.equal((await request('/admin/operations',{cookie})).status,302);
   }finally{if(previous===undefined)delete process.env.STAFF_MFA_REQUIRED;else process.env.STAFF_MFA_REQUIRED=previous;}
 });
-test('administrators can issue individual review logins and field officers can annotate the notebook',async()=>{
+test('administrators can issue individual review logins and the retired annotation endpoints are unavailable',async()=>{
   const path='/admin/operations/team-access';
   const form={first:'Team',last:'Review',email:'reviewer@srca.example',role:'field'};
   assert.equal((await request(path,{method:'POST',cookie:viewer.cookie,form})).status,403);
@@ -91,10 +91,8 @@ test('administrators can issue individual review logins and field officers can a
   const {rows:[u]}=await db.query('SELECT password_hash FROM staff WHERE email=$1',[form.email]);
   assert.ok(await bcrypt.compare(issued,u.password_hash));
   assert.equal((await request(path,{method:'POST',cookie:admin.cookie,form})).status,409);
-  const note={path:'/field',element:'Queue',note:'Show when the last sync finished.'};
-  assert.equal((await request('/admin/annotations',{method:'POST',cookie:field.cookie,form:note})).status,303);
-  assert.equal((await request('/admin/annotations',{method:'POST',cookie:field.cookie,form:{...note,path:'/admin'}})).status,403);
-  assert.equal((await request('/admin/annotations',{cookie:field.cookie})).status,403);
+  assert.equal((await request('/admin/annotations',{cookie:admin.cookie})).status,404);
+  assert.equal((await request('/admin/annotations',{method:'POST',cookie:admin.cookie,form:{note:'Test'}})).status,404);
 });
 test('triage keeps private messages local and gives uncertain cases to staff',async()=>{
   const {signals,reviewSuggestion}=require('../lib/assistant');
@@ -200,14 +198,12 @@ test('ten visits with photos survive replay and publish only with separate revie
   assert.equal((await request('/admin/media/'+photo,{cookie:admin.cookie})).status,404);
   assert.equal((await request('/media/'+photo)).status,404);
 });
-test('CMS publication and staff annotations persist across sessions',async()=>{
+test('CMS publication persists across sessions',async()=>{
   assert.equal((await request('/admin/content',{method:'POST',cookie:admin.cookie,form:{slug:'about',title:'A new headline',body:'Approved editorial copy.'}})).status,303);
   const {rows:[draft]}=await db.query('SELECT page_version_id id FROM page_version ORDER BY page_version_id DESC LIMIT 1');
   assert.doesNotMatch(await (await request('/about')).text(),/A new headline/);
   assert.equal((await request('/admin/content/'+draft.id+'/publish',{method:'POST',cookie:admin.cookie,form:{}})).status,303);
   assert.match(await (await request('/about')).text(),/A new headline/);
-  assert.equal((await request('/admin/annotations',{method:'POST',cookie:admin.cookie,form:{path:'/about',element:'Headline',note:'Adjust line break'}})).status,303);
-  assert.match(await (await request('/admin/annotations',{cookie:viewer.cookie})).text(),/Adjust line break/);
 });
 test('page editor previews structured content privately, preserves revisions, and detects stale editors',async()=>{
   const path='/admin/content/water';

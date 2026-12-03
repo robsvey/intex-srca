@@ -1,10 +1,5 @@
 <% const givingType=['Donor','Institutional funder'].includes(preselected);
 const presetPillar=({'/work/education':'Education','/work/water':'Basic Human Needs','/work/jobs':'Job Creation'})[source];
-const budgetLink=amount=>{
-  const query=new URLSearchParams({type:preselected,from:sourceSlug,budget:amount});
-  if(inquiryMessage)query.set('topic','stewardship');
-  return '/contact?'+query.toString()+'#gift-range';
-};
 const firstSupport=preselected==='University'?'Student project':givingType?'Funding':'';
 const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:inquiryCopy[preselected])||[title,lead];
 %>
@@ -13,18 +8,10 @@ const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:
     <h1 data-form-heading><%=formTitle%></h1>
     <p class="lead" data-role-copy><%=formLead%></p>
     <a class="text-cta inquiry-jump" href="#inquiry-sheet">Start your inquiry ↓</a>
-    <section class="gift-planning" data-gift-context <%=givingType?'':'hidden'%>>
-      <h2>Plan a gift in USD</h2>
-      <p>Choose a starting budget. The office can prepare a proposal around the costs you want to cover.</p>
-      <div class="gift-budgets"><% giftBudgets.forEach(({amount,purpose})=>{ %>
-        <a href="<%=budgetLink(amount)%>" data-budget="<%=amount%>"><strong><%=amount%></strong><span><%=purpose%></span><span aria-hidden="true">↗</span></a>
-      <% }) %></div>
-      <h3>When do I pay?</h3><p>Our Honiara team will email you to agree on a budget and payment instructions. If you want to give by wire, check, or donor-advised fund, ask the team to confirm the available arrangements.</p>
-    </section>
-    <section class="office-contact"><h2>Donor inquiries · Honiara office</h2><% const liaison=directory.find(i=>i.kind==='Donor contact');if(liaison){ %><p><strong><%=liaison.title%></strong> <%=liaison.detail%></p><% } %>
-      <address><a href="mailto:solomonriseandcare@gmail.com">solomonriseandcare@gmail.com</a><br><a href="tel:+6777150132">+677 715 0132</a><br>Unit F, ACE Compound, Kukum Highway, Honiara</address>
-      <p>If you’re waiting for a reply after five business days, please contact the office directly.</p>
-    </section>
+    <figure class="inquiry-photo"><%- include('photo',{key:'janis-tank',size:'(max-width:700px) 92vw, 40vw'}) %></figure>
+    <% const liaison=directory.find(item=>item.kind==='Donor contact');if(liaison){ %>
+      <p><strong><%=liaison.title%></strong> <%=liaison.detail%></p>
+    <% } %>
   </aside>
   <noscript><style>.enhanced-role{display:none}</style></noscript>
   <form id="inquiry-sheet" class="inquiry-sheet" action="/inquiries" method="post" data-inquiry>
@@ -38,7 +25,7 @@ const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:
       <label class="enhanced-role">I’m contacting you as<select name="type"><% roleTypes.forEach(t=>{ %><option value="<%=t%>" data-heading="<%=contactOverride&&t==='Donor'?title:inquiryCopy[t]?.[0]||title%>" data-lead="<%=contactOverride&&t==='Donor'?lead:inquiryCopy[t]?.[1]||lead%>" <%=t===preselected?'selected':''%>><%=t%></option><% }) %></select></label>
       <fieldset class="choice-field" data-choice-group><legend>Which programs interest you?</legend><p class="choice-hint">Choose one or more.<% if(source==='/'&&preselected==='Donor'){ %> Keep all three to give where it’s needed most.<% } %></p><div class="program-choices"><% options.pillars.forEach(o=>{ %><label class="choice-pill program-choice"><input type="checkbox" name="pillar" value="<%=o.id%>" <%=(o.name===presetPillar||(source==='/'&&preselected==='Donor'))?'checked':''%>><span><strong data-choice-name><%=o.name==='Basic Human Needs'?'Water and housing':o.name%></strong><small><%=({'Education':'School fees, uniforms and books','Basic Human Needs':'Water points and home repairs','Job Creation':'Paid work and practical training'})[o.name]||''%></small></span></label><% }) %></div></fieldset>
       <fieldset class="choice-field" data-choice-group><legend>How would you like to contribute?</legend><div><% options.support.forEach(o=>{ %><label class="choice-pill" <%=donorSupport.includes(o.name)?'':'data-nondonor'%>><input type="checkbox" name="support" value="<%=o.id%>" <%=preselected==='Donor'&&!donorSupport.includes(o.name)?'disabled':''%> data-support="<%=o.name%>" <%=firstSupport===o.name?'checked':''%>><span><%=o.name%></span></label><% }) %></div></fieldset>
-      <label data-types="Donor|Institutional funder" <%=givingType?'':'hidden'%>>Giving budget (USD)<select id="gift-range" name="giving"><option>Prefer to discuss</option><optgroup label="Suggested budgets"><% giftBudgets.forEach(({amount})=>{ %><option <%=amount===giftBudget?'selected':''%>><%=amount%></option><% }) %></optgroup><optgroup label="Estimated range"><option>Under $1,000</option><option>$1,000–$9,999</option><option>$10,000 or more</option></optgroup></select></label>
+      <label data-types="Donor|Institutional funder" <%=givingType?'':'hidden'%>>Giving budget (USD)<select id="gift-range" name="giving"><option>Prefer to discuss</option><optgroup label="Estimated range"><option>Under $1,000</option><option>$1,000–$9,999</option><option>$10,000 or more</option></optgroup></select></label>
       <fieldset data-types="University" <%=preselected==='University'?'':'hidden'%>><legend>Your university project</legend><label>University<input name="university" maxlength="150" data-required-for="University"></label><label>Academic program<input name="program" maxlength="150" data-required-for="University"></label><label>Project<select name="call"><option value="">General inquiry</option><% calls.forEach(c=>{ %><option value="<%=c.id%>" <%=String(c.id)===call?'selected':''%>><%=c.title%></option><% }) %></select></label></fieldset>
       <label>Your message to the team<textarea name="message" required maxlength="4500" rows="3"><%=inquiryMessage%></textarea></label>
       <button type="button" class="button donate" data-next hidden>Continue to your details →</button>

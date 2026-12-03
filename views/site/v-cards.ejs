@@ -1,17 +1,15 @@
-<% const stat=(i)=>metricDates[i]?metrics[i]:programs[i].historical; %>
 <section id="programs" class="v5-pillars" aria-labelledby="pillars-title">
   <div class="frame">
-    <div class="v5-rule"><span>Three programs</span></div>
     <h2 id="pillars-title">Three ways <em>your gift works.</em></h2>
     <p class="v5-cards-hint"><a href="/work">How local teams deliver each program</a></p>
     <div class="v5-cards">
-      <% programs.forEach((p,i)=>{ %>
+      <% programs.forEach(p=>{ const result=results[p.slug]; %>
         <a class="v5-card c-<%=p.slug%>" href="<%=paths[p.slug]%>">
           <%- include('photo',{key:p.image,size:'(max-width: 760px) 94vw, 40vw'}) %>
           <span class="v5-card-name"><%=p.name%></span>
           <span class="v5-card-text"><%=p.summary%></span>
-          <b data-count="<%=stat(i)%>"><%=stat(i).toLocaleString('en-US')%></b>
-          <span class="v5-card-foot"><%=metricDates[i]?p.metric:p.stat%><br><small><%=metricDates[i]?'Field reports through '+metricDates[i]:'Founders · Nov 2026'%></small></span>
+          <b><%=result.value?.toLocaleString('en-US')??'—'%></b>
+          <span class="v5-card-foot"><%=result.label%><br><small><%=result.date?'Through '+result.date:'Awaiting a reported count'%></small></span>
           <span class="v5-card-go">Explore <%=p.slug==="water"?"water and housing":p.slug==="jobs"?"job creation":"education"%> →</span>
         </a>
       <% }) %>
