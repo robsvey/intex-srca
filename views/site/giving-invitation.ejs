@@ -1,10 +1,10 @@
-<% const image = featured ? featured.detail : 'village-jetty';
+<% const image = ({education:'field-officers',water:'family-washing',jobs:'workshop',work:'enterprise-detail'})[slug];
 const invitation = {
   education:['Help pay a student’s fees','Tell the Honiara team you’d like to give toward the next school term.'],
   water:['Give to water and home repairs','Tell the team if you’d like your gift to go toward a water station or a home repair.'],
   jobs:['Support a first job','Tell the team whether you’d like to fund paid work or offer training.']
 }; const [heading,description]=invitation[slug]||['Arrange a gift','Tell us which program you’d like to support. Our Honiara office will email you about how to give.']; %>
-<section class="frame giving-invite"><div>
+<section class="frame giving-invite <%=image?'':'giving-invite-simple'%>"><div>
   <h2><%=heading%></h2><p><%=description%></p>
   <a class="button donate" href="<%=give(slug)%>"><%=featured?featured.gift:'Contact the giving team'%> ↗</a>
-</div><figure><%- include('photo',{key:image,size:'(max-width: 700px) 94vw, 46vw'}) %></figure></section>
+</div><% if(image){ %><figure><%- include('photo',{key:image,size:'(max-width: 700px) 94vw, 46vw'}) %></figure><% } %></section>

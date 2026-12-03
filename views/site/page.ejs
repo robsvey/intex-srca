@@ -7,12 +7,12 @@ const featured=program?features[slug]:null; %>
     <div class="mission">
       <% const split=title.indexOf('. '); if(slug==='home'&&split>0){ %><h1><%=title.slice(0,split+1)%> <em><%=title.slice(split+2)%></em></h1><% }else{ %><h1><%=title%></h1><% } %>
       <p class="lead"><%=lead%></p>
-      <div class="hero-actions"><a class="button donate" href="<%=give(slug)%>">Donate <span aria-hidden="true">↗</span></a><a class="text-cta" href="<%=slug==='home'?'#programs':'#records'%>"><%=slug==='home'?'Explore our work':'Read field reports'%> ↓</a></div>
+      <div class="hero-actions"><a class="button donate" href="<%=give(slug)%>">Donate <span aria-hidden="true">↗</span></a><a class="text-cta" href="<%=slug==='home'?'#programs':hasPublishedReports?'#records':'#founders-report'%>"><%=slug==='home'?'Explore our work':hasPublishedReports?'Read field reports':'See the founders’ results'%> ↓</a></div>
     </div>
     <% if(slug==='home'){ %><%- include('hero-media') %><% }else{ %><%- include('atlas') %><% } %>
   </section>
   <% if(slug==='home'){ %><section class="results-band" aria-label="Program results"><div class="frame results-inner">
-    <div class="stat-source"><strong>Program results</strong><small><%=records.length?'Approved field reports · '+records[0].day:'Founders’ program report · November 2026'%></small></div>
+    <div class="stat-source"><strong>Program results</strong><small><%=records.length?'Source and date shown for each program':'Founders’ program report · November 2026'%></small></div>
     <% programs.forEach((p,i)=>{ const date=metricDates[i],value=date?metrics[i]:p.historical; %>
       <div class="result"><b aria-label="<%=value%>"><span aria-hidden="true" data-count="<%=value%>"><%=Number(value).toLocaleString('en-US')%></span></b><span><%=date?p.metric:p.stat%></span><small><%=date?'Through '+date:'Founders · Nov 2026'%></small></div>
     <% }) %>
@@ -20,12 +20,13 @@ const featured=program?features[slug]:null; %>
 <% }else if(slug==='partner'){ %><%- include('audiences') %>
 <% }else if(slug==='contact'){ %><%- include('inquiry') %>
 <% }else{ const hero=heroPhoto; %>
-  <section class="frame editorial-intro <%=hero?'with-photo':''%>"><div><h1><%=title%></h1><p class="lead"><%=lead%></p>
+  <section class="frame editorial-intro <%=hero?'photo-'+hero:''%> <%=hero?'with-photo':''%>"><div><h1><%=title%></h1><p class="lead"><%=lead%></p>
     <% if(featured){ %><a class="button donate" href="<%=give(slug)%>"><%=featured.gift%> ↗</a><% }else if(slug==='about'||slug==='work'){ %><a class="button donate" href="<%=give(slug)%>">Donate ↗</a><% } %>
   </div><% if(hero){ %><figure><%- include('photo',{key:hero,eager:true}) %></figure><% } %></section>
 <% } %>
 
-<% if(slug==='home'||slug==='work'){ %>
+<% if(slug==='work'){ %><%- include('work-programs') %><% } %>
+<% if(slug==='home'){ %>
 <section class="frame program-spread" id="programs"><div class="spread-heading"><h2>Programs you can support</h2><a class="text-cta" href="/impact">See our impact ↗</a></div>
   <div class="program-index"><% programs.forEach((p,i)=>{ %>
     <a class="program-feature" href="<%=paths[p.slug]%>"><%- include('photo',{key:p.image,size:i===0?'(max-width: 760px) 94vw, 50vw':'(max-width: 760px) 36vw, 17vw'}) %>
@@ -40,17 +41,20 @@ const featured=program?features[slug]:null; %>
 <% if(featured){ %>
 <%- include('content-sections') %>
 <% if(slug==='water'){ %><div id="home-repair"><%- include('repair') %></div><% } %>
-<section class="frame program-proof"><div><h2><%=metricDates[programs.indexOf(program)]?metrics[programs.indexOf(program)].toLocaleString('en-US')+' '+program.metric.toLowerCase():(program.slug==='jobs'?'About ':'')+program.historical.toLocaleString('en-US')+' '+program.stat.replace(' (approx.)','').toLowerCase()%></h2><p><%=metricDates[programs.indexOf(program)]?'Approved field reports through '+metricDates[programs.indexOf(program)]:'Reported by SRCA’s founders in November 2026.'%></p></div><a class="text-cta" href="/impact#records">View published reports ↗</a></section>
+<section class="frame program-proof"><div><h2><%=metricDates[programs.indexOf(program)]?metrics[programs.indexOf(program)].toLocaleString('en-US')+' '+program.metric.toLowerCase():(program.slug==='jobs'?'About ':'')+program.historical.toLocaleString('en-US')+' '+program.stat.replace(' (approx.)','').toLowerCase()%></h2><p><%=metricDates[programs.indexOf(program)]?'Approved field reports through '+metricDates[programs.indexOf(program)]:'Reported by SRCA’s founders in November 2026.'%></p></div><a class="text-cta" href="/impact<%=hasPublishedReports?'#records':'#founders-report'%>"><%=hasPublishedReports?'View published reports':'View the founders’ results'%> ↗</a></section>
 <% } %>
 
 <% if(slug==='impact'||slug==='accountability'){ %>
-<section id="records" class="frame field-reports"><div class="spread-heading"><h2><%=province||'Published field reports'%></h2>
-<% if(slug==='impact'){ %><form method="get" class="inline"><label>Province<select name="province"><option value="">All provinces</option><% ['Central','Choiseul','Guadalcanal','Isabel','Makira-Ulawa','Malaita','Rennell and Bellona','Temotu','Western'].forEach(v=>{ %><option <%=v===province?'selected':''%>><%=v%></option><% }) %></select></label><button>Filter</button></form><% }else{ %><button type="button" data-print>Print this report</button><% } %></div>
-<% if(records.length){ %><div class="list"><% records.forEach(r=>{ %><article id="entry-<%=r.id%>"><small><%=r.province%> · <%=r.day%></small><h3><%=r.target%></h3><p><%=r.summary||r.kind.replaceAll('_',' ')%></p><% r.photos.forEach(id=>{ %><img class="field-photo" loading="lazy" src="/media/<%=id%>" alt="Photograph for the reviewed field report" width="320"><% }) %></article><% }) %></div><% }else{ %><p><%=province?'We haven’t published any field reports for '+province+' yet.':'We haven’t published any field reports yet.'%></p><% } %></section>
-<%- include('content-sections') %>
+  <% if(slug==='accountability'){ %><%- include('governance') %><% } %>
+  <%- include('program-report') %>
+  <% if(slug==='impact' && footprint.length){ %><%- include('province-results') %><% } %>
+  <% if(hasPublishedReports){ %><%- include('field-reports') %><% } %>
+  <% if(slug==='accountability'){ %><div id="review-process"><%- include('content-sections') %></div><% }else{ %>
+    <p class="frame review-link"><a class="text-cta" href="/accountability#review-process">How we review field reports ↗</a></p>
+  <% } %>
 <% } %>
 <% if(slug==='about'){ %><%- include('content-sections') %><% if(partners.length){ %><section class="frame field-reports"><h2>Our partners</h2><% partners.forEach(p=>{ %><p><%=p.partner_name%></p><% }) %></section><% } } %>
-<% if(slug==='businesses'){ %><%- include('content-sections') %><section class="frame field-reports"><h2>Enterprise profiles</h2><% if(!businesses.length){ %><p>We haven’t published a business profile yet.</p><% } businesses.forEach(b=>{ %><article><h3><a href="/businesses/<%=b.business_id%>"><%=b.business_name%></a></h3><p><%=b.province%> · Since <%=b.start_date.getFullYear()%></p><p><%=b.description%></p></article><% }) %></section><% } %>
+<% if(slug==='businesses'){ %><%- include('content-sections') %><% if(businesses.length){ %><section class="frame field-reports"><h2>Enterprise profiles</h2><% businesses.forEach(b=>{ %><article><h3><a href="/businesses/<%=b.business_id%>"><%=b.business_name%></a></h3><p><%=b.province%> · Since <%=b.start_date.getFullYear()%></p><p><%=b.description%></p></article><% }) %></section><% } } %>
 <% if(slug==='university'){ %><section class="frame field-reports"><div class="spread-heading"><h2>Open projects</h2><a class="text-cta" href="/contact?type=University&amp;from=university">Introduce your team ↗</a></div><p>When reviewing a proposal, we look at what the community needs and what the student team can deliver. We agree on milestones with the teams we select.</p><% if(!calls.length){ %><p>There are no open projects right now. You can still propose one.</p><% } calls.forEach(c=>{ %><article><h3><%=c.title%></h3><p><%=c.body%></p><a class="button" href="/contact?type=University&amp;from=university&amp;call=<%=c.id%>">Apply with your team ↗</a></article><% }) %></section><% } %>
 <% if(slug==='privacy'){ %><section class="frame field-reports"><h2>Your choices</h2><p>If a photo shows you or a child in your care, you can ask our Honiara office to take it down. The office also handles requests to withdraw a story. Staff keep contact details and payment receipts private.</p><a href="mailto:solomonriseandcare@gmail.com">Email the office about your information</a></section><% } %>
 <% if(slug==='brand'){ %><section class="frame field-reports"><h2>Logo downloads</h2><div class="pathways"><% ['color','black','white'].forEach(v=>{ %><article><h3><%=v==='color'?'Full color':v==='black'?'Black':'White'%></h3><a download href="/assets/srca-logo-full-<%=v%>.svg">Full logo (SVG)</a> · <a download href="/assets/srca-logo-icon-<%=v%>.svg">Icon (SVG)</a> · <a download href="/assets/srca-logo-full-<%=v%>-print.pdf">Print logo (PDF)</a></article><% }) %></div></section><% } %>

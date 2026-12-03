@@ -1,21 +1,10 @@
-<section class="photo-atlas" aria-label="Interactive program map" data-atlas>
+<figure class="photo-atlas footprint-atlas" aria-label="Solomon Islands program map">
   <div class="atlas-sheet">
-    <img class="coastline" src="/css/atlas.svg" width="800" height="560" alt="Map of the Solomon Islands">
-    <% atlasStops.forEach((stop,i)=>{ %>
-      <a class="map-stop stop-<%=i%>" style="--x:<%=stop.x%>%;--y:<%=stop.y%>%" href="<%=paths[stop.slug]%>" aria-label="<%=stop.province%>: <%=stop.title%>" data-stop="<%=i%>">
-        <span class="pin-photo"><img loading="lazy" decoding="async" src="/assets/<%=stop.photo%>-small.webp" alt="" width="68" height="68"></span>
-        <span class="pin-name"><%=stop.province%></span>
-      </a>
-    <% }) %>
+    <img class="coastline" src="/css/atlas.svg" width="800" height="560" alt="Solomon Islands coastline">
+    <% if(footprint.length){ %>
+      <% footprint.forEach(row=>{ %><a class="footprint-pin" style="left:<%=row.x/8%>%;top:<%=row.y/5.6%>%" href="/impact?province=<%=encodeURIComponent(row.name)%>#records" title="<%=row.name%>" aria-label="<%=row.name%>, <%=row.count%> published <%=row.count===1?'report':'reports'%>"><%=row.count%></a><% }) %>
+    <% }else{ %><span class="office-marker"><span aria-hidden="true">●</span> Honiara office</span><% } %>
   </div>
-  <div class="atlas-legend"><span class="locator" aria-hidden="true">⌖</span> Photo pins show example locations</div>
-  <div class="map-reader" aria-live="polite" aria-atomic="true">
-    <% atlasStops.forEach((stop,i)=>{ %>
-      <article data-place="<%=i%>" <%=i?'hidden':''%>>
-        <img loading="lazy" decoding="async" src="/assets/<%=stop.photo%>-small.webp" alt="<%=photos[stop.photo]%>" width="120" height="90">
-        <div><h2><%=stop.title%></h2><p><%=stop.body%></p><a href="<%=paths[stop.slug]%>"><%=stop.link%> <span aria-hidden="true">↗</span></a></div>
-      </article>
-    <% }) %>
-  </div>
-  <% if(mapProvinces.length){ %><div class="verified-places"><strong>Published locations</strong> <% mapProvinces.filter(Boolean).forEach(province=>{ %><a href="/impact?province=<%=encodeURIComponent(province)%>#records"><%=province%></a> <% }) %></div><% } %>
-</section>
+  <figcaption><% if(footprint.length){ %>Pins show the number of published reports in each province. <a href="/impact#province-results">See provincial totals ↗</a>
+    <% }else{ %>SRCA coordinates its work from Honiara on Guadalcanal.<% } %></figcaption>
+</figure>

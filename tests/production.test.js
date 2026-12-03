@@ -41,7 +41,21 @@ test('public pages render, classroom field data stays private, sensitive routes 
   for(const path of ['/','/work','/work/education','/work/water','/work/jobs','/about','/impact','/accountability','/businesses','/get-involved','/contact','/university','/privacy','/brand','/field/offline','/health']){
     const response=await request(path);assert.equal(response.status,200,path);assert.doesNotMatch(await response.text(),/Starter page|team review build/i);
   }
-  assert.match(await (await request('/impact')).text(),/We haven’t published any field reports yet/);
+  for(const path of ['/impact','/accountability']){
+    const html=await (await request(path)).text();
+    assert.match(html,/id="founders-report"/);
+    assert.match(html,/href="\/reports\/november-2026-program-results.pdf"/);
+    assert.doesNotMatch(html,/haven’t published any field reports|name="province"|data-print|data-stop/);
+  }
+  const accountability=await (await request('/accountability')).text();
+  assert.match(accountability,/CT 134 of 2026/);
+  assert.match(accountability,/srca-company-profile.pdf/);
+  for(const file of ['srca-company-profile','november-2026-program-results']){
+    const pdf=await request('/reports/'+file+'.pdf');
+    assert.equal(pdf.status,200);
+    assert.match(pdf.headers.get('content-type'),/application\/pdf/);
+    assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
+  }
   for(const path of ['/admin','/field'])assert.equal((await request(path)).status,302);
   assert.equal((await request('/db-check')).status,404);
   assert.equal((await request('/admin',{cookie:field.cookie})).status,403);
@@ -91,11 +105,24 @@ test('triage keeps private messages local and gives uncertain cases to staff',as
   const ambiguous=await reviewSuggestion({...data,topics:['education','water']});
   assert.deepEqual(ambiguous,{source:'manual',model:null});
 });
+test('updated locations attribute a business and a station to their most recent public province',()=>{
+  const {metrics,provinceResults}=require('../lib/records');
+  const newer={province:'Western',day:'2026-12-01'},older={province:'Malaita',day:'2026-11-01'};
+  const station={kind:'installation',capture_version:2,project_id:8,station_key:'tank'};
+  const business={kind:'business_metrics',business_id:3};
+  const rows=[{...newer,...station},{...newer,...business,employees:0},{...older,...station},{...older,...business,employees:5}];
+  assert.deepEqual(metrics(rows),[0,1,0]);
+  assert.deepEqual(provinceResults(rows).map(p=>[p.name,p.count,p.totals]),[
+    ['Malaita',2,[null,null,null]],['Western',2,[null,1,0]]
+  ]);
+});
 test('inquiries deduplicate on retry and generate human-editable CRM work',async()=>{
   const {rows:[pillar]}=await db.query('SELECT pillar_id FROM pillar LIMIT 1');
-  const {rows:[support]}=await db.query('SELECT support_type_id FROM support_type LIMIT 1');
+  const {rows:[support]}=await db.query("SELECT support_type_id FROM support_type WHERE support_type_name='Funding'");
   const form={first:'QA',last:'Donor',email:'qc@example.net',country:'Solomon Islands',type:'Donor',giving:'Prefer to discuss',
     message:'Interested in school fee support',pillar:pillar.pillar_id,support:support.support_type_id,consent:'yes',requestId:crypto.randomUUID()};
+  const {rows:[student]}=await db.query("SELECT support_type_id FROM support_type WHERE support_type_name='Student project'");
+  assert.equal((await request('/inquiries',{method:'POST',form:{...form,support:student.support_type_id}})).status,400);
   for(let i=0;i<2;i++)assert.equal((await request('/inquiries',{method:'POST',form})).status,303);
   const result=await db.query('SELECT inquiry_id FROM inquiry WHERE client_uuid=$1',[form.requestId]);assert.equal(result.rowCount,1);
   const id=result.rows[0].inquiry_id;
@@ -246,9 +273,9 @@ test('field capture files routine work, links offline sites and gates distinct p
   for(const v of [install,repair,install])assert.equal((await send(v)).status,200);
   assert.equal((await row(install)).project_id,(await row(repair)).project_id);
   assert.equal((await row(repair)).filed,true);
-  assert.equal((await review(install)).status,303);
+  assert.equal((await review(install,{province:'Malaita',summary:'Reviewed tank installation'})).status,303);
   const second=create('installation',{newProject:site});
-  assert.equal((await send(second)).status,200);assert.equal((await review(second)).status,303);
+  assert.equal((await send(second)).status,200);assert.equal((await review(second,{province:'Malaita'})).status,303);
   assert.equal((await metrics())[1],initial[1]+1);
   const receipt=create('school_payment',{school:'Sample Primary',purchase:'Private purchase note',photos:[{id:crypto.randomUUID(),kind:'paper',data:jpeg}]});
   assert.equal((await send(receipt)).status,200);
@@ -270,6 +297,15 @@ test('field capture files routine work, links offline sites and gates distinct p
   const options=await (await request('/api/field/context',{cookie:field.cookie})).json();assert.ok(options.schools.includes('Sample Primary'));
   const publicResult=await (await request('/impact')).text();
   assert.doesNotMatch(publicResult,/Private purchase note|Private example family|Synthetic local site|Sample Primary/);
+  const filtered=await (await request('/impact?province=Malaita')).text();
+  assert.match(filtered,/Malaita field reports/);
+  assert.match(filtered,/2 published reports/);
+  assert.match(filtered,/<dt>Water installations<\/dt><dd>1<\/dd>/);
+  assert.match(filtered,/Reviewed tank installation/);
+  assert.doesNotMatch(filtered,/Verified public visit/);
+  const unfiltered=await (await request('/impact?province=Unknown')).text();
+  assert.match(unfiltered,/Verified public visit/);
+  assert.match(await (await request('/accountability')).text(),/data-print/);
   const {rows:[paper]}=await db.query('SELECT photo_id FROM photo WHERE field_entry_id=$1',[first.field_entry_id]);
   assert.equal((await request('/admin/consent/'+paper.photo_id,{method:'POST',cookie:admin.cookie,form:{action:'withdraw'}})).status,400);
   assert.equal((await request('/media/'+paper.photo_id)).status,404);

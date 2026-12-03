@@ -37,3 +37,9 @@ The GitHub deploy role must use the immutable subject for this repository and ma
 ## Shared site password
 
 Production reads the bcrypt verifier from the Beanstalk environment property `SITE_PASSWORD_HASH`. Rotate it by replacing it with a newly generated verifier. The change invalidates existing online site-access cookies. The status-only `/health` endpoint stays available to the load balancer. Browser grants expire after 12 hours. The field notebook uses the same expiry for its offline shell and keeps encrypted drafts when access expires. Development can run without a verifier.
+
+## Sources for the donor site
+
+The November 2026 results download reproduces page 3 of the founders’ BYU presentation. Its counts cover the whole association. The registration number, committee oversight, monthly financial reporting and office contacts come from SRCA’s original company profile, included in full. The founders’ November 30 remarks describe the share of family funding going to education and WASH. These sources are indexed in the INTEX project guide under `context/`.
+
+The map counts reports cleared for publication. New field captures use the program’s province unless staff select a different province during review. Entries without a known province appear in the national list. The national results sheet stays available as new reports arrive. The three suggested USD budgets start a conversation with the office. Site editors can use the Work page to publish dated, confirmed project costs and funding needs when available. The December 1 client clarification directs donors through the inquiry form so the office can confirm payment arrangements for each gift.

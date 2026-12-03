@@ -1,22 +1,3 @@
-document.querySelectorAll('[data-atlas]').forEach(atlas=>{
-  const stops=[...atlas.querySelectorAll('[data-stop]')];
-  const places=[...atlas.querySelectorAll('[data-place]')];
-  function select(index){
-    stops.forEach((stop,i)=>stop.setAttribute('aria-pressed',String(i===index)));
-    places.forEach((place,i)=>{place.hidden=i!==index;});
-  }
-  stops.forEach((stop,i)=>{
-    stop.setAttribute('role','button');
-    stop.addEventListener('click',event=>{event.preventDefault();select(i);});
-    stop.addEventListener('keydown',event=>{
-      if(event.key===' '){event.preventDefault();select(i);return;}
-      const direction={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[event.key];
-      if(direction){event.preventDefault();const next=(i+direction+stops.length)%stops.length;stops[next].focus();select(next);}
-    });
-  });
-  select(0);
-});
-
 const inquiry=document.querySelector('[data-inquiry]');
 if(inquiry){
   const role=inquiry.elements.type;
@@ -32,17 +13,28 @@ if(inquiry){
       group.querySelectorAll('input,select,textarea').forEach(input=>{input.disabled=group.hidden;});
     });
     inquiry.querySelectorAll('[data-required-for]').forEach(input=>{input.required=input.dataset.requiredFor.split('|').includes(selected);});
-    if(changed&&!supportEdited){
+    inquiry.querySelectorAll('[data-nondonor]').forEach(label=>{
+      const input=label.querySelector('input');
+      label.hidden=input.disabled=selected==='Donor';
+      if(input.disabled)input.checked=false;
+    });
+    if(changed&&(!supportEdited||!inquiry.querySelector('[data-support]:enabled:checked'))){
       const preferred=selected==='University'?'Student project':['Donor','Institutional funder'].includes(selected)?'Funding':'';
-      inquiry.querySelectorAll('[data-support]').forEach(input=>{input.checked=input.dataset.support===preferred;});
+      inquiry.querySelectorAll('[data-support]').forEach(input=>{input.checked=!input.disabled&&input.dataset.support===preferred;});
     }
     context.textContent=role.selectedOptions[0].dataset.heading;
     explanation.textContent=role.selectedOptions[0].dataset.lead;
     inquiry.querySelector('[data-submit]').textContent=(['Donor','Institutional funder'].includes(selected)?'Send gift inquiry':'Send inquiry')+' ↗';
   }
+  document.querySelectorAll('[data-budget]').forEach(link=>link.addEventListener('click',event=>{
+    event.preventDefault();
+    show(0,false);
+    inquiry.elements.giving.value=link.dataset.budget;
+    inquiry.elements.giving.focus();
+  }));
   const summary=inquiry.querySelector('[data-request-summary]');
   function updateSummary(){
-    const choices=name=>[...inquiry.querySelectorAll('input[name="'+name+'"]:checked')].map(input=>{
+    const choices=name=>[...inquiry.querySelectorAll('input[name="'+name+'"]:checked:enabled')].map(input=>{
       const label=input.closest('label');
       return (label.querySelector('[data-choice-name]')||label).textContent.trim();
     }).join(', ');
@@ -62,7 +54,7 @@ if(inquiry){
   }
   function validate(stage){
     stage.querySelectorAll('[data-choice-group]').forEach(group=>{
-      group.querySelector('input').setCustomValidity(group.querySelector('input:checked')?'':'Choose at least one option.');
+      group.querySelector('input:enabled').setCustomValidity(group.querySelector('input:enabled:checked')?'':'Choose at least one option.');
     });
     const invalid=[...stage.querySelectorAll('select,input,textarea')].find(input=>input.willValidate&&!input.validity.valid);
     if(invalid){show(stages.indexOf(stage),false);const details=invalid.closest('details');if(details)details.open=true;invalid.reportValidity();return false;}
@@ -71,7 +63,7 @@ if(inquiry){
   role.addEventListener('change',()=>setRole(true));
   inquiry.addEventListener('change',event=>{
     if(event.target.matches('[data-support]'))supportEdited=true;
-    event.target.closest('[data-choice-group]')?.querySelector('input').setCustomValidity('');
+    event.target.closest('[data-choice-group]')?.querySelector('input:enabled').setCustomValidity('');
   });
   next.addEventListener('click',()=>{if(validate(stages[0]))show(1,true);});
   back.addEventListener('click',()=>show(0,true));
@@ -83,7 +75,11 @@ if(inquiry){
   inquiry.noValidate=true;
   setRole();show(0,false);progress.hidden=false;next.hidden=false;back.hidden=false;
 }
-document.querySelector('[data-print]')?.addEventListener('click',()=>window.print());
+const printReports=document.querySelector('[data-print]');
+if(printReports){
+  printReports.hidden=false;
+  printReports.addEventListener('click',()=>window.print());
+}
 
 const counts=[...document.querySelectorAll('[data-count]')];
 const heading=document.querySelector('.mission h1,.editorial-intro h1,.audience-choices h1');
