@@ -41,3 +41,25 @@ if (kind) {
   kind.addEventListener('change',showFields);
   showFields();
 }
+
+document.querySelectorAll('.donor-review').forEach(form => {
+  const preview = form.querySelector('.donor-preview');
+  const fields = form.elements;
+  const title = preview.querySelector('[data-donor-title]');
+  const initialTitle = title.textContent;
+  const province = preview.querySelector('[data-donor-province]');
+  const originalProvince = province.textContent;
+  function updatePreview() {
+    const business = fields.business?.selectedOptions[0];
+    const matched = business?.value ? business : null;
+    const defaultProvince = preview.dataset.projectProvince || matched?.dataset.province || preview.dataset.programProvince;
+    province.textContent = fields.province ? fields.province.value || defaultProvince : originalProvince;
+    title.textContent = matched && preview.dataset.businessTitle === 'true' ? matched.textContent : initialTitle;
+    const kind = fields.feeClass ? (fields.feeClass.value === 'School fee' ? 'school payment' : 'education purchase') : preview.dataset.kind.replaceAll('_',' ');
+    preview.querySelector('[data-donor-summary]').textContent = fields.summary.value.trim() || kind;
+    form.querySelector('button[value="approved"]').textContent = fields.publish.checked ? 'Approve and publish' : 'Approve report';
+  }
+  form.addEventListener('input', updatePreview);
+  form.addEventListener('change', updatePreview);
+  updatePreview();
+});

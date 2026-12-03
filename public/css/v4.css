@@ -525,3 +525,12 @@
 .ask-dialog [data-chat-status]{color:#466153;font-size:.85rem}
 .public-site .ask-launch[hidden],.ask-dialog [hidden]{display:none!important}
 @media print{.public-site .ask-launch,.ask-dialog{display:none!important}}
+.showing-report .donor-report-card { margin:1rem 0; padding:1.25rem; border-top:3px solid var(--sun); border-radius:8px; background:white; color:#173d35; overflow-wrap:anywhere; }
+.showing-report .donor-report-card h3 { color:#173d35; margin:.45rem 0; }
+.showing-report .donor-report-card img { max-width:100%; height:auto; }
+.showing-report .v-pin::after { animation:none; border:0; }
+.showing-report .report-pin { outline:3px solid white; outline-offset:4px; border-radius:50%; z-index:3; }
+.showing-report .report-pin::after { border:3px solid var(--sun); }
+@media(prefers-reduced-motion:no-preference){
+  .showing-report .report-pin::after { animation:pulse .75s ease-out 1; }
+}
