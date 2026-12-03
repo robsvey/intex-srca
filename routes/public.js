@@ -2,7 +2,7 @@ const express=require('express');
 const crypto=require('node:crypto');
 const {rateLimit}=require('express-rate-limit');
 const {db,wrap,fail,text,id,email,uuid,transaction,tokenHash}=require('../lib/common');
-const {roleTypes}=require('../lib/site');
+const {roleTypes,donorSupport}=require('../lib/site');
 const {published,pageCopy}=require('../lib/records');
 const editorial=require('../lib/editorial');
 const router=express.Router();
@@ -35,6 +35,10 @@ router.post('/inquiries',limit,wrap(async(req,res)=>{
   const saved=await transaction(async c=>{
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[key]);
     if((await c.query('SELECT 1 FROM inquiry WHERE client_uuid=$1',[key])).rowCount)return;
+    if(b.type==='Donor'){
+      const eligible=await c.query('SELECT support_type_id FROM support_type WHERE support_type_id=ANY($1::int[]) AND support_type_name=ANY($2::text[])',[typesOfSupport,donorSupport]);
+      if(eligible.rowCount!==typesOfSupport.length)fail(400,'Choose funding or an in-kind donation for a donor inquiry.');
+    }
     const {rows:[contact]}=await c.query(`INSERT INTO contact(email,first_name,last_name,phone,org_name,org_role,country,state,newsletter_opt_in)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (lower(email)) DO UPDATE SET email=contact.email RETURNING contact_id`,
       [address,first,last,text(b.phone,30,false),org,text(b.role,100,false),country,text(b.state,60,false),b.newsletter==='yes']);
