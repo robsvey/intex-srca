@@ -24,13 +24,6 @@ if(inquiry){
   const progress=inquiry.querySelector('.form-progress');
   const next=inquiry.querySelector('[data-next]'),back=inquiry.querySelector('[data-back]');
   const context=document.querySelector('[data-form-heading]'),explanation=document.querySelector('[data-role-copy]');
-  const originalLead=explanation.textContent;
-  const descriptions={
-    Donor:['Arrange your gift','Tell us what you’d like to support. Our Honiara team will contact you personally to arrange your donation.'],
-    'Institutional funder':['Talk about funding','Tell our team what you fund and which reports or documents you need.'],
-    University:['Bring your university team','Introduce your team, apply to an open project or tell us what you’d like to work on.'],
-    Business:['Partner as a business','Tell us what your company can contribute and who our team should speak with.']
-  };
   let step=0,supportEdited=false;
   function setRole(changed=false){
     const selected=role.value;
@@ -43,9 +36,9 @@ if(inquiry){
       const preferred=selected==='University'?'Student project':['Donor','Institutional funder'].includes(selected)?'Funding':'';
       inquiry.querySelectorAll('[data-support]').forEach(input=>{input.checked=input.dataset.support===preferred;});
     }
-    context.textContent=descriptions[selected]?.[0]||context.dataset.contactTitle;
-    explanation.textContent=descriptions[selected]?.[1]||(changed?'Tell the Honiara team about your question or idea.':originalLead);
-    inquiry.querySelector('[data-submit]').textContent=(['Donor','Institutional funder'].includes(selected)?'Send giving request':'Send inquiry')+' ↗';
+    context.textContent=role.selectedOptions[0].dataset.heading;
+    explanation.textContent=role.selectedOptions[0].dataset.lead;
+    inquiry.querySelector('[data-submit]').textContent=(['Donor','Institutional funder'].includes(selected)?'Send gift inquiry':'Send inquiry')+' ↗';
   }
   const summary=inquiry.querySelector('[data-request-summary]');
   function updateSummary(){

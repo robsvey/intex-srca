@@ -1,16 +1,16 @@
 <% const givingType=['Donor','Institutional funder'].includes(preselected);
 const presetPillar=({'/work/education':'Education','/work/water':'Basic Human Needs','/work/jobs':'Job Creation'})[source];
 const firstSupport=preselected==='University'?'Student project':givingType?'Funding':'';
-const formTitles={Donor:'Arrange your gift',University:'Bring your university team',Business:'Partner as a business','Institutional funder':'Talk about funding'};
+const [formTitle,formLead]=inquiryCopy[preselected]||[title,lead];
 %>
 <section class="frame giving-form-layout" id="giving-form">
   <aside class="giving-context">
-    <h1 data-form-heading data-contact-title="<%=title%>"><%=formTitles[preselected]||title%></h1>
-    <p class="lead" data-role-copy><%=givingType?'Tell us what you’d like to support. Our Honiara team will contact you personally to arrange your donation.':preselected==='University'?'Introduce your team, apply to an open project or tell us what you’d like to work on.':preselected==='Business'?'Tell us what your company can contribute and who our team should speak with.':lead%></p>
+    <h1 data-form-heading><%=formTitle%></h1>
+    <p class="lead" data-role-copy><%=formLead%></p>
     <figure><%- include('photo',{key:presetPillar==='Basic Human Needs'?'rainwater':presetPillar==='Job Creation'?'business-class':preselected==='Business'?'workshop':'school',eager:true}) %></figure>
-    <details class="gift-questions"><summary>How does giving work?</summary>
-      <p>Send your interests and contact details to our team. A staff member will follow up to discuss how you would like to give and to arrange payment.</p>
-      <a href="/accountability">How we report the work ↗</a>
+    <details class="gift-questions"><summary>When do I make a payment?</summary>
+      <p>This form sends a message to our office. You can make a payment after you and the team agree on the details.</p>
+      <a href="/accountability">How we report results ↗</a>
     </details>
     <details><summary>Contact the office directly</summary><p>Unit F, ACE Compound<br>Kukum Highway, Honiara</p><a href="tel:+6777150132">+677 715 0132</a><br><a href="mailto:solomonriseandcare@gmail.com">solomonriseandcare@gmail.com</a></details>
   </aside>
@@ -19,12 +19,12 @@ const formTitles={Donor:'Arrange your gift',University:'Bring your university te
     <label hidden>Website<input name="website" tabindex="-1" autocomplete="off"></label>
     <ol class="form-progress" hidden aria-label="Form progress"><li aria-current="step">Your interests</li><li>Your details</li></ol>
     <section data-step="1"><h2 tabindex="-1">Your interests</h2>
-      <label>I’m contacting you as<select name="type"><% roleTypes.forEach(t=>{ %><option <%=t===preselected?'selected':''%>><%=t%></option><% }) %></select></label>
+      <label>I’m contacting you as<select name="type"><% roleTypes.forEach(t=>{ %><option data-heading="<%=inquiryCopy[t]?.[0]||title%>" data-lead="<%=inquiryCopy[t]?.[1]||lead%>" <%=t===preselected?'selected':''%>><%=t%></option><% }) %></select></label>
       <fieldset class="choice-field" data-choice-group><legend>Which programs interest you?</legend><p class="choice-hint">Choose one or more.</p><div class="program-choices"><% options.pillars.forEach(o=>{ %><label class="choice-pill program-choice"><input type="checkbox" name="pillar" value="<%=o.id%>" <%=o.name===presetPillar?'checked':''%>><span><strong data-choice-name><%=o.name==='Basic Human Needs'?'Water and housing':o.name%></strong><small><%=({'Education':'School fees, uniforms and books','Basic Human Needs':'Water points and home repairs','Job Creation':'Paid work and practical training'})[o.name]||''%></small></span></label><% }) %></div></fieldset>
       <fieldset class="choice-field" data-choice-group><legend>How would you like to contribute?</legend><div><% options.support.forEach(o=>{ %><label class="choice-pill"><input type="checkbox" name="support" value="<%=o.id%>" data-support="<%=o.name%>" <%=firstSupport===o.name?'checked':''%>><span><%=o.name%></span></label><% }) %></div></fieldset>
       <label data-types="Donor|Institutional funder">Giving range (USD)<select name="giving"><option>Prefer to discuss</option><option>Under $1,000</option><option>$1,000–$9,999</option><option>$10,000 or more</option></select></label>
       <fieldset data-types="University"><legend>Your university project</legend><label>University<input name="university" maxlength="150" data-required-for="University"></label><label>Academic program<input name="program" maxlength="150" data-required-for="University"></label><label>Project<select name="call"><option value="">General inquiry</option><% calls.forEach(c=>{ %><option value="<%=c.id%>" <%=String(c.id)===call?'selected':''%>><%=c.title%></option><% }) %></select></label></fieldset>
-      <label>What would you like our team to know?<textarea name="message" required maxlength="4500" rows="3"></textarea></label>
+      <label>Your message to the team<textarea name="message" required maxlength="4500" rows="3"></textarea></label>
       <button type="button" class="button donate" data-next hidden>Continue to your details →</button>
     </section>
     <section data-step="2"><h2 tabindex="-1">Your details</h2>
@@ -38,7 +38,7 @@ const formTitles={Donor:'Arrange your gift',University:'Bring your university te
       <details class="optional-fields"><summary>Additional contact details (optional)</summary><label>State or province<input name="state" maxlength="60" autocomplete="address-level1"></label><label>Phone<input name="phone" maxlength="30" type="tel" autocomplete="tel"></label><label>Your role<input name="role" maxlength="100" autocomplete="organization-title"></label></details>
       <label class="check"><input type="checkbox" name="consent" value="yes" required>I agree to be contacted about this inquiry.</label>
       <label class="check"><input type="checkbox" name="newsletter" value="yes">Send me occasional program updates.</label>
-      <div class="form-actions"><button type="button" data-back hidden>← Back</button><button class="donate" data-submit><%=givingType?'Send giving request':'Send inquiry'%> ↗</button></div>
+      <div class="form-actions"><button type="button" data-back hidden>← Back</button><button class="donate" data-submit><%=givingType?'Send gift inquiry':'Send inquiry'%> ↗</button></div>
     </section>
   </form>
 </section>

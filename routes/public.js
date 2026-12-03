@@ -72,7 +72,7 @@ router.post('/inquiries',limit,wrap(async(req,res)=>{
 }));
 router.get('/thanks',(req,res)=>{
   const giving=req.query.giving==='1';
-  res.render('site/thanks',{publicPage:true,giving,photos:editorial.photos,title:giving?'Your giving request is in':'Thank you for reaching out'});
+  res.render('site/thanks',{publicPage:true,giving,photos:editorial.photos,title:giving?'We received your gift inquiry':'We received your message'});
 });
 router.get('/milestone/:token',wrap(async(req,res)=>{
   const {rows:[team]}=await db.query("SELECT c.title FROM university_application a JOIN university_call c ON c.id=a.call_id WHERE token_hash=$1 AND decision='Approved' AND token_expires>now()",[tokenHash(req.params.token)]);

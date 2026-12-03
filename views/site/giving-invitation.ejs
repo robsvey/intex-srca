@@ -1,10 +1,10 @@
 <% const image = featured ? featured.detail : 'village-jetty';
 const invitation = {
-  education:['Help a student start the term.','Your gift can help families cover registration, uniforms and books.'],
-  water:['Bring clean water closer to home.','Support local crews building water points and repairing family homes.'],
-  jobs:['Help someone earn their first wage.','Support paid work and practical training for Solomon Islanders.']
-}; const [heading,description]=invitation[slug]||['Give to the work in the islands.','Choose the program you want to support. Our Honiara team will help you arrange your gift.']; %>
+  education:['Help pay a student’s fees','Tell the Honiara team you’d like to give toward the next school term.'],
+  water:['Give to water and home repairs','Tell the team if you’d like your gift to go toward a water station or a home repair.'],
+  jobs:['Support a first job','Tell the team whether you’d like to fund paid work or offer training.']
+}; const [heading,description]=invitation[slug]||['Arrange a gift','Tell us which program you’d like to support. Our Honiara office will email you about how to give.']; %>
 <section class="frame giving-invite"><div>
   <h2><%=heading%></h2><p><%=description%></p>
-  <a class="button donate" href="<%=give(slug)%>"><%=featured?featured.gift:'Arrange a gift'%> ↗</a>
+  <a class="button donate" href="<%=give(slug)%>"><%=featured?featured.gift:'Contact the giving team'%> ↗</a>
 </div><figure><%- include('photo',{key:image,size:'(max-width: 700px) 94vw, 46vw'}) %></figure></section>
