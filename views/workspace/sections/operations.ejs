@@ -1,6 +1,5 @@
-<%# Operations page: service status, donor update tool, team access (admins only) and the audit log. -%>
-<p><a class="text-link" href="/login/device">Change my field passcode</a></p>
-<div class="ops-grid">
+<div class="workspace-columns">
+<div class="stack">
   <section class="surface">
     <%# Quick status check for the database, email (AWS SES), the AI assistant (AWS Bedrock) and field sync. -%>
     <div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'signal'}) %></span><h2>Service status</h2></div>
@@ -12,16 +11,6 @@
     </dl>
     <p class="surface-foot">Checked <%=office.day.format(stats.db_time)%> at <%=office.time.format(stats.db_time)%> · Honiara</p>
   </section>
-  <section class="surface donor-panel"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'report'}) %></span><h2>Donor update</h2></div>
-    <div class="inset"><p>These totals cover all published reports. Choose a date range for your donor worksheet.</p>
-    <dl class="mini-stats"><% ['School-fee payments','Water installations','Employees reported'].forEach((label,i)=>{ %><div><dd><%=counts[i]%></dd><dt><%=label%></dt></div><% }) %></dl>
-    <a class="text-link" href="/impact">View the public records →</a>
-    <% if(edit){ %><form class="report-form" method="post" action="/admin/operations/donor-update">
-      <div class="pair"><label>From<input type="date" name="start" required></label><label>Through<input type="date" name="end" required></label></div>
-      <button>Prepare donor update <span aria-hidden="true">→</span></button></form><% } %>
-    </div>
-  </section>
-</div>
 <%# Team access is admin-only. Admins invite office staff by email (they set their own password) or add field officers with a passcode. -%>
 <% if(user.role==='admin'){ %><details class="surface action-disclosure" id="team-access">
   <summary><span class="tile-icon"><%- include('../icon',{name:'people'}) %></span><span><strong>Team access</strong><small>Invite a teammate or manage field sign-in.</small></span></summary>
@@ -47,7 +36,18 @@
     </form></details><% } %>
   </div><% } %></div>
 </details><% } %>
+  <section class="surface donor-panel"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'report'}) %></span><h2>Donor update</h2></div>
+    <div class="inset"><p>These totals cover all published reports. Choose a date range for your donor worksheet.</p>
+    <dl class="mini-stats"><% ['School-fee payments','Water installations','Employees reported'].forEach((label,i)=>{ %><div><dd><%=counts[i]%></dd><dt><%=label%></dt></div><% }) %></dl>
+    <a class="text-link" href="/impact">View the public records →</a>
+    <% if(edit){ %><form class="report-form" method="post" action="/admin/operations/donor-update">
+      <div class="pair"><label>From<input type="date" name="start" required></label><label>Through<input type="date" name="end" required></label></div>
+      <button>Prepare donor update <span aria-hidden="true">→</span></button></form><% } %>
+    </div>
+  </section>
+</div>
 <%# The audit log: the last 25 actions staff took in the system. -%>
-<section class="surface"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'log'}) %></span><h2>Recent audit activity</h2><small class="push">Honiara time</small></div>
+<section class="surface" id="audit-activity" tabindex="-1"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'log'}) %></span><h2>Recent audit activity</h2><small class="push">Honiara time</small></div>
   <%- include('../activity') %>
 </section>
+</div>
