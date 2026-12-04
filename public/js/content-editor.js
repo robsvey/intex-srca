@@ -19,16 +19,25 @@ if(editor){
   const devices=document.querySelector('[data-device-controls]');
   const panels=document.querySelector('.cms-mobile-switch');
   const workspace=document.querySelector('.cms-editor');
-  const narrow=window.matchMedia('(max-width:850px)');
-  let device=narrow.matches?'phone':'desktop',scrollTop=0;
   panels.hidden=false;
-  workspace.dataset.panel='edit';
+  let device=panels.getClientRects().length?'phone':'desktop',scrollTop=0;
+  function showPanel(panel){
+    workspace.dataset.panel=panel;
+    for(const button of panels.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.panel===panel));
+  }
+  showPanel('edit');
   panels.addEventListener('click',event=>{
     const choice=event.target.closest('[data-panel]');
-    if(!choice)return;
-    workspace.dataset.panel=choice.dataset.panel;
-    for(const button of panels.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button===choice));
+    if(choice)showPanel(choice.dataset.panel);
   });
+  // Native validation can point to a field inside a closed section or behind the preview.
+  editor.addEventListener('invalid',event=>{
+    const first=editor.querySelector('input:invalid, select:invalid, textarea:invalid');
+    if(event.target!==first)return;
+    showPanel('edit');
+    const section=first.closest('.cms-block');
+    if(section)section.open=true;
+  },true);
   // Shrinks the preview so a full desktop-sized page fits in the panel.
   function fitPreview(){
     const available=viewport.clientWidth;
@@ -81,7 +90,7 @@ if(editor){
     }
     // Sends the unsaved form to the preview route and shows the result. Nothing is saved until staff click Save or Publish.
     async function refreshPreview(){
-      if(!editor.checkValidity())return;
+      if(!editor.matches(':valid'))return;
       const current=revision;
       pending?.abort();
       pending=new AbortController();
@@ -101,7 +110,7 @@ if(editor){
       dirty=true;
       revision++;
       clearTimeout(timer);
-      status.textContent=editor.checkValidity()?'Updating preview…':'Complete the fields to preview.';
+      status.textContent=editor.matches(':valid')?'Updating preview…':'Complete the fields to preview.';
       timer=setTimeout(refreshPreview,900);
     }
     add.hidden=false;

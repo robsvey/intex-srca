@@ -14,5 +14,5 @@
 <% }); %>
 <% if(stories.length){ %><h2>Stories cleared for publication</h2><% stories.forEach(s=>{ %><article class="note"><h3><%=s.title%></h3><p><%=s.body%></p><a href="/impact#entry-<%=s.field_entry_id%>">Source field report</a></article><% }); } %>
 <p>Review the wording, figures and source links before sharing.</p><button type="button" data-print>Print draft</button>
-<% } %><p><a href="/admin/operations">Back to operations</a></p></section>
+<% } %><p class="print-hide"><a href="/admin/operations">Back to operations</a></p></section>
 <%- include('end') %>

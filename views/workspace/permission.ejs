@@ -1,8 +1,8 @@
 <%# Shows the signed permission (consent) for a photo or story, including the signature image. -%>
 <%- include('start',{section:'consent',detail:'Signed permission'}) %>
 <header class="page-title"><h1>Signed permission</h1></header>
-<section class="surface inset"><h2>Public use of this <%=source%></h2>
+<section class="surface inset signed-permission"><h2>Public use of this <%=source%></h2>
 <% if(!rows.length){ %><p>No permission recorded.</p><% } %>
-<% rows.forEach(r=>{ %><article class="note"><h3><%=r.full_name%></h3><p><%=r.is_minor?'Guardian: '+r.guardian_name:'Adult'%> · Permission recorded <%=r.day%><% if(r.withdrawn_day){ %> · Withdrawn <%=r.withdrawn_day%><% } %></p>
+<% rows.forEach(r=>{ %><article class="signer-record"><h3><%=r.full_name%></h3><p><%=r.is_minor?'Guardian: '+r.guardian_name:'Adult'%> · Permission recorded <%=r.day%><% if(r.withdrawn_day){ %> · Withdrawn <%=r.withdrawn_day%><% } %></p>
 <% if(r.signature){ %><img width="230" alt="Recorded signature" src="data:image/png;base64,<%=r.signature.toString('base64')%>"><% } %></article><% }) %>
-<a href="/admin/consent">Back to permissions</a></section><%- include('end') %>
+<a class="text-link" href="/admin/consent">Back to permissions</a></section><%- include('end') %>

@@ -16,14 +16,11 @@
   ].filter(([name])=>name!=='owner'||!['mine','unassigned'].includes(filter.queue));
   const activeCount=choices.filter(([name])=>filter[name]).length; %>
   <%# method="get" puts the search and filters in the URL, so you can bookmark or share a filtered list. -%>
-  <form class="query-tools" method="get" role="search" aria-label="Find inquiries">
+  <form class="query-tools inquiry-search" method="get" role="search" aria-label="Find inquiries">
     <% if(filter.queue){ %><input type="hidden" name="queue" value="<%=filter.queue%>"><% } %>
-    <div class="query-line">
-      <label class="search-field">Find a contact<span><%- include('../icon',{name:'search'}) %>
+    <label class="search-field">Find a contact<span><%- include('../icon',{name:'search'}) %>
         <input type="search" name="q" value="<%=filter.q%>" maxlength="80" placeholder="Name, organization or email">
-      </span></label>
-      <button>Apply filters</button>
-    </div>
+    </span></label>
     <details class="query-filter" <%=activeCount?'open':''%>><summary>Filter options<% if(activeCount){ %> <span class="count"><%=activeCount%></span><% } %></summary>
       <div class="filter-options">
         <% choices.forEach(([name,label,options])=>{ %><label><%=label%><select name="<%=name%>" aria-label="<%=label%>"><option value="">All</option>
@@ -31,7 +28,10 @@
         </select></label><% }) %>
       </div>
     </details>
-    <% if(activeCount||filter.q){ %><a class="text-link" href="<%=office.listUrl('/admin/crm',{queue:filter.queue})%>">Clear filters</a><% } %>
+    <div class="actions">
+      <button>Apply filters</button>
+      <% if(activeCount||filter.q){ %><a class="text-link" href="<%=office.listUrl('/admin/crm',{queue:filter.queue})%>">Clear filters</a><% } %>
+    </div>
   </form>
   <%# One table row per inquiry. Clicking a name opens that inquiry's detail page. -%>
   <% if(rows.length){ %><div class="directory"><table><caption><%='Showing '+((page-1)*office.pageSize+1)+'–'+((page-1)*office.pageSize+rows.length)%></caption><thead><tr><th>Contact</th><th>Inquiry type</th><th>Stage</th><th>Owner</th></tr></thead><tbody><% rows.forEach(r=>{ %>
