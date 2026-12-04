@@ -1,10 +1,10 @@
 <%# List of approved field reports on the Impact and Accountability pages. On Impact you can filter by province. -%>
 <section id="records" class="frame field-reports">
-  <div class="spread-heading"><h2><%=province?province+' field reports':'Published field reports'%></h2>
-    <% if(slug==='impact' && footprint.length){ %><form data-province-filter method="get" action="/impact#records" class="inline"><label>Province<select name="province">
-      <option value="">All reports</option><% for(const row of footprint){ %><option value="<%=row.name%>" <%=row.name===province?'selected':''%>><%=row.name%></option><% } %>
-    </select></label><button>Filter</button></form><% }else if(slug==='accountability'){ %><button type="button" data-print hidden>Print field reports</button><% } %>
+  <div class="spread-heading"><h2><%=province?province+' field reports':siteField('reports.published-field-reports')%></h2>
+    <% if(slug==='impact' && footprint.length){ %><form data-province-filter method="get" action="/impact#records" class="inline"><label><%=siteField('reports.province')%><select name="province">
+      <option value=""><%=siteField('reports.all')%></option><% for(const row of footprint){ %><option value="<%=row.name%>" <%=row.name===province?'selected':''%>><%=row.name%></option><% } %>
+    </select></label><button><%=siteField('reports.filter')%></button></form><% }else if(slug==='accountability'){ %><button type="button" data-print hidden><%=siteField('reports.print-field-reports')%></button><% } %>
   </div>
     <div class="list" id="report-list"><% for(const r of records){ %><div id="entry-<%=r.id%>"><%- include('../partials/donor-report',{report:r,mediaPath:'/media/'}) %></div><% } %></div>
-  <button type="button" class="report-toggle" aria-controls="report-list" aria-expanded="false" hidden>Show more reports</button>
+  <button type="button" class="report-toggle" data-more-label="<%=siteField('reports.show-more-reports')%>" data-less-label="<%=siteField('reports.show-fewer-reports')%>" aria-controls="report-list" aria-expanded="false" hidden><%=siteField('reports.show-more-reports')%></button>
 </section>

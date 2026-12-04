@@ -1,11 +1,11 @@
 <%# Totals from published field reports (students, water installations, people served, jobs), plus the founders' PDF report. -%>
 <section class="frame donor-report" id="program-results" aria-labelledby="results-title">
   <% if(!hasPublishedReports){ %><span id="records"></span><% } %>
-  <h2 id="results-title">Results from published field reports</h2>
+  <h2 id="results-title"><%=siteField('results.results-from-published-field-reports')%></h2>
   <dl class="report-figures">
     <% for(const result of Object.values(results)){ %><div><dt><%=result.label%><br><small><%=result.date?'Through '+result.date:'Awaiting a reported count'%></small></dt>
       <dd><%=result.value?.toLocaleString('en-US')??'—'%></dd></div><% } %>
   </dl>
-  <p class="source-note"><% if(includesDemo){ %>These totals include classroom demonstration records. <% } %>Student totals add the headcounts on school-fee payments. A student can appear on more than one payment. Totals include only recorded counts.</p>
-  <a id="founders-report" class="report-download" download href="/reports/november-2026-program-results.pdf">Download the founders’ November 2026 report (PDF)</a>
+  <p class="source-note"><% if(includesDemo){ %>These totals include classroom demonstration records. <% } %><%=siteField('results.student-totals-add-the-headcounts-on-school')%></p>
+  <a id="founders-report" class="report-download" download href="<%=siteField('results.download-founders-report')%>"><%=siteField('results.download-the-founders-november-2026-report-pdf')%></a>
 </section>

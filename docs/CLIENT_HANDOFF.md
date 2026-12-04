@@ -7,7 +7,7 @@ This guide covers the December 3 release with database migrations through 009. I
 
 ### Public guide and results
 
-Visitors can open **Ask SR&C** on donor pages, ask about the founders or programs, and follow the source links. **Export site** downloads the public pages as a single HTML reading copy. The November founders’ report is a separate historical PDF. Staff records and receipt images are private.
+Visitors can open **Ask SR&C** on donor pages, ask about the founders or programs, and follow the source links. The browser downloads a public answer catalog and matches questions on the device. **Export site** downloads the public pages as a single HTML reading copy. The November founders’ report is a separate historical PDF. Staff records and receipt images are private.
 
 Students and water users come from recorded headcounts. The office publishes these during field review. A missing count appears as a dash when no reports supply a value. The site labels totals that include the classroom seed records.
 
@@ -49,7 +49,7 @@ Students and water users come from recorded headcounts. The office publishes the
 
 ## Publish a page, business or video
 
-1. Open **Site content** and choose a page. Change the heading, introduction or sections. Add source-backed text and a relevant photo from the library. Use the phone and desktop previews and **Save draft**.
+1. Open **Site content** and choose a page. Use **Find content on this page** to locate headings, captions, buttons, links or images. Open **Shared site content** to change menus, the footer, cookie text and Ask SR&C answers across the donor site. The photo library includes public field photographs with verified permission. Withdrawing permission removes a photograph from public use. Use the related record links to update a business profile, university call or directory entry. Use the phone and desktop previews and **Save draft**.
 2. A second reader can check names, dates and supporting documents. An editor or admin selects **Publish page**. Open the donor URL to check the result. To reverse an editorial change, open Version history, restore the earlier version as a draft, review it and publish.
 3. On the Home page, paste a public, embeddable YouTube or Vimeo share link into **Video link (optional)**. Use content the office has permission to share and caption it with the provider. Publish the page and test **Watch SRCA’s video**. Clear the link and publish again to remove it. The player loads after a visitor selects Watch.
 4. Use **Site content** to maintain field programs and business profiles. Check the accuracy of a business description before updating an already-published profile. Use **Edit profile and revisions** to save a private draft, publish, restore an earlier version as a draft, or withdraw. For a story use **Consent → Edit story and revisions**. After saving changed wording, the original recording officer opens **Story permissions** in the notebook with a connection. Each original signer or guardian reviews and signs the new title and text before an editor can publish. Donor counters come from approved field data.

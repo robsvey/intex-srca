@@ -5,7 +5,7 @@
     <label>Section heading<input name="heading" maxlength="150" required value="<%=block.heading||''%>"></label>
     <label>Text<textarea name="sectionBody" maxlength="2500" rows="4" required><%=block.body||''%></textarea></label>
     <label>Photo<select name="photo"><option value="">Text only</option><% for(const [key,description] of Object.entries(photos)){ %><option value="<%=key%>" <%=block.photo===key?'selected':''%>><%=description%></option><% } %></select></label>
-    <label>Link destination<select name="link"><option value="">No link</option><% for(const [path,label] of Object.entries(cms.links)){ %><option value="<%=path%>" <%=block.link===path?'selected':''%>><%=label%></option><% } %></select></label>
+    <label>Link destination (optional)<input name="link" list="cms-destinations" maxlength="1000" value="<%=block.link||''%>"></label>
     <label>Link text<input name="linkText" maxlength="100" value="<%=block.linkText||''%>"></label>
     <% if(edit){ %><div class="actions cms-block-actions" hidden data-tools><button type="button" class="secondary" data-block="up">Move up</button><button type="button" class="secondary" data-block="down">Move down</button><button type="button" class="danger" data-block="remove">Remove</button></div><% } %>
   </div>

@@ -98,7 +98,7 @@ router.post('/inquiries',limit,wrap(async(req,res)=>{
 }));
 router.get('/thanks',(req,res)=>{
   const giving=req.query.giving==='1';
-  res.render('site/thanks',{publicPage:true,giving,photos:editorial.photos,title:giving?'We received your gift inquiry':'We received your message'});
+  res.render('site/thanks',{publicPage:true,giving,photos:editorial.photos,title:res.locals.siteField(giving?'thanks.gift-title':'thanks.general-title')});
 });
 // University teams get a private link (token) to send progress reports. We only store a hash of the token.
 router.get('/milestone/:token',wrap(async(req,res)=>{

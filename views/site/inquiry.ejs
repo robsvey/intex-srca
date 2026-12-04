@@ -10,8 +10,8 @@ const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:
   <aside class="giving-context">
     <h1 data-form-heading><%=formTitle%></h1>
     <p class="lead" data-role-copy><%=formLead%></p>
-    <a class="text-cta inquiry-jump" href="#inquiry-sheet">Start your inquiry ↓</a>
-    <figure class="inquiry-photo"><%- include('photo',{key:'janis-tank',size:'(max-width:700px) 92vw, 40vw'}) %></figure>
+    <a class="text-cta inquiry-jump" href="<%=siteField('form.link-start-your-inquiry')%>"><%=siteField('form.start-your-inquiry')%></a>
+    <figure class="inquiry-photo"><%- include('photo',{key:siteField('form.photo-janis-tank'),size:'(max-width:700px) 92vw, 40vw'}) %></figure>
     <% const liaison=directory.find(item=>item.kind==='Donor contact');if(liaison){ %>
       <p><strong><%=liaison.title%></strong> <%=liaison.detail%></p>
     <% } %>
@@ -21,40 +21,40 @@ const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:
   <form id="inquiry-sheet" class="inquiry-sheet" action="/inquiries" method="post" data-inquiry>
     <input type="hidden" name="requestId" value="<%=requestId%>"><input type="hidden" name="source" value="<%=source%>">
     <label hidden>Website<input name="website" tabindex="-1" autocomplete="off"></label>
-    <ol class="form-progress" hidden aria-label="Form progress"><li aria-current="step">Your interests</li><li>Your details</li></ol>
+    <ol class="form-progress" hidden aria-label="Form progress"><li aria-current="step"><%=siteField('form.your-interests')%></li><li><%=siteField('form.your-details')%></li></ol>
     <%# Step 1: what they're interested in. The program and support choices come from the database (pillar and support_type tables). -%>
-    <section data-step="1"><h2 tabindex="-1">Your interests</h2>
+    <section data-step="1"><h2 tabindex="-1"><%=siteField('form.your-interests')%></h2>
       <%# Without JavaScript, the type can be changed with plain links instead of the dropdown. -%>
-      <noscript><p>Contacting us as <strong><%=preselected%></strong>. Change your role</p>
+      <noscript><p><%=siteField('form.contacting-us-as')%> <strong><%=preselected%></strong><%=siteField('form.change-your-role')%></p>
         <nav class="role-links" aria-label="Inquiry type"><% roleTypes.filter(t=>t!==preselected).forEach(t=>{ %><a href="/contact?<%=new URLSearchParams({type:t,from:sourceSlug}).toString()%>#inquiry-sheet"><%=t%></a><% }) %></nav>
       </noscript>
-      <label class="enhanced-role">I’m contacting you as<select name="type"><% roleTypes.forEach(t=>{ %><option value="<%=t%>" data-heading="<%=contactOverride&&t==='Donor'?title:inquiryCopy[t]?.[0]||title%>" data-lead="<%=contactOverride&&t==='Donor'?lead:inquiryCopy[t]?.[1]||lead%>" <%=t===preselected?'selected':''%>><%=t%></option><% }) %></select></label>
-      <fieldset class="choice-field" data-choice-group><legend>Which programs interest you?</legend><p class="choice-hint">Choose one or more.<% if(source==='/'&&preselected==='Donor'){ %> Keep all three to give where it’s needed most.<% } %></p><div class="program-choices"><% options.pillars.forEach(o=>{ %><label class="choice-pill program-choice"><input type="checkbox" name="pillar" value="<%=o.id%>" <%=(o.name===presetPillar||(source==='/'&&preselected==='Donor'))?'checked':''%>><span><strong data-choice-name><%=o.name==='Basic Human Needs'?'Water and housing':o.name%></strong><small><%=({'Education':'School fees, uniforms and books','Basic Human Needs':'Water points and home repairs','Job Creation':'Paid work and practical training'})[o.name]||''%></small></span></label><% }) %></div></fieldset>
-      <fieldset class="choice-field" data-choice-group><legend>How would you like to contribute?</legend><div><% options.support.forEach(o=>{ %><label class="choice-pill" <%=donorSupport.includes(o.name)?'':'data-nondonor'%>><input type="checkbox" name="support" value="<%=o.id%>" <%=preselected==='Donor'&&!donorSupport.includes(o.name)?'disabled':''%> data-support="<%=o.name%>" <%=firstSupport===o.name?'checked':''%>><span><%=o.name%></span></label><% }) %></div></fieldset>
-      <label data-types="Donor|Institutional funder" <%=givingType?'':'hidden'%>>Giving budget (USD)<select id="gift-range" name="giving"><option>Prefer to discuss</option><optgroup label="Estimated range"><option>Under $1,000</option><option>$1,000–$9,999</option><option>$10,000 or more</option></optgroup></select></label>
-      <fieldset data-types="University" <%=preselected==='University'?'':'hidden'%>><legend>Your university project</legend><label>University<input name="university" maxlength="150" data-required-for="University"></label><label>Academic program<input name="program" maxlength="150" data-required-for="University"></label><label>Project<select name="call"><option value="">General inquiry</option><% calls.forEach(c=>{ %><option value="<%=c.id%>" <%=String(c.id)===call?'selected':''%>><%=c.title%></option><% }) %></select></label></fieldset>
-      <label>Your message to the team<textarea name="message" required maxlength="4500" rows="3"><%=inquiryMessage%></textarea></label>
-      <button type="button" class="button donate" data-next hidden>Continue to your details →</button>
+      <label class="enhanced-role"><%=siteField('form.i-m-contacting-you-as')%><select name="type"><% roleTypes.forEach(t=>{ %><option value="<%=t%>" data-heading="<%=contactOverride&&t==='Donor'?title:inquiryCopy[t]?.[0]||title%>" data-lead="<%=contactOverride&&t==='Donor'?lead:inquiryCopy[t]?.[1]||lead%>" <%=t===preselected?'selected':''%>><%=t%></option><% }) %></select></label>
+      <fieldset class="choice-field" data-choice-group><legend><%=siteField('form.which-programs-interest-you')%></legend><p class="choice-hint"><%=siteField('form.choose-one-or-more')%><% if(source==='/'&&preselected==='Donor'){ %> <%=siteField('form.keep-all-three-to-give-where-it')%><% } %></p><div class="program-choices"><% options.pillars.forEach(o=>{ %><label class="choice-pill program-choice"><input type="checkbox" name="pillar" value="<%=o.id%>" <%=(o.name===presetPillar||(source==='/'&&preselected==='Donor'))?'checked':''%>><span><strong data-choice-name><%=o.name==='Basic Human Needs'?'Water and housing':o.name%></strong><small><%=({'Education':siteField('form.program-education'),'Basic Human Needs':siteField('form.program-water'),'Job Creation':siteField('form.program-jobs')})[o.name]||''%></small></span></label><% }) %></div></fieldset>
+      <fieldset class="choice-field" data-choice-group><legend><%=siteField('form.how-would-you-like-to-contribute')%></legend><div><% options.support.forEach(o=>{ %><label class="choice-pill" <%=donorSupport.includes(o.name)?'':'data-nondonor'%>><input type="checkbox" name="support" value="<%=o.id%>" <%=preselected==='Donor'&&!donorSupport.includes(o.name)?'disabled':''%> data-support="<%=o.name%>" <%=firstSupport===o.name?'checked':''%>><span><%=o.name%></span></label><% }) %></div></fieldset>
+      <label data-types="Donor|Institutional funder" <%=givingType?'':'hidden'%>><%=siteField('form.giving-budget-usd')%><select id="gift-range" name="giving"><option value="Prefer to discuss"><%=siteField('form.budget-unspecified')%></option><optgroup label="Estimated range"><option value="Under $1,000"><%=siteField('form.budget-small')%></option><option value="$1,000–$9,999"><%=siteField('form.budget-mid')%></option><option value="$10,000 or more"><%=siteField('form.budget-large')%></option></optgroup></select></label>
+      <fieldset data-types="University" <%=preselected==='University'?'':'hidden'%>><legend><%=siteField('form.your-university-project')%></legend><label><%=siteField('form.university')%><input name="university" maxlength="150" data-required-for="University"></label><label><%=siteField('form.academic-program')%><input name="program" maxlength="150" data-required-for="University"></label><label><%=siteField('form.project')%><select name="call"><option value=""><%=siteField('form.general-call')%></option><% calls.forEach(c=>{ %><option value="<%=c.id%>" <%=String(c.id)===call?'selected':''%>><%=c.title%></option><% }) %></select></label></fieldset>
+      <label><%=siteField('form.your-message-to-the-team')%><textarea name="message" required maxlength="4500" rows="3"><%=inquiryMessage%></textarea></label>
+      <button type="button" class="button donate" data-next hidden><%=siteField('form.continue-to-your-details')%></button>
     </section>
     <%# Step 2: contact details. These become the contact row in our database. -%>
-    <section data-step="2"><h2 tabindex="-1">Your details</h2>
+    <section data-step="2"><h2 tabindex="-1"><%=siteField('form.your-details')%></h2>
       <div class="request-summary" data-request-summary hidden>
-        <div><strong>Your selections</strong><button type="button" data-edit-choices>Edit interests</button></div>
-        <dl><div><dt>Programs</dt><dd data-summary-programs></dd></div><div><dt>Support</dt><dd data-summary-support></dd></div><div data-summary-giving-row><dt>Budget (USD)</dt><dd data-summary-giving></dd></div></dl>
+        <div><strong><%=siteField('form.your-selections')%></strong><button type="button" data-edit-choices><%=siteField('form.edit-interests')%></button></div>
+        <dl><div><dt><%=siteField('form.programs')%></dt><dd data-summary-programs></dd></div><div><dt><%=siteField('form.support')%></dt><dd data-summary-support></dd></div><div data-summary-giving-row><dt><%=siteField('form.budget-usd')%></dt><dd data-summary-giving></dd></div></dl>
       </div>
-      <div class="pair"><label>First name<input name="first" maxlength="50" required autocomplete="given-name"></label><label>Last name<input name="last" maxlength="50" required autocomplete="family-name"></label></div>
-      <label>Email<input name="email" type="email" maxlength="255" required autocomplete="email"></label><label>Country<input type="hidden" name="locationVersion" value="1"><input list="country-list" name="country" maxlength="60" required autocomplete="country-name"></label>
+      <div class="pair"><label><%=siteField('form.first-name')%><input name="first" maxlength="50" required autocomplete="given-name"></label><label><%=siteField('form.last-name')%><input name="last" maxlength="50" required autocomplete="family-name"></label></div>
+      <label><%=siteField('form.email')%><input name="email" type="email" maxlength="255" required autocomplete="email"></label><label><%=siteField('form.country')%><input type="hidden" name="locationVersion" value="1"><input list="country-list" name="country" maxlength="60" required autocomplete="country-name"></label>
       <datalist id="country-list"><% locations.countries.forEach(c=>{ %><option value="<%=c%>"></option><% }) %></datalist>
-      <label>State or province<input list="region-list" name="state" maxlength="60" autocomplete="address-level1"></label>
+      <label><%=siteField('form.state-or-province')%><input list="region-list" name="state" maxlength="60" autocomplete="address-level1"></label>
       <datalist id="region-list" data-regions="<%=JSON.stringify(locations.regions)%>"></datalist>
-      <label data-types="Other" <%=preselected==='Other'?'':'hidden'%>>Organization type<select name="organizationKind"><option value="">Individual or other</option><option value="NGO">NGO</option></select></label>
-      <label data-org data-types="Business|Institutional funder|Other" <%= ['Business','Institutional funder'].includes(preselected)?'':'hidden'%>>Organization<input name="organization" maxlength="150" autocomplete="organization" data-required-for="Business|Institutional funder"></label>
-      <details class="optional-fields"><summary>Additional contact details (optional)</summary><label>Phone<input name="phone" maxlength="30" type="tel" autocomplete="tel"></label></details>
-      <label data-job data-types="Business|Institutional funder|University|Other">Your role<input name="role" maxlength="100" autocomplete="organization-title"></label>
+      <label data-types="Other" <%=preselected==='Other'?'':'hidden'%>><%=siteField('form.organization-type')%><select name="organizationKind"><option value=""><%=siteField('form.individual')%></option><option value="NGO"><%=siteField('form.ngo')%></option></select></label>
+      <label data-org data-types="Business|Institutional funder|Other" <%= ['Business','Institutional funder'].includes(preselected)?'':'hidden'%>><%=siteField('form.organization')%><input name="organization" maxlength="150" autocomplete="organization" data-required-for="Business|Institutional funder"></label>
+      <details class="optional-fields"><summary><%=siteField('form.additional-contact-details-optional')%></summary><label><%=siteField('form.phone')%><input name="phone" maxlength="30" type="tel" autocomplete="tel"></label></details>
+      <label data-job data-types="Business|Institutional funder|University|Other"><%=siteField('form.your-role')%><input name="role" maxlength="100" autocomplete="organization-title"></label>
       <%# They must agree to be contacted. The newsletter checkbox is optional and saved as newsletter_opt_in. -%>
-      <label class="check"><input type="checkbox" name="consent" value="yes" required>I agree to be contacted about this inquiry.</label>
-      <label class="check"><input type="checkbox" name="newsletter" value="yes">Send me occasional program updates.</label>
-      <div class="form-actions"><button type="button" data-back hidden>← Back</button><button class="donate" data-submit><%=givingType?'Send gift inquiry':'Send inquiry'%></button></div>
+      <label class="check"><input type="checkbox" name="consent" value="yes" required><%=siteField('form.i-agree-to-be-contacted-about-this')%></label>
+      <label class="check"><input type="checkbox" name="newsletter" value="yes"><%=siteField('form.send-me-occasional-program-updates')%></label>
+      <div class="form-actions"><button type="button" data-back hidden><%=siteField('form.back')%></button><button class="donate" data-submit data-gift-label="<%=siteField('form.give-submit')%>" data-inquiry-label="<%=siteField('form.send-submit')%>"><%=siteField(givingType?'form.give-submit':'form.send-submit')%></button></div>
     </section>
   </form>
 </section>

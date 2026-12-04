@@ -1,0 +1,777 @@
+{
+  "home": {
+    "label": "Giving section and cover buttons",
+    "pages": ["home"],
+    "fields": {
+      "link-donate": {"label": "Link · Donate", "value": "#give", "kind": "link"},
+      "donate": {"label": "Link text · Donate", "value": "Donate"},
+      "link-see-where-it-goes": {"label": "Link · See where it goes", "value": "/about#programs", "kind": "link"},
+      "see-where-it-goes": {"label": "Link text · See where it goes", "value": "See where it goes"},
+      "give-where-it-s": {"label": "Heading · Give where it’s", "value": "Give where it’s"},
+      "needed-most": {"label": "Heading emphasis · needed most", "value": "needed most."},
+      "your-gift-goes-to-sr-c-s": {"label": "Paragraph · Your gift goes to SR&C’s work", "value": "Your gift goes to SR&C’s work in the Solomon Islands, wherever the need is greatest. Our Honiara team will email you how to give from your country."},
+      "link-donate-contact-type-donor-from-home": {"label": "Link · Donate", "value": "/contact?type=Donor&from=home", "kind": "link"},
+      "no-payment-is-taken-on-this-site": {"label": "Paragraph · No payment is taken on this", "value": "No payment is taken on this site."},
+      "school-fees": {"label": "Text · School fees", "value": "School fees"},
+      "fees-uniforms-and-books-so-children-can": {"label": "Text · Fees, uniforms and books so children", "value": "Fees, uniforms and books so children can stay in school."},
+      "clean-water-and-safe-homes": {"label": "Text · Clean water and safe homes", "value": "Clean water and safe homes"},
+      "water-tanks-wash-stations-and-repairs-for": {"label": "Text · Water tanks, wash stations and repairs", "value": "Water tanks, wash stations and repairs for families who need them most."},
+      "first-jobs": {"label": "Text · First jobs", "value": "First jobs"},
+      "a-wage-while-people-learn-the-skills": {"label": "Text · A wage while people learn the", "value": "A wage while people learn the skills to run a business."}
+    }
+  },
+  "founders": {
+    "label": "Founders",
+    "pages": ["about"],
+    "fields": {
+      "our-founders": {"label": "Paragraph · Our founders", "value": "Our founders"},
+      "corey-and-janis-lindley": {"label": "Heading · Corey and Janis Lindley", "value": "Corey and Janis Lindley"},
+      "came-to-serve-and-kept-serving": {"label": "Heading emphasis · came to serve, and kept serving", "value": "came to serve, and kept serving."},
+      "corey-and-janis-have-spent-decades-helping": {"label": "Paragraph · Corey and Janis have spent decades", "value": "Corey and Janis have spent decades helping families build lives of dignity and self-reliance. After living in the Solomon Islands on an 18-month mission for The Church of Jesus Christ of Latter-day Saints, they founded Solomon Rise & Care with Solomon Islanders, and they continue to fund it."},
+      "corey-was-cfo-of-nu-skin-and": {"label": "Paragraph · Corey was CFO of Nu Skin", "value": "Corey was CFO of Nu Skin and CFO and CEO of doTERRA. Janis founded and supports several charities, including Bridle Up Hope Mapleton. They have 8 children and 31 grandchildren."},
+      "a-local-committee-makes-decisions-in-consultation": {"label": "Paragraph · A local committee makes decisions in", "value": "A local committee makes decisions in consultation with donors and partners."},
+      "photo-lindley-founders": {"label": "Photo · Janis and Corey Lindley overlooking the coast", "value": "lindley-founders", "kind": "photo"},
+      "photo-founders-tank": {"label": "Founders group photo", "value": "founders-tank", "kind": "photo"}
+    }
+  },
+  "cards": {
+    "label": "Program cards",
+    "pages": ["about"],
+    "fields": {
+      "jobs-link": {"label": "Jobs card destination", "value": "/work/jobs", "kind": "link"},
+      "water-link": {"label": "Water card destination", "value": "/work/water", "kind": "link"},
+      "education-link": {"label": "Education card destination", "value": "/work/education", "kind": "link"},
+      "three-ways": {"label": "Heading · Three ways", "value": "Three ways"},
+      "your-gift-works": {"label": "Heading emphasis · your gift works", "value": "your gift works."},
+      "link-how-local-teams-deliver-each-program": {"label": "Link · How local teams deliver each program", "value": "/work", "kind": "link"},
+      "how-local-teams-deliver-each-program": {"label": "Link text · How local teams deliver each program", "value": "How local teams deliver each program"},
+      "education-name": {"label": "Education · name", "value": "Education"},
+      "education-summary": {"label": "Education · summary", "value": "Field officers help families pay school fees from nursery to Form 7, the last year of high school. Children can also get uniforms and school supplies."},
+      "education-image": {"label": "Education · image", "value": "school-children", "kind": "photo"},
+      "education-cta": {"label": "Education · button", "value": "Explore education →"},
+      "water-name": {"label": "Basic human needs · name", "value": "Basic human needs"},
+      "water-summary": {"label": "Basic human needs · summary", "value": "Local crews install water tanks at family homes and repair houses for widows, single parents and older people."},
+      "water-image": {"label": "Basic human needs · image", "value": "wash-station", "kind": "photo"},
+      "water-cta": {"label": "Basic human needs · button", "value": "Explore water and housing →"},
+      "jobs-name": {"label": "Job creation · name", "value": "Job creation"},
+      "jobs-summary": {"label": "Job creation · summary", "value": "Solomon Islanders earn a wage while they learn how to run a business."},
+      "jobs-image": {"label": "Job creation · image", "value": "business-class", "kind": "photo"},
+      "jobs-cta": {"label": "Job creation · button", "value": "Explore job creation →"}
+    }
+  },
+  "glance": {
+    "label": "At a glance",
+    "pages": ["accountability"],
+    "fields": {
+      "at-a-glance": {"label": "Paragraph · At a glance", "value": "At a glance"},
+      "how-sr-c": {"label": "Heading · How SR&C", "value": "How SR&C"},
+      "is-run": {"label": "Heading emphasis · is run", "value": "is run."},
+      "mission": {"label": "Label · Mission", "value": "Mission"},
+      "uplift-families-in-the-solomon-islands-by": {"label": "Description · Uplift families in the Solomon Islands", "value": "Uplift families in the Solomon Islands by bridging the gap between need and opportunity, so they can live with dignity and self-reliance."},
+      "who-we-serve": {"label": "Label · Who we serve", "value": "Who we serve"},
+      "vulnerable-families-across-the-solomon-islands-including": {"label": "Description · Vulnerable families across the Solomon Islands", "value": "Vulnerable families across the Solomon Islands, including widows, single parents, older people and families living with disability."},
+      "how-needs-are-found": {"label": "Label · How needs are found", "value": "How needs are found"},
+      "local-community-leaders-and-volunteers-visit-families": {"label": "Description · Local community leaders and volunteers visit", "value": "Local community leaders and volunteers visit families and identify those most in need."},
+      "how-it-s-run": {"label": "Label · How it’s run", "value": "How it’s run"},
+      "a-local-team-based-in-honiara-guided": {"label": "Description · A local team based in Honiara", "value": "A local team based in Honiara, guided by a committee in consultation with donors and partners."},
+      "source-sr-c-program-data-and-company": {"label": "Paragraph · Source: SR&C program data and company", "value": "Source: SR&C program data and company profile, November 2026."},
+      "company-profile-pdf": {"label": "Link text · Company profile (PDF)", "value": "Company profile (PDF)"},
+      "program-results-pdf": {"label": "Link text · Program results (PDF)", "value": "Program results (PDF)"},
+      "download-company-profile": {"label": "Company profile download", "value": "/reports/srca-company-profile.pdf", "kind": "link"},
+      "download-results-pdf": {"label": "Results PDF download", "value": "/reports/november-2026-program-results.pdf", "kind": "link"}
+    }
+  },
+  "governance": {
+    "label": "Registration and finances",
+    "pages": ["accountability"],
+    "fields": {
+      "registration-and-leadership": {"label": "Heading · Registration and leadership", "value": "Registration and leadership"},
+      "solomon-rise-and-care-association": {"label": "Label · Solomon Rise and Care Association", "value": "Solomon Rise and Care Association"},
+      "is-registered-in-the-solomon-islands-under": {"label": "Text · is registered in the Solomon Islands", "value": "is registered in the Solomon Islands under the Charitable Trust Act,"},
+      "ct-134-of-2026": {"label": "Label · CT 134 of 2026", "value": "CT 134 of 2026"},
+      "corey-and-janis-lindley-founded-the-association": {"label": "Paragraph · Corey and Janis Lindley founded the", "value": "Corey and Janis Lindley founded the association with Solomon Islanders. A local committee makes decisions in consultation with donors and partners, and a local team runs the work from Honiara."},
+      "download-srca-s-company-profile": {"label": "Link text · Download SRCA’s company profile", "value": "Download SRCA’s company profile"},
+      "pdf-3-pages": {"label": "Text · (PDF, 3 pages)", "value": "(PDF, 3 pages)"},
+      "how-funds-are-managed": {"label": "Heading · How funds are managed", "value": "How funds are managed"},
+      "the-association-reviews-and-approves-every-expense": {"label": "Paragraph · The association reviews and approves every", "value": "The association reviews and approves every expense. It uses cash-based accounting and submits monthly reports to donors and authorities."},
+      "funding-to-date-has-come-mainly-from": {"label": "Paragraph · Funding to date has come mainly", "value": "Funding to date has come mainly from Orchard Charities and the Lindley family. The association plans to grow its donor base and earn revenue over time."},
+      "in-november-2026-corey-lindley-estimated-that": {"label": "Paragraph · In November 2026, Corey Lindley estimated", "value": "In November 2026, Corey Lindley estimated that about 90% of the family’s funding went toward education and water and sanitation together."},
+      "link-request-the-board-list-and-program-admin": {"label": "Link · Request the board list and program/admin expense breakd", "value": "/contact?type=Institutional%20funder&from=accountability&topic=stewardship", "kind": "link"},
+      "request-the-board-list-and-program-admin": {"label": "Link text · Request the board list and program/admin", "value": "Request the board list and program/admin expense breakdown"},
+      "planning-a-u-s-gift-ask-the": {"label": "Paragraph · Planning a U.S. gift? Ask the", "value": "Planning a U.S. gift? Ask the office what documentation it can provide for your gift arrangement."},
+      "download-company-profile": {"label": "Company profile download", "value": "/reports/srca-company-profile.pdf", "kind": "link"}
+    }
+  },
+  "review": {
+    "label": "Review process",
+    "pages": ["accountability"],
+    "fields": {
+      "how-we-check-field-reports": {"label": "Paragraph · How we check field reports", "value": "How we check field reports"},
+      "from-a-village": {"label": "Heading · From a village", "value": "From a village"},
+      "to-this-page": {"label": "Heading emphasis · to this page", "value": "to this page."},
+      "recorded": {"label": "Text · Recorded", "value": "Recorded"},
+      "a-field-officer-writes-up-the-visit": {"label": "Text · A field officer writes up the", "value": "A field officer writes up the visit and takes photos, even with no signal."},
+      "sent": {"label": "Text · Sent", "value": "Sent"},
+      "when-the-phone-finds-signal-the-report": {"label": "Text · When the phone finds signal, the", "value": "When the phone finds signal, the report goes to the Honiara office."},
+      "checked": {"label": "Text · Checked", "value": "Checked"},
+      "office-staff-check-it-and-check-that": {"label": "Text · Office staff check it, and check", "value": "Office staff check it, and check that people in photos gave permission."},
+      "published": {"label": "Text · Published", "value": "Published"},
+      "approved-reports-count-toward-the-totals-you": {"label": "Text · Approved reports count toward the totals", "value": "Approved reports count toward the totals you see here."}
+    }
+  },
+  "gallery": {
+    "label": "Project gallery",
+    "pages": ["impact"],
+    "fields": {
+      "what-the-results-look-like": {"label": "Paragraph · What the results look like", "value": "What the results look like"},
+      "real-work": {"label": "Heading · Real work", "value": "Real work,"},
+      "finished-on-the-ground": {"label": "Heading emphasis · finished on the ground", "value": "finished on the ground."},
+      "a-finished-wash-station": {"label": "Caption · A finished wash station", "value": "A finished wash station"},
+      "a-new-washing-sink": {"label": "Caption · A new washing sink", "value": "A new washing sink"},
+      "a-new-bathroom": {"label": "Caption · A new bathroom", "value": "A new bathroom"},
+      "a-crew-at-work": {"label": "Caption · A crew at work", "value": "A crew at work"},
+      "a-home-going-up": {"label": "Caption · A home going up", "value": "A home going up"},
+      "photo-wash-station": {"label": "Photo · A finished wash station and water tank with the family who uses it", "value": "wash-station", "kind": "photo"},
+      "photo-sink-done": {"label": "Photo · A child beside a newly finished concrete washing sink", "value": "sink-done", "kind": "photo"},
+      "photo-bathroom-new": {"label": "Photo · A newly built bathroom with a toilet and tiled walls", "value": "bathroom-new", "kind": "photo"},
+      "photo-crew-wall": {"label": "Photo · A local crew building a block wall for a water station", "value": "crew-wall", "kind": "photo"},
+      "photo-home-frame": {"label": "Photo · The timber frame of a new home going up among banana trees", "value": "home-frame", "kind": "photo"}
+    }
+  },
+  "map": {
+    "label": "Impact map",
+    "pages": ["impact"],
+    "fields": {
+      "office-link": {"label": "Honiara office destination", "value": "/about", "kind": "link"},
+      "province-photo": {"label": "Malaita pin photograph", "value": "malaita", "kind": "photo"},
+      "impact-map": {"label": "Paragraph · Impact map", "value": "Impact map"},
+      "this-report-has-no-provincial-map-pin": {"label": "Paragraph · This report has no provincial map", "value": "This report has no provincial map pin."},
+      "link-explore-all-reports": {"label": "Link · Explore all reports", "value": "/impact", "kind": "link"},
+      "explore-all-reports": {"label": "Link text · Explore all reports", "value": "Explore all reports"},
+      "choose-a-province-on-the-map-or": {"label": "Paragraph · Choose a province on the map", "value": "Choose a province on the map or"},
+      "link-see-the-list-of-provincial-results": {"label": "Link · see the list of provincial results", "value": "#province-results", "kind": "link"},
+      "see-the-list-of-provincial-results": {"label": "Link text · see the list of provincial results", "value": "see the list of provincial results"},
+      "honiara-office": {"label": "Text · Honiara office", "value": "Honiara office"},
+      "province-with-published-reports": {"label": "Text · Province with published reports", "value": "Province with published reports"},
+      "pins-appear-here-as-the-honiara-office": {"label": "Paragraph · Pins appear here as the Honiara", "value": "Pins appear here as the Honiara office approves field reports from each province."},
+      "link-donate": {"label": "Link · Donate", "value": "/contact?type=Donor&from=impact", "kind": "link"},
+      "donate": {"label": "Link text · Donate", "value": "Donate"},
+      "guadalcanal-where-every-field-report-is-checked": {"label": "Text · Guadalcanal · where every field report", "value": "Guadalcanal · where every field report is checked before it’s published"},
+      "meet-the-team": {"label": "Text · Meet the team →", "value": "Meet the team →"},
+      "honiara-office-guadalcanal": {"label": "Text · Honiara office, Guadalcanal", "value": "Honiara office, Guadalcanal"},
+      "see-the-reports": {"label": "Text · See the reports →", "value": "See the reports →"},
+      "photo-office-team": {"label": "Photo · Map office photograph", "value": "office-team", "kind": "photo"},
+      "read-field-reports": {"label": "Reports button", "value": "Read field reports"},
+      "see-program-results": {"label": "Results button", "value": "See program results"}
+    }
+  },
+  "results": {
+    "label": "Results and report download",
+    "pages": ["impact", "accountability"],
+    "fields": {
+      "results-from-published-field-reports": {"label": "Heading · Results from published field reports", "value": "Results from published field reports"},
+      "student-totals-add-the-headcounts-on-school": {"label": "Paragraph · Student totals add the headcounts on", "value": "Student totals add the headcounts on school-fee payments. A student can appear on more than one payment. Totals include only recorded counts."},
+      "download-the-founders-november-2026-report-pdf": {"label": "Link text · Download the founders’ November 2026 report", "value": "Download the founders’ November 2026 report (PDF)"},
+      "download-founders-report": {"label": "Founders’ report download", "value": "/reports/november-2026-program-results.pdf", "kind": "link"}
+    }
+  },
+  "provinces": {
+    "label": "Provincial results",
+    "pages": ["impact"],
+    "fields": {
+      "results-by-province": {"label": "Heading · Results by province", "value": "Results by province"},
+      "these-totals-come-from-field-reports-the": {"label": "Paragraph · These totals come from field reports", "value": "These totals come from field reports the office has approved for publication. Student totals add the recorded headcounts on school-fee payments."}
+    }
+  },
+  "reports": {
+    "label": "Published reports",
+    "pages": ["impact", "accountability"],
+    "fields": {
+      "province": {"label": "Field label · Province", "value": "Province", "pages": ["impact"]},
+      "filter": {"label": "Button · Filter", "value": "Filter", "pages": ["impact"]},
+      "print-field-reports": {"label": "Button · Print field reports", "value": "Print field reports", "pages": ["accountability"]},
+      "show-more-reports": {"label": "Button · Show more reports", "value": "Show more reports"},
+      "published-field-reports": {"label": "Section heading", "value": "Published field reports"},
+      "show-fewer-reports": {"label": "Button · Show fewer reports", "value": "Show fewer reports"},
+      "all": {"label": "Filter · All reports", "value": "All reports", "pages": ["impact"]}
+    }
+  },
+  "audiences": {
+    "label": "Ways to get involved",
+    "pages": ["partner"],
+    "fields": {
+      "other-link": {"label": "Other destination", "value": "/contact?type=Other&from=partner", "kind": "link"},
+      "business-link": {"label": "Business destination", "value": "/contact?type=Business&from=partner", "kind": "link"},
+      "university-link": {"label": "University destination", "value": "/contact?type=University&from=partner", "kind": "link"},
+      "donor-link": {"label": "Donor destination", "value": "/contact?type=Donor&from=partner", "kind": "link"},
+      "how-would-you-like-to-help": {"label": "Heading · How would you like to help?", "value": "How would you like to help?"},
+      "i-have-something-else-in-mind": {"label": "Link text · I have something else in mind", "value": "I have something else in mind →"},
+      "donor-title": {"label": "Donor · title", "value": "I’m giving as an individual"},
+      "donor-description": {"label": "Donor · description", "value": "Choose a program you’d like to support."},
+      "university-title": {"label": "University · title", "value": "I represent a university"},
+      "university-description": {"label": "University · description", "value": "Apply for a student project or propose your own."},
+      "business-title": {"label": "Business · title", "value": "I represent a business"},
+      "business-description": {"label": "Business · description", "value": "Offer funding or tell us what your company can supply."}
+    }
+  },
+  "form": {
+    "label": "Inquiry form",
+    "pages": ["contact"],
+    "fields": {
+      "link-start-your-inquiry": {"label": "Link · Start your inquiry ↓", "value": "#inquiry-sheet", "kind": "link"},
+      "start-your-inquiry": {"label": "Link text · Start your inquiry ↓", "value": "Start your inquiry ↓"},
+      "your-interests": {"label": "Text · Your interests", "value": "Your interests"},
+      "your-details": {"label": "Text · Your details", "value": "Your details"},
+      "contacting-us-as": {"label": "Paragraph · Contacting us as", "value": "Contacting us as"},
+      "change-your-role": {"label": "Text · . Change your role", "value": ". Change your role"},
+      "i-m-contacting-you-as": {"label": "Field label · I’m contacting you as", "value": "I’m contacting you as"},
+      "which-programs-interest-you": {"label": "Question · Which programs interest you?", "value": "Which programs interest you?"},
+      "choose-one-or-more": {"label": "Paragraph · Choose one or more", "value": "Choose one or more."},
+      "keep-all-three-to-give-where-it": {"label": "Paragraph · Keep all three to give where", "value": "Keep all three to give where it’s needed most."},
+      "how-would-you-like-to-contribute": {"label": "Question · How would you like to contribute?", "value": "How would you like to contribute?"},
+      "giving-budget-usd": {"label": "Field label · Giving budget (USD)", "value": "Giving budget (USD)"},
+      "your-university-project": {"label": "Question · Your university project", "value": "Your university project"},
+      "university": {"label": "Field label · University", "value": "University"},
+      "academic-program": {"label": "Field label · Academic program", "value": "Academic program"},
+      "project": {"label": "Field label · Project", "value": "Project"},
+      "your-message-to-the-team": {"label": "Field label · Your message to the team", "value": "Your message to the team"},
+      "continue-to-your-details": {"label": "Button · Continue to your details →", "value": "Continue to your details →"},
+      "your-selections": {"label": "Label · Your selections", "value": "Your selections"},
+      "edit-interests": {"label": "Button · Edit interests", "value": "Edit interests"},
+      "programs": {"label": "Label · Programs", "value": "Programs"},
+      "support": {"label": "Label · Support", "value": "Support"},
+      "budget-usd": {"label": "Label · Budget (USD)", "value": "Budget (USD)"},
+      "first-name": {"label": "Field label · First name", "value": "First name"},
+      "last-name": {"label": "Field label · Last name", "value": "Last name"},
+      "email": {"label": "Field label · Email", "value": "Email"},
+      "country": {"label": "Field label · Country", "value": "Country"},
+      "state-or-province": {"label": "Field label · State or province", "value": "State or province"},
+      "organization-type": {"label": "Field label · Organization type", "value": "Organization type"},
+      "organization": {"label": "Field label · Organization", "value": "Organization"},
+      "additional-contact-details-optional": {"label": "Label · Additional contact details (optional)", "value": "Additional contact details (optional)"},
+      "phone": {"label": "Field label · Phone", "value": "Phone"},
+      "your-role": {"label": "Field label · Your role", "value": "Your role"},
+      "i-agree-to-be-contacted-about-this": {"label": "Text · I agree to be contacted about", "value": "I agree to be contacted about this inquiry."},
+      "send-me-occasional-program-updates": {"label": "Text · Send me occasional program updates", "value": "Send me occasional program updates."},
+      "back": {"label": "Button · ← Back", "value": "← Back"},
+      "photo-janis-tank": {"label": "Inquiry photo", "value": "janis-tank", "kind": "photo"},
+      "give-submit": {"label": "Submit button · Send gift inquiry", "value": "Send gift inquiry"},
+      "send-submit": {"label": "Submit button · Send inquiry", "value": "Send inquiry"},
+      "program-education": {"label": "Program description · education", "value": "School fees, uniforms and books"},
+      "program-water": {"label": "Program description · water", "value": "Water points and home repairs"},
+      "program-jobs": {"label": "Program description · jobs", "value": "Paid work and practical training"},
+      "budget-unspecified": {"label": "Budget · Prefer to discuss", "value": "Prefer to discuss"},
+      "budget-small": {"label": "Budget · Under $1,000", "value": "Under $1,000"},
+      "budget-mid": {"label": "Budget · $1,000–$9,999", "value": "$1,000–$9,999"},
+      "budget-large": {"label": "Budget · $10,000 or more", "value": "$10,000 or more"},
+      "general-call": {"label": "Option · General inquiry", "value": "General inquiry"},
+      "individual": {"label": "Option · Individual or other", "value": "Individual or other"},
+      "ngo": {"label": "Option · NGO", "value": "NGO"}
+    }
+  },
+  "repair": {
+    "label": "Home repair photographs",
+    "pages": ["water"],
+    "fields": {
+      "before-and-after-a-home-repair": {"label": "Heading · Before and after a home repair", "value": "Before and after a home repair"},
+      "the-team-photographed-this-home-before-work": {"label": "Paragraph · The team photographed this home before", "value": "The team photographed this home before work began and again after the repairs. The finished house has a covered veranda with steps up to the entrance."},
+      "photo-before": {"label": "Before photo", "value": "repair-before", "kind": "photo"},
+      "before-caption": {"label": "Before caption", "value": "Timber walls beneath a corrugated roof."},
+      "before-label": {"label": "Before label", "value": "Before repair"},
+      "photo-after": {"label": "After photo", "value": "repair-after", "kind": "photo"},
+      "after-caption": {"label": "After caption", "value": "A red roof, covered veranda and exterior steps."},
+      "after-label": {"label": "After label", "value": "After repair"}
+    }
+  },
+  "contactPreferences": {
+    "label": "Email confirmation and unsubscribe pages",
+    "pages": ["contact"],
+    "fields": {
+      "confirmation-title": {"label": "Email confirmation heading", "value": "Confirm your email address"},
+      "confirmation-action": {"label": "Email confirmation button", "value": "Confirm email"},
+      "preferences-title": {"label": "Email preferences heading", "value": "Program updates"},
+      "preferences-action": {"label": "Unsubscribe button", "value": "Unsubscribe from program updates"}
+    }
+  },
+  "thanks": {
+    "label": "Inquiry confirmation",
+    "pages": ["contact"],
+    "fields": {
+      "thank-you-for-offering-to-support-our": {"label": "Paragraph · Thank you for offering to support", "value": "Thank you for offering to support our work in the Solomon Islands."},
+      "what-happens-next": {"label": "Heading · What happens next?", "value": "What happens next?"},
+      "link-explore-our-impact": {"label": "Link · Explore our impact", "value": "/impact", "kind": "link"},
+      "explore-our-impact": {"label": "Link text · Explore our impact", "value": "Explore our impact"},
+      "link-return-home": {"label": "Link · Return home", "value": "/", "kind": "link"},
+      "return-home": {"label": "Link text · Return home", "value": "Return home"},
+      "the-srca-team-in-honiara": {"label": "Caption · The SRCA team in Honiara", "value": "The SRCA team in Honiara."},
+      "photo-honiara-team": {"label": "Office photo", "value": "honiara-team", "kind": "photo"},
+      "someone-from-our-honiara-office-will-email": {"label": "Gift confirmation", "value": "Someone from our Honiara office will email you to discuss the program you chose and how to make your gift."},
+      "our-partnerships-team-will-read-your-message": {"label": "General confirmation", "value": "Our partnerships team will read your message and reply by email."},
+      "gift-title": {"label": "Gift headline", "value": "We received your gift inquiry"},
+      "general-title": {"label": "General headline", "value": "We received your message"}
+    }
+  },
+  "businessProfile": {
+    "label": "Business profile layout",
+    "pages": ["businesses"],
+    "fields": {
+      "category": {"label": "Profile category", "value": "Community enterprise"},
+      "started": {"label": "Start date label", "value": "Started"},
+      "monthly-operating-results": {"label": "Heading · Monthly operating results", "value": "Monthly operating results"},
+      "we-haven-t-published-a-monthly-report": {"label": "Paragraph · We haven’t published a monthly report", "value": "We haven’t published a monthly report for this business yet."},
+      "show-usd-equivalent": {"label": "Label · Show USD equivalent", "value": "Show USD equivalent"},
+      "link-discuss-a-partnership": {"label": "Link · Discuss a partnership →", "value": "/contact?type=Business&from=businesses", "kind": "link"},
+      "discuss-a-partnership": {"label": "Link text · Discuss a partnership →", "value": "Discuss a partnership →"}
+    }
+  },
+  "navigation": {
+    "label": "Navigation",
+    "pages": ["shared"],
+    "fields": {
+      "wordmark": {"label": "Header logo", "value": "/assets/srca-logo-full-white.svg", "kind": "choice", "choices": {"/assets/srca-logo-full-color.svg": "Full color", "/assets/srca-logo-full-white.svg": "White", "/assets/srca-logo-full-black.svg": "Black"}},
+      "icon": {"label": "Browser tab icon", "value": "/assets/srca-logo-icon-color.svg", "kind": "choice", "choices": {"/assets/srca-logo-icon-color.svg": "Full color", "/assets/srca-logo-icon-white.svg": "White", "/assets/srca-logo-icon-black.svg": "Black"}},
+      "gift-link": {"label": "Donate button destination", "value": "/contact?type=Donor", "kind": "link"},
+      "solomon-rise-care": {"label": "Text · | Solomon Rise & Care", "value": "| Solomon Rise & Care"},
+      "link-skip-to-content": {"label": "Link · Skip to content", "value": "#main", "kind": "link"},
+      "skip-to-content": {"label": "Link text · Skip to content", "value": "Skip to content"},
+      "donate": {"label": "Link text · Donate", "value": "Donate"},
+      "menu": {"label": "Text · Menu", "value": "Menu"},
+      "who-we-are": {"label": "Heading · Who we are", "value": "Who we are"},
+      "link-our-story": {"label": "Link · Our story", "value": "/about", "kind": "link"},
+      "our-story": {"label": "Link text · Our story", "value": "Our story"},
+      "link-accountability": {"label": "Link · Accountability", "value": "/accountability", "kind": "link"},
+      "accountability": {"label": "Link text · Accountability", "value": "Accountability"},
+      "link-privacy-consent": {"label": "Link · Privacy & consent", "value": "/privacy", "kind": "link"},
+      "privacy-consent": {"label": "Link text · Privacy & consent", "value": "Privacy & consent"},
+      "our-work": {"label": "Heading · Our work", "value": "Our work"},
+      "link-all-programs": {"label": "Link · All programs", "value": "/work", "kind": "link"},
+      "all-programs": {"label": "Link text · All programs", "value": "All programs"},
+      "link-education": {"label": "Link · Education", "value": "/work/education", "kind": "link"},
+      "education": {"label": "Link text · Education", "value": "Education"},
+      "link-water-and-housing": {"label": "Link · Water and housing", "value": "/work/water", "kind": "link"},
+      "water-and-housing": {"label": "Link text · Water and housing", "value": "Water and housing"},
+      "link-job-creation": {"label": "Link · Job creation", "value": "/work/jobs", "kind": "link"},
+      "job-creation": {"label": "Link text · Job creation", "value": "Job creation"},
+      "link-our-businesses": {"label": "Link · Our businesses", "value": "/businesses", "kind": "link"},
+      "our-businesses": {"label": "Link text · Our businesses", "value": "Our businesses"},
+      "impact": {"label": "Heading · Impact", "value": "Impact"},
+      "link-impact-map": {"label": "Link · Impact map", "value": "/impact", "kind": "link"},
+      "impact-map": {"label": "Link text · Impact map", "value": "Impact map"},
+      "link-program-results": {"label": "Link · Program results", "value": "/impact#program-results", "kind": "link"},
+      "program-results": {"label": "Link text · Program results", "value": "Program results"},
+      "link-before-and-after": {"label": "Link · Before and after", "value": "/work/water#home-repair", "kind": "link"},
+      "before-and-after": {"label": "Link text · Before and after", "value": "Before and after"},
+      "get-involved": {"label": "Heading · Get involved", "value": "Get involved"},
+      "link-university-projects": {"label": "Link · University projects", "value": "/university", "kind": "link"},
+      "university-projects": {"label": "Link text · University projects", "value": "University projects"},
+      "link-businesses-and-partners": {"label": "Link · Businesses and partners", "value": "/get-involved", "kind": "link"},
+      "businesses-and-partners": {"label": "Link text · Businesses and partners", "value": "Businesses and partners"},
+      "link-contact-the-team": {"label": "Link · Contact the team", "value": "/contact?type=Other", "kind": "link"},
+      "contact-the-team": {"label": "Link text · Contact the team", "value": "Contact the team"},
+      "link-our-work": {"label": "Link · Our work", "value": "/work", "kind": "link"}
+    }
+  },
+  "footer": {
+    "label": "Footer and cookie notice",
+    "pages": ["shared"],
+    "fields": {
+      "wordmark": {"label": "Footer logo", "value": "/assets/srca-logo-full-white.svg", "kind": "choice", "choices": {"/assets/srca-logo-full-color.svg": "Full color", "/assets/srca-logo-full-white.svg": "White", "/assets/srca-logo-full-black.svg": "Black"}},
+      "honiara-solomon-islands": {"label": "Paragraph · Honiara, Solomon Islands", "value": "Honiara, Solomon Islands"},
+      "our-association": {"label": "Label · Our association", "value": "Our association"},
+      "link-our-story": {"label": "Link · Our story", "value": "/about", "kind": "link"},
+      "our-story": {"label": "Link text · Our story", "value": "Our story"},
+      "link-our-businesses": {"label": "Link · Our businesses", "value": "/businesses", "kind": "link"},
+      "our-businesses": {"label": "Link text · Our businesses", "value": "Our businesses"},
+      "link-university-projects": {"label": "Link · University projects", "value": "/university", "kind": "link"},
+      "university-projects": {"label": "Link text · University projects", "value": "University projects"},
+      "link-brand-resources": {"label": "Link · Brand resources", "value": "/brand", "kind": "link"},
+      "brand-resources": {"label": "Link text · Brand resources", "value": "Brand resources"},
+      "get-involved": {"label": "Label · Get involved", "value": "Get involved"},
+      "link-donate": {"label": "Link · Donate", "value": "/contact?type=Donor", "kind": "link"},
+      "donate": {"label": "Link text · Donate", "value": "Donate"},
+      "link-universities-and-businesses": {"label": "Link · Universities and businesses", "value": "/get-involved", "kind": "link"},
+      "universities-and-businesses": {"label": "Link text · Universities and businesses", "value": "Universities and businesses"},
+      "link-contact-the-team": {"label": "Link · Contact the team", "value": "/contact?type=Other", "kind": "link"},
+      "contact-the-team": {"label": "Link text · Contact the team", "value": "Contact the team"},
+      "link-privacy-consent": {"label": "Link · Privacy & consent", "value": "/privacy", "kind": "link"},
+      "privacy-consent": {"label": "Link text · Privacy & consent", "value": "Privacy & consent"},
+      "field-app": {"label": "Link text · Field app", "value": "Field app"},
+      "staff-workspace": {"label": "Link text · Staff workspace", "value": "Staff workspace"},
+      "we-use-essential-cookies-for-site-access": {"label": "Paragraph · We use essential cookies for site", "value": "We use essential cookies for site access and staff sign-in."},
+      "link-cookie-details": {"label": "Link · Cookie details", "value": "/privacy#cookies", "kind": "link"},
+      "cookie-details": {"label": "Link text · Cookie details", "value": "Cookie details"},
+      "got-it": {"label": "Button · Got it", "value": "Got it"}
+    }
+  },
+  "chat": {
+    "label": "Ask SR&C",
+    "pages": ["shared"],
+    "fields": {
+      "placeholder": {"label": "Question placeholder", "value": "Ask a question…"},
+      "unknown": {"label": "Reply when no topic matches", "value": "I don’t have a published SR&C source for that. You can explore the programs or contact the team."},
+      "ask-sr-c": {"label": "Text · Ask SR&C", "value": "Ask SR&C"},
+      "what-would-you-like-to-know": {"label": "Paragraph · What would you like to know?", "value": "What would you like to know?"},
+      "how-did-sr-c-start": {"label": "Button · How did SR&C start?", "value": "How did SR&C start?"},
+      "what-are-its-values": {"label": "Button · What are its values?", "value": "What are its values?"},
+      "what-are-the-latest-results": {"label": "Button · What are the latest results?", "value": "What are the latest results?"},
+      "your-question": {"label": "Field label · Your question", "value": "Your question"},
+      "your-question-stays-on-this-device": {"label": "Text · Your question stays on this device", "value": "Your question stays on this device."},
+      "export-site": {"label": "Link text · Export site", "value": "Export site"}
+    }
+  },
+  "university": {
+    "label": "Open calls",
+    "pages": ["university"],
+    "fields": {
+      "open-projects": {"label": "Heading · Open projects", "value": "Open projects"},
+      "link-introduce-your-team": {"label": "Link · Introduce your team", "value": "/contact?type=University&from=university", "kind": "link"},
+      "introduce-your-team": {"label": "Link text · Introduce your team", "value": "Introduce your team"},
+      "when-reviewing-a-proposal-we-look-at": {"label": "Paragraph · When reviewing a proposal, we look", "value": "When reviewing a proposal, we look at what the community needs and what the student team can deliver. We agree on milestones with the teams we select."},
+      "there-are-no-open-projects-right-now": {"label": "Paragraph · There are no open projects right", "value": "There are no open projects right now. You can still propose one."},
+      "apply-with-your-team": {"label": "Link text · Apply with your team", "value": "Apply with your team"}
+    }
+  },
+  "privacy": {
+    "label": "Privacy policy",
+    "pages": ["privacy"],
+    "fields": {
+      "your-choices": {"label": "Heading · Your choices", "value": "Your choices"},
+      "if-a-photo-shows-you-or-a": {"label": "Paragraph · If a photo shows you or", "value": "If a photo shows you or a child in your care, you can ask our Honiara office to take it down. The office also handles requests to withdraw a story. Staff keep contact details and payment receipts private."},
+      "link-email-the-office-about-your-information": {"label": "Link · Email the office about your information", "value": "mailto:solomonriseandcare@gmail.com", "kind": "link"},
+      "email-the-office-about-your-information": {"label": "Link text · Email the office about your information", "value": "Email the office about your information"},
+      "cookies": {"label": "Heading · Cookies", "value": "Cookies"},
+      "cookies-remember-when-you-enter-the-site": {"label": "Paragraph · Cookies remember when you enter the", "value": "Cookies remember when you enter the site password or sign in to a staff account. This browser also remembers when you dismiss the cookie notice. If you play an embedded video, its provider may store information in your browser."},
+      "ask-sr-c": {"label": "Heading · Ask SR&C", "value": "Ask SR&C"},
+      "the-guide-downloads-public-answers-and-matches": {"label": "Paragraph · The guide downloads public answers and", "value": "The guide downloads public answers and matches your question on this device. Your question and conversation stay in this browser. Closing the browser tab clears the conversation."}
+    }
+  },
+  "brand": {
+    "label": "Brand downloads",
+    "pages": ["brand"],
+    "fields": {
+      "icon-white-pdf": {"label": "Icon · white · PDF", "value": "/assets/srca-logo-icon-white-print.pdf", "kind": "link"},
+      "icon-black-pdf": {"label": "Icon · black · PDF", "value": "/assets/srca-logo-icon-black-print.pdf", "kind": "link"},
+      "icon-color-pdf": {"label": "Icon · color · PDF", "value": "/assets/srca-logo-icon-color-print.pdf", "kind": "link"},
+      "icon-white-svg": {"label": "Icon · white · SVG", "value": "/assets/srca-logo-icon-white.svg", "kind": "link"},
+      "icon-black-svg": {"label": "Icon · black · SVG", "value": "/assets/srca-logo-icon-black.svg", "kind": "link"},
+      "icon-color-svg": {"label": "Icon · color · SVG", "value": "/assets/srca-logo-icon-color.svg", "kind": "link"},
+      "full-white-pdf": {"label": "Full · white · PDF", "value": "/assets/srca-logo-full-white-print.pdf", "kind": "link"},
+      "full-black-pdf": {"label": "Full · black · PDF", "value": "/assets/srca-logo-full-black-print.pdf", "kind": "link"},
+      "full-color-pdf": {"label": "Full · color · PDF", "value": "/assets/srca-logo-full-color-print.pdf", "kind": "link"},
+      "full-white-svg": {"label": "Full · white · SVG", "value": "/assets/srca-logo-full-white.svg", "kind": "link"},
+      "full-black-svg": {"label": "Full · black · SVG", "value": "/assets/srca-logo-full-black.svg", "kind": "link"},
+      "full-color-svg": {"label": "Full · color · SVG", "value": "/assets/srca-logo-full-color.svg", "kind": "link"},
+      "kit-button": {"label": "Download button", "value": "Download brand kit"},
+      "logo-downloads": {"label": "Heading · Logo downloads", "value": "Logo downloads"},
+      "download-brand-kit": {"label": "Brand kit download", "value": "/brand-kit/srca-brand-kit.zip", "kind": "link"},
+      "full-logo-svg": {"label": "Link text · Full logo (SVG)", "value": "Full logo (SVG)"},
+      "icon-svg": {"label": "Link text · Icon (SVG)", "value": "Icon (SVG)"},
+      "full-logo-pdf": {"label": "Link text · Full logo (PDF)", "value": "Full logo (PDF)"},
+      "icon-pdf": {"label": "Link text · Icon (PDF)", "value": "Icon (PDF)"},
+      "full-color": {"label": "Color label", "value": "Full color"},
+      "black": {"label": "Black label", "value": "Black"},
+      "white": {"label": "White label", "value": "White"}
+    }
+  },
+  "businesses": {
+    "label": "Business directory",
+    "pages": ["businesses"],
+    "fields": {
+      "enterprise-profiles": {"label": "Heading · Enterprise profiles", "value": "Enterprise profiles"}
+    }
+  },
+  "leaders": {
+    "label": "Leadership",
+    "pages": ["about", "accountability"],
+    "fields": {
+      "leadership": {"label": "Heading · Leadership", "value": "Leadership"}
+    }
+  },
+  "documents": {
+    "label": "Governance documents",
+    "pages": ["accountability"],
+    "fields": {
+      "governance-documents": {"label": "Heading · Governance documents", "value": "Governance documents"},
+      "pdf": {"label": "Link text · (PDF)", "value": "(PDF)"}
+    }
+  },
+  "partners": {
+    "label": "Partner directory",
+    "pages": ["about"],
+    "fields": {
+      "our-partners": {"label": "Heading · Our partners", "value": "Our partners"}
+    }
+  },
+  "video": {
+    "label": "Homepage video",
+    "pages": ["home"],
+    "fields": {
+      "watch-srca-s-video": {"label": "Link text · Watch SRCA’s video", "value": "Watch SRCA’s video"}
+    }
+  },
+  "stories": {
+    "label": "Published stories",
+    "pages": ["home", "impact", "education", "water", "jobs"],
+    "fields": {
+      "stories-from-the-islands": {"label": "Heading · Stories from the islands", "value": "Stories from the islands"}
+    }
+  },
+  "impactReview": {
+    "label": "Review link",
+    "pages": ["impact"],
+    "fields": {
+      "link-how-we-review-field-reports": {"label": "Link · How we review field reports", "value": "/accountability#review-process", "kind": "link"},
+      "how-we-review-field-reports": {"label": "Link text · How we review field reports", "value": "How we review field reports"}
+    }
+  },
+  "delivery-education": {
+    "label": "Education",
+    "pages": ["work", "education"],
+    "fields": {
+      "url": {"label": "Program page destination", "value": "/work/education", "kind": "link", "pages": ["work"]},
+      "name": {"label": "Program name", "value": "Education", "pages": ["work"]},
+      "heading": {"label": "Funding heading", "value": "What a gift can cover"},
+      "detail": {"label": "Funding details", "value": "A fee for a particular school and term, plus uniforms, books or supplies for families without income. Ask for a budget based on the school’s actual fees."},
+      "process": {"label": "How it works", "value": "Local leaders help identify children who need support. A field officer works with the school to register the student, pays the fee and brings the receipt back to the office."},
+      "linkText": {"label": "Button", "value": "Explore education", "pages": ["work"]}
+    }
+  },
+  "delivery-water": {
+    "label": "Water and housing",
+    "pages": ["work", "water"],
+    "fields": {
+      "url": {"label": "Program page destination", "value": "/work/water", "kind": "link", "pages": ["work"]},
+      "name": {"label": "Program name", "value": "Water and housing", "pages": ["work"]},
+      "heading": {"label": "Funding heading", "value": "What a gift can cover"},
+      "detail": {"label": "Funding details", "value": "Tank and plumbing materials, a toilet and shower, or a home repair. Ask the office for an itemized estimate for the proposed site."},
+      "process": {"label": "How it works", "value": "Local construction crews build a base, fit a rainwater tank and install washing and sanitation facilities. They also repair vulnerable families’ homes and reinforce them against storms."},
+      "linkText": {"label": "Button", "value": "Explore water and housing", "pages": ["work"]}
+    }
+  },
+  "delivery-jobs": {
+    "label": "Paid work and small businesses",
+    "pages": ["work", "jobs"],
+    "fields": {
+      "url": {"label": "Program page destination", "value": "/work/jobs", "kind": "link", "pages": ["work"]},
+      "name": {"label": "Program name", "value": "Paid work and small businesses", "pages": ["work"]},
+      "heading": {"label": "Funding heading", "value": "How the team measures progress"},
+      "detail": {"label": "Funding details", "value": "In November 2026, the women’s café team was getting rent quotes and preparing a forecast. The farming pilot planned to sell poultry, livestock and crops locally. Monthly reports track headcount and whether sales cover operating costs."},
+      "process": {"label": "How it works", "value": "After more than 600 microloans, SRCA shifted toward paid jobs first. People can earn household income while learning how to serve customers, manage stock and run a business."},
+      "linkText": {"label": "Button", "value": "Explore job creation", "pages": ["work"]}
+    }
+  },
+  "delivery": {
+    "label": "Program delivery",
+    "pages": ["work", "education", "water", "jobs"],
+    "fields": {
+      "overview": {"label": "Heading · How local teams deliver each program", "value": "How local teams deliver each program", "pages": ["work"]},
+      "program": {"label": "Heading · How our local team delivers it", "value": "How our local team delivers it", "pages": ["education", "water", "jobs"]},
+      "how": {"label": "Heading · How it works", "value": "How it works", "pages": ["education", "water", "jobs"]}
+    }
+  },
+  "invite-education": {
+    "label": "Giving invitation",
+    "pages": ["education"],
+    "fields": {
+      "heading": {"label": "Heading", "value": "Help pay a student’s fees"},
+      "body": {"label": "Description", "value": "Tell the Honiara team you’d like to give toward the next school term."},
+      "button": {"label": "Button", "value": "Support education"},
+      "link": {"label": "Button destination", "value": "/contact?type=Donor&from=education", "kind": "link"},
+      "photo": {"label": "Invitation photograph", "value": "field-officers", "kind": "photo"}
+    }
+  },
+  "invite-water": {
+    "label": "Giving invitation",
+    "pages": ["water"],
+    "fields": {
+      "heading": {"label": "Heading", "value": "Give to water and home repairs"},
+      "body": {"label": "Description", "value": "Tell the team if you’d like your gift to go toward a water station or a home repair."},
+      "button": {"label": "Button", "value": "Support water and housing"},
+      "link": {"label": "Button destination", "value": "/contact?type=Donor&from=water", "kind": "link"},
+      "photo": {"label": "Invitation photograph", "value": "family-washing", "kind": "photo"}
+    }
+  },
+  "invite-jobs": {
+    "label": "Giving invitation",
+    "pages": ["jobs"],
+    "fields": {
+      "heading": {"label": "Heading", "value": "Support a first job"},
+      "body": {"label": "Description", "value": "Tell the team whether you’d like to fund paid work or offer training."},
+      "button": {"label": "Button", "value": "Support local jobs"},
+      "link": {"label": "Button destination", "value": "/contact?type=Donor&from=jobs", "kind": "link"},
+      "photo": {"label": "Invitation photograph", "value": "workshop", "kind": "photo"}
+    }
+  },
+  "invite-work": {
+    "label": "Giving invitation",
+    "pages": ["work"],
+    "fields": {
+      "heading": {"label": "Heading", "value": "Give where it’s needed most"},
+      "body": {"label": "Description", "value": "Our Honiara office will email you about how to give from your country."},
+      "button": {"label": "Button", "value": "Donate"},
+      "link": {"label": "Button destination", "value": "/contact?type=Donor&from=work", "kind": "link"},
+      "photo": {"label": "Invitation photograph", "value": "enterprise-detail", "kind": "photo"}
+    }
+  },
+  "invite-about": {
+    "label": "Giving invitation",
+    "pages": ["about"],
+    "fields": {
+      "heading": {"label": "Heading", "value": "Give where it’s needed most"},
+      "body": {"label": "Description", "value": "Our Honiara office will email you about how to give from your country."},
+      "button": {"label": "Button", "value": "Donate"},
+      "link": {"label": "Button destination", "value": "/contact?type=Donor&from=about", "kind": "link"}
+    }
+  },
+  "invite-impact": {
+    "label": "Giving invitation",
+    "pages": ["impact"],
+    "fields": {
+      "heading": {"label": "Heading", "value": "Give where it’s needed most"},
+      "body": {"label": "Description", "value": "Our Honiara office will email you about how to give from your country."},
+      "button": {"label": "Button", "value": "Donate"},
+      "link": {"label": "Button destination", "value": "/contact?type=Donor&from=impact", "kind": "link"}
+    }
+  },
+  "invite-accountability": {
+    "label": "Giving invitation",
+    "pages": ["accountability"],
+    "fields": {
+      "heading": {"label": "Heading", "value": "Give where it’s needed most"},
+      "body": {"label": "Description", "value": "Our Honiara office will email you about how to give from your country."},
+      "button": {"label": "Button", "value": "Donate"},
+      "link": {"label": "Button destination", "value": "/contact?type=Donor&from=accountability", "kind": "link"}
+    }
+  },
+  "contactRoles": {
+    "label": "Headings for other inquiry types",
+    "pages": ["contact"],
+    "fields": {
+      "institutional-funder-0": {"label": "Institutional funder · Headline", "value": "Discuss funding"},
+      "institutional-funder-1": {"label": "Institutional funder · Introduction", "value": "Tell us what your organization funds and which documents you need from us."},
+      "university-0": {"label": "University · Headline", "value": "Contact us about a student project"},
+      "university-1": {"label": "University · Introduction", "value": "Choose an open project or describe your team’s idea."},
+      "business-0": {"label": "Business · Headline", "value": "Offer a business partnership"},
+      "business-1": {"label": "Business · Introduction", "value": "What could your company contribute? Tell us who to contact about your offer."},
+      "volunteer-mentor-0": {"label": "Volunteer / mentor · Headline", "value": "Volunteer or mentor"},
+      "volunteer-mentor-1": {"label": "Volunteer / mentor · Introduction", "value": "Tell us what you’d like to teach or help with."},
+      "other-0": {"label": "Other · Headline", "value": "Contact the team"},
+      "other-1": {"label": "Other · Introduction", "value": "Send your question to our Honiara office. We’ll reply by email."}
+    }
+  },
+  "hero-education": {
+    "label": "Cover button",
+    "pages": ["education"],
+    "fields": {
+      "button": {"label": "Button label", "value": "Support education"},
+      "link": {"label": "Destination", "value": "/contact?type=Donor&from=education", "kind": "link"}
+    }
+  },
+  "hero-water": {
+    "label": "Cover button",
+    "pages": ["water"],
+    "fields": {
+      "button": {"label": "Button label", "value": "Support water and housing"},
+      "link": {"label": "Destination", "value": "/contact?type=Donor&from=water", "kind": "link"}
+    }
+  },
+  "hero-jobs": {
+    "label": "Cover button",
+    "pages": ["jobs"],
+    "fields": {
+      "button": {"label": "Button label", "value": "Support local jobs"},
+      "link": {"label": "Destination", "value": "/contact?type=Donor&from=jobs", "kind": "link"}
+    }
+  },
+  "hero-about": {
+    "label": "Cover button",
+    "pages": ["about"],
+    "fields": {
+      "button": {"label": "Button label", "value": "Donate"},
+      "link": {"label": "Destination", "value": "/contact?type=Donor&from=about", "kind": "link"}
+    }
+  },
+  "hero-work": {
+    "label": "Cover button",
+    "pages": ["work"],
+    "fields": {
+      "button": {"label": "Button label", "value": "Donate"},
+      "link": {"label": "Destination", "value": "/contact?type=Donor&from=work", "kind": "link"}
+    }
+  },
+  "guideAnswers": {
+    "label": "Public guide answers",
+    "pages": ["shared"],
+    "fields": {
+      "history-title": {"label": "Our story · link label", "value": "Our story"},
+      "history-href": {"label": "Our story · source page", "value": "/about", "kind": "publicLink"},
+      "history-answer": {"label": "Our story · answer", "value": "Corey and Janis Lindley served an 18-month mission in the Solomon Islands. In 2025 they founded SR&C with Solomon Islanders. A local team runs the work from Honiara."},
+      "founders-title": {"label": "Corey and Janis Lindley · link label", "value": "Corey and Janis Lindley"},
+      "founders-href": {"label": "Corey and Janis Lindley · source page", "value": "/about#founders-title", "kind": "publicLink"},
+      "founders-answer": {"label": "Corey and Janis Lindley · answer", "value": "Corey and Janis Lindley founded SR&C with Solomon Islanders. Corey worked at Nu Skin and doTERRA, and Janis founded and supported charities including Bridle Up Hope Mapleton."},
+      "funding-title": {"label": "How funds are managed · link label", "value": "How funds are managed"},
+      "funding-href": {"label": "How funds are managed · source page", "value": "/accountability", "kind": "publicLink"},
+      "funding-answer": {"label": "How funds are managed · answer", "value": "The association reports that funding to date came mainly from Orchard Charities and the Lindley family. A local committee oversees the work, and the association reviews expenses and prepares monthly reports."},
+      "values-title": {"label": "Mission and values · link label", "value": "Mission and values"},
+      "values-href": {"label": "Mission and values · source page", "value": "/accountability", "kind": "publicLink"},
+      "values-answer": {"label": "Mission and values · answer", "value": "SR&C works to help families in the Solomon Islands live with dignity and self-reliance. Local leaders identify needs, and a Honiara team works with families, schools and crews."},
+      "results-title": {"label": "Current public results · link label", "value": "Current public results"},
+      "results-href": {"label": "Current public results · source page", "value": "/impact#program-results", "kind": "publicLink"},
+      "historical-title": {"label": "Founders’ November 2026 report (PDF) · link label", "value": "Founders’ November 2026 report (PDF)"},
+      "historical-href": {"label": "Founders’ November 2026 report (PDF) · source page", "value": "/reports/november-2026-program-results.pdf", "kind": "publicLink"},
+      "historical-answer": {"label": "Founders’ November 2026 report (PDF) · answer", "value": "In November 2026 the founders reported 977 children supported with fees, 105 water and sanitation stations serving more than 450 people, and 110 local employees. The PDF preserves that historical snapshot."},
+      "education-title": {"label": "Education · link label", "value": "Education"},
+      "education-href": {"label": "Education · source page", "value": "/work/education", "kind": "publicLink"},
+      "education-answer": {"label": "Education · answer", "value": "Field officers help families register children at school and pay fees. School support can also include uniforms, books and supplies. The public student count uses recorded headcounts on approved fee payments."},
+      "water-title": {"label": "Water and housing · link label", "value": "Water and housing"},
+      "water-href": {"label": "Water and housing · source page", "value": "/work/water", "kind": "publicLink"},
+      "water-answer": {"label": "Water and housing · answer", "value": "Local crews install water tanks and washing facilities and repair homes. The Impact page reports installations and the headcounts recorded for those stations."},
+      "jobs-title": {"label": "Jobs and businesses · link label", "value": "Jobs and businesses"},
+      "jobs-href": {"label": "Jobs and businesses · source page", "value": "/work/jobs", "kind": "publicLink"},
+      "jobs-answer": {"label": "Jobs and businesses · answer", "value": "After its experience with microloans, SR&C shifted toward paid jobs so people could earn a wage while learning to run a business. The public employment total uses the latest approved report for each business."},
+      "governance-title": {"label": "Accountability · link label", "value": "Accountability"},
+      "governance-href": {"label": "Accountability · source page", "value": "/accountability", "kind": "publicLink"},
+      "governance-answer": {"label": "Accountability · answer", "value": "The association is registered in the Solomon Islands under the Charitable Trust Act, CT 134 of 2026. Office staff review field reports and permissions before publication. Accountability has the company profile and published governance documents."},
+      "giving-title": {"label": "Arrange a gift · link label", "value": "Arrange a gift"},
+      "giving-href": {"label": "Arrange a gift · source page", "value": "/contact?type=Donor", "kind": "publicLink"},
+      "giving-answer": {"label": "Arrange a gift · answer", "value": "Use the gift inquiry to choose the programs you want to support and contact the Honiara team. The form does not take a payment."},
+      "university-title": {"label": "University projects · link label", "value": "University projects"},
+      "university-href": {"label": "University projects · source page", "value": "/university", "kind": "publicLink"},
+      "university-answer": {"label": "University projects · answer", "value": "University teams can view open projects or send a proposal through the university inquiry form."},
+      "guide-title": {"label": "Explore our work · link label", "value": "Explore our work"},
+      "guide-href": {"label": "Explore our work · source page", "value": "/work", "kind": "publicLink"},
+      "guide-answer": {"label": "Explore our work · answer", "value": "Our Work introduces the three programs. Impact shows published results by province, and Accountability explains how the office checks reports."},
+      "export-title": {"label": "Download public site (HTML) · link label", "value": "Download public site (HTML)"},
+      "export-href": {"label": "Download public site (HTML) · source page", "value": "/downloads/public-site.html", "kind": "publicLink"},
+      "export-answer": {"label": "Download public site (HTML) · answer", "value": "Download the public site as a readable HTML file. It includes page text, published results and source links. Open the file offline, or print it to PDF from your browser."}
+    }
+  },
+  "pillarLinks": {
+    "label": "Program navigation",
+    "pages": ["education", "water", "jobs"],
+    "fields": {
+      "back": {"label": "Back link", "value": "← Back to our three programs"},
+      "results": {"label": "Results link", "value": "See program results"},
+      "back-link": {"label": "Back destination", "value": "/about#programs", "kind": "link"},
+      "results-link": {"label": "Results destination", "value": "/impact#program-results", "kind": "link"}
+    }
+  },
+  "homeGallery": {
+    "label": "People and photographs",
+    "pages": ["home"],
+    "fields": {
+      "every-number": {"label": "Heading · Every number", "value": "Every number"},
+      "is-a-family-a-crew-a-team": {"label": "Heading emphasis · is a family, a crew, a", "value": "is a family, a crew, a team."},
+      "link-read-our-story": {"label": "Link · Read our story", "value": "/about", "kind": "link"},
+      "read-our-story": {"label": "Link text · Read our story", "value": "Read our story"},
+      "on-the-coast": {"label": "Caption · On the coast", "value": "On the coast"},
+      "a-local-water-crew": {"label": "Caption · A local water crew", "value": "A local water crew"},
+      "family-first": {"label": "Caption · Family first", "value": "Family first"},
+      "the-next-generation": {"label": "Caption · The next generation", "value": "The next generation"},
+      "photo-kids-beach": {"label": "Photo · Children playing on a dark sand beach", "value": "kids-beach", "kind": "photo"},
+      "photo-crew-orange": {"label": "Photo · A local water crew in orange and yellow work shirts beside a new tank", "value": "crew-orange", "kind": "photo"},
+      "photo-mother-baby": {"label": "Photo · A young woman holding a baby in her village", "value": "mother-baby", "kind": "photo"},
+      "photo-kids-boat": {"label": "Photo · Children sitting together under a boat on the beach", "value": "kids-boat", "kind": "photo"}
+    }
+  }
+}

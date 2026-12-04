@@ -82,7 +82,11 @@ router.post('/api/field/sync',field,wrap(async(req,res)=>{
     }
     const {rows:[previous]}=await c.query('SELECT * FROM field_entry WHERE client_uuid=$1 FOR UPDATE',[clientId]);
     const {rows:[month]}=b.kind==='business_metrics'&&b.business&&!previous?await c.query("SELECT * FROM field_entry WHERE business_id=$1 AND entry_type='business_metrics' AND NOT superseded AND date_trunc('month',entry_date)=date_trunc('month',$2::date) ORDER BY field_entry_id DESC LIMIT 1 FOR UPDATE",[id(b.business),b.day]):{rows:[]};
-    if(previous && previous.recorded_by!==req.user.id && req.user.role==='field')fail(403,'This record belongs to another officer.');
+    if(previous && previous.recorded_by!==req.user.id)fail(403,'This record belongs to another officer.');
+    // Older notebooks may still send queued visits. They cannot rewrite a reviewed record
+    // or apply an older data shape to a report captured with the current notebook.
+    if(previous && (previous.review_status==='approved' || previous.public_verified || previous.filed || previous.superseded || previous.capture_version!==1))
+      fail(409,'This report cannot be changed from an older notebook. Your saved copy is still on this device.');
     const conflicting=month||(previous&&Number(b.baseVersion)!==previous.version?previous:null);
     const pillar=id(b.pillar),project=b.project?id(b.project):null,business=b.business?id(b.business):null;
     if(project && !(await c.query('SELECT 1 FROM project WHERE project_id=$1 AND pillar_id=$2',[project,pillar])).rowCount)fail(400,'Choose the correct project and pillar.');
