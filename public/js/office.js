@@ -65,6 +65,25 @@ document.querySelectorAll('.donor-review').forEach(form => {
     preview.querySelector('[data-donor-summary]').textContent = fields.summary.value.trim() || kind;
     form.querySelector('button[value="approved"]').textContent = fields.publish.checked ? 'Approve and publish' : 'Approve report';
   }
+  form.addEventListener('submit', event => {
+    const decision = event.submitter?.value;
+    let check;
+    if (decision === 'approved' && fields.feeClass) {
+      check = [
+        [fields.feeClass, 'Choose the purchase type shown on the receipt.'],
+        [fields.amount, 'Enter the verified amount in SBD.'],
+        [fields.reference, 'Enter the school payment reference.']
+      ].find(([control]) => !control.value.trim());
+    } else if (decision === 'rejected' && fields.province && !fields.note.value.trim()) {
+      check = [fields.note, 'Tell the officer what to correct.'];
+    }
+    if (!check) return;
+    event.preventDefault();
+    const [control, message] = check;
+    control.setCustomValidity(message);
+    control.reportValidity();
+    control.setCustomValidity('');
+  });
   form.addEventListener('input', updatePreview);
   form.addEventListener('change', updatePreview);
   updatePreview();

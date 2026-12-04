@@ -236,3 +236,9 @@ main.signin{min-height:100vh;display:grid;place-items:center;padding:24px}
 .team-person{padding:0.85rem 0;border-top:1px solid var(--line,#d6ded8)}
 .team-person small{display:block}
 .team-person details{margin-top:.4rem}
+
+.conflict-review > * + * { margin-top: 1rem; }
+.conflict-values { width:100%; border-collapse:collapse; table-layout:fixed; }
+.conflict-values caption { text-align:left; font-weight:700; margin-bottom:.4rem; }
+.conflict-values th,.conflict-values td { text-align:left; vertical-align:top; padding:.5rem; border-bottom:1px solid var(--line); overflow-wrap:anywhere; white-space:pre-line; }
+.conflict-values thead th { color:var(--muted); }

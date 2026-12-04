@@ -18,7 +18,7 @@ async function compress(file) {
     URL.revokeObjectURL(url);
   }
 }
-export function photoControls(form, t, translate, icon, error) {
+export function photoControls(form, t, translate, icon, error, changed) {
   const find = (s) => document.querySelector(s);
   const dialog = find('#permission'),
     canvas = find('#signature'),
@@ -31,6 +31,44 @@ export function photoControls(form, t, translate, icon, error) {
     signed = false,
     busy = false,
     generation = 0;
+  const viewer = find('#photo-viewer'), frame = find('#viewer-frame'), viewerImage = find('#viewer-image');
+  const zoomButton = find('#viewer-zoom');
+  function zoom(on) {
+    frame.classList.toggle('zoomed', on);
+    zoomButton.setAttribute('aria-pressed', String(on));
+    zoomButton.textContent = on ? t('Fit photo', 'Soem ful foto') : t('Zoom in', 'Mekem foto big');
+    frame.scrollTo(0, 0);
+  }
+  zoomButton.onclick = () => zoom(!frame.classList.contains('zoomed'));
+  find('#viewer-close').onclick = () => viewer.close();
+  viewer.addEventListener('close', () => viewerImage.removeAttribute('src'));
+  function preview(photo, number) {
+    const button = document.createElement('button');
+    const image = document.createElement('img');
+    const label = document.createElement('span');
+    const title = photo.kind === 'paper' ? t('Receipt', 'Risit') : t('Photo', 'Foto');
+    button.type = 'button';
+    button.className = 'photo-preview';
+    button.setAttribute('aria-haspopup', 'dialog');
+    image.src = photo.data;
+    image.alt = '';
+    label.textContent = t('View ', 'Lukim ') + title.toLowerCase() + ' ' + number;
+    button.append(image, label);
+    button.onclick = () => {
+      find('#viewer-title').textContent = title + ' ' + number;
+      viewerImage.src = photo.data;
+      viewerImage.alt = title + ' ' + number;
+      frame.setAttribute('aria-label', title);
+      frame.style.setProperty('--photo-width', image.naturalWidth + 'px');
+      zoom(false);
+      viewer.showModal();
+    };
+    return button;
+  }
+  function change() {
+    render();
+    changed();
+  }
   function clear() {
     find('#typed-signature').value = '';
     pen.clearRect(0, 0, canvas.width, canvas.height);
@@ -127,7 +165,7 @@ export function photoControls(form, t, translate, icon, error) {
     if (item) Object.assign(item, grant, { kind: 'public' });
     else story = { ...grant, storyText: form.elements.note.value.trim() };
     dialog.close();
-    render();
+    change();
   };
   find('#skip-sharing').onclick = () => {
     if (item) {
@@ -136,23 +174,20 @@ export function photoControls(form, t, translate, icon, error) {
       Object.assign(item, { id, data, kind: 'internal' });
     } else story = null;
     dialog.close();
-    render();
+    change();
   };
   find('#remove-photo').onclick = () => {
     photos = photos.filter((p) => p !== item);
     dialog.close();
-    render();
+    change();
   };
   function render() {
     find('#extra-photo').hidden =
       form.elements.kind.value !== 'school_payment' || !photos.some((p) => p.kind === 'paper');
     find('#previews').replaceChildren(
-      ...photos.map((photo) => {
-        const row = document.createElement('li'),
-          img = document.createElement('img');
-        img.src = photo.data;
-        img.alt = t('Visit photo', 'Foto blong visit');
-        row.append(img);
+      ...photos.map((photo, index) => {
+        const row = document.createElement('li');
+        row.append(preview(photo, index + 1));
         if (photo.kind !== 'paper') {
           const edit = document.createElement('button');
           edit.type = 'button';
@@ -170,7 +205,7 @@ export function photoControls(form, t, translate, icon, error) {
         remove.append(icon('close'));
         remove.onclick = () => {
           photos = photos.filter((p) => p !== photo);
-          render();
+          change();
         };
         row.append(remove);
         return row;
@@ -194,7 +229,7 @@ export function photoControls(form, t, translate, icon, error) {
         const receipt = form.elements.kind.value === 'school_payment' && input !== form.elements.portrait;
         const photo = { id: crypto.randomUUID(), data, kind: receipt ? 'paper' : 'internal' };
         photos.push(photo);
-        render();
+        change();
         if (!receipt) permission(photo);
       } catch {
         error(t('Could not open that photo.', 'Disfala foto no open.'));
@@ -214,11 +249,20 @@ export function photoControls(form, t, translate, icon, error) {
   form.elements.note.addEventListener('input', () => {
     if (story && story.storyText !== form.elements.note.value.trim()) {
       story = null;
-      render();
+      change();
     }
   });
   return {
     render,
+    preview,
+    processing: () => busy,
+    items: () => photos,
+    restore(snapshot) {
+      generation++;
+      photos = snapshot.photos || [];
+      story = snapshot.story || null;
+      render();
+    },
     collect() {
       if (busy) throw Error(t('Wait for the photo.', 'Weit fo foto.'));
       return photos;

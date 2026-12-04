@@ -4,8 +4,8 @@
 ]; const icon=name=>'<svg class="glyph" aria-hidden="true" focusable="false"><use href="#i-'+name+'"></use></svg>'; %>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#163f35"><title>Field notebook | Solomon Rise &amp; Care</title>
-<link rel="icon" href="/assets/srca-logo-icon-color.svg"><link rel="manifest" href="/field/manifest.webmanifest"><link rel="stylesheet" href="/css/field.css?v=7">
-<script type="module" src="/js/field-notebook.js?v=11"></script><script src="/js/session.js" defer></script><link rel="stylesheet" href="/css/controls.css"></head><body<% if(isPractice){ %> data-practice<% } %>>
+<link rel="icon" href="/assets/srca-logo-icon-color.svg"><link rel="manifest" href="/field/manifest.webmanifest"><link rel="stylesheet" href="/css/field.css?v=8">
+<script type="module" src="/js/field-notebook.js?v=12"></script><script src="/js/session.js" defer></script><link rel="stylesheet" href="/css/controls.css"></head><body<% if(isPractice){ %> data-practice<% } %>>
 <%- include('field-icons') %><a class="skip" href="#main" data-pijin="Go long buk">Skip to content</a>
 <header class="field-bar"><div class="bar-inner">
   <img src="/assets/srca-logo-full-white.svg" width="133" height="43" alt="Solomon Rise &amp; Care">
@@ -29,7 +29,8 @@
   </nav>
   <noscript><p>Turn on JavaScript to use the offline notebook.</p></noscript>
   <p id="connection" role="status" aria-live="polite"></p>
-  <a id="reauth" href="/field" hidden data-pijin="Saen in moa">Sign in to sync</a>
+  <button type="button" class="outline" id="reauth" hidden data-pijin="Saen in moa">Sign in again</button>
+  <section id="draft-section" hidden><h2 data-pijin="Olketa visit wea no finis yet">Unfinished visits</h2><ul id="draft-list" class="visit-list"></ul></section>
   <section id="home" class="home">
     <div class="picker"><h2 data-pijin="Wanem kaen visit?">What kind of visit?</h2>
     <p id="program-help" class="message" hidden><span data-pijin="Ofis no putim projek o bisnis long buk yet.">The office hasn’t added any projects or businesses yet.</span> <a href="/field/practice" data-pijin="Traem wanfala visit">Try a practice visit</a></p>
@@ -56,6 +57,8 @@
   <form id="entry" class="sheet" hidden novalidate>
     <header class="entry-heading"><span class="mini-icon" id="kind-icon"></span><h2 id="kind-name"></h2></header>
     <input type="hidden" name="kind">
+    <p id="draft-status" class="hint" role="status"></p>
+    <button type="button" class="outline" id="draft-copy" hidden data-pijin="Sevem olketa senis blong mi long niu draft">Keep my edits as a separate draft</button>
     <p id="correction-note" class="message" hidden></p>
     <div id="capture-photos"><h3 id="photo-heading" data-pijin="Olketa foto">Photos</h3>
       <div class="photo-tools"><label class="photo-action"><%-icon('camera')%><span data-pijin="Tekem foto">Take photo</span><input name="camera" type="file" accept="image/*" capture="environment"></label>
@@ -66,7 +69,7 @@
     <div id="school-fields"><label><span data-pijin="Nem blong skul">School name</span>
       <span class="school-complete"><span id="school-ghost" aria-hidden="true"></span><input name="school" maxlength="150" autocomplete="off" aria-autocomplete="inline" aria-describedby="school-match"></span></label>
       <button type="button" id="school-match" class="quiet" hidden></button>
-      <label><span data-pijin="Famili nem">Family name (required)</span><input name="family" maxlength="120"></label>
+      <label><span data-pijin="Famili nem">Family name</span><input name="family" maxlength="120"></label>
       <label><span data-pijin="Wanem nao iu baem? (sapos iu laek)">What was purchased? (optional)</span><input name="purchase" maxlength="1000"></label></div>
     <div id="target-fields"><label><span id="target-label">Project</span><select name="target"></select></label>
       <label id="new-name" hidden><span id="new-name-label">Local project name</span><input name="newName" maxlength="150"></label><div id="project-matches" aria-live="polite"></div></div>
@@ -90,6 +93,10 @@
     <p id="queue-status" role="status"></p><ul id="local-list" class="visit-list"></ul></section>
   <section id="sent" class="sheet" hidden><h2 tabindex="-1" data-pijin="Send finis">Sent visits</h2><p id="history-status" role="status"></p><ul id="history" class="visit-list"></ul></section>
 </main>
+<dialog id="photo-viewer" aria-labelledby="viewer-title"><h2 id="viewer-title"></h2>
+  <div class="viewer-tools"><button class="outline" id="viewer-zoom" type="button" aria-pressed="false"></button><button class="primary" id="viewer-close" type="button" data-pijin="Klosem foto">Close photo</button></div>
+  <div id="viewer-frame" tabindex="0" aria-label="Photo"><img id="viewer-image" alt=""></div>
+</dialog>
 <dialog id="permission" aria-labelledby="permission-title"><h2 id="permission-title" data-pijin="Pamis fo serem">Permission to share</h2>
   <img id="consent-preview" alt="" hidden><p id="consent-scope"></p><blockquote id="consent-story" hidden></blockquote><p id="signed-list"></p>
   <fieldset><label><span data-pijin="Ful nem">Person’s name</span><input id="subject-name" maxlength="100"></label>

@@ -105,7 +105,10 @@ router.get('/milestone/:token',wrap(async(req,res)=>{
   const {rows:[team]}=await db.query("SELECT a.id,c.title FROM university_application a JOIN university_call c ON c.id=a.call_id WHERE token_hash=$1 AND decision='Approved' AND token_expires>now()",[tokenHash(req.params.token)]);
   if(!team)fail(404,'This team link is unavailable.');
   const {rows:plans}=await db.query("SELECT p.id,p.title,p.due_date::text AS day,r.status FROM milestone_plan p LEFT JOIN milestone_report r ON r.plan_id=p.id WHERE p.application_id=$1 ORDER BY p.due_date,p.id",[team.id]);
-  res.set({'Referrer-Policy':'no-referrer','Cache-Control':'private, no-store'}).render('site/milestone',{title:team.title,plans});
+  const {rows:revisions}=await db.query(`SELECT id,title,body,review_note,review_requested_at::text AS review_version
+    FROM milestone_report WHERE application_id=$1 AND status='Changes requested' AND release_approved_by IS NULL
+    ORDER BY review_requested_at DESC NULLS LAST,id`,[team.id]);
+  res.set({'Referrer-Policy':'no-referrer','Cache-Control':'private, no-store'}).render('site/milestone',{title:team.title,plans,revisions});
 }));
 // University team submits a milestone report. They can only resubmit if staff asked for changes.
 router.post('/milestone/:token',limit,wrap(async(req,res)=>{
@@ -114,6 +117,14 @@ router.post('/milestone/:token',limit,wrap(async(req,res)=>{
   await transaction(async c=>{
     const {rows:[team]}=await c.query("SELECT id FROM university_application WHERE token_hash=$1 AND decision='Approved' AND token_expires>now() FOR UPDATE",[tokenHash(req.params.token)]);
     if(!team)fail(404,'This team link is unavailable.');
+    if(req.body.report){
+      const result=await c.query(`UPDATE milestone_report SET body=$1,purpose_acknowledged_at=now(),status='Submitted'
+        WHERE id=$2 AND application_id=$3 AND status='Changes requested' AND release_approved_by IS NULL
+          AND coalesce(review_requested_at::text,'')=$4`,
+        [body,id(req.body.report),team.id,req.body.reviewVersion||'']);
+      if(!result.rowCount)fail(409,'The office has updated this milestone. Reopen your team link to see the latest request.');
+      return;
+    }
     const {rows:plans}=await c.query("SELECT id,title FROM milestone_plan WHERE application_id=$1",[team.id]);
     const selected=plans.find(p=>p.id===plan);
     if((plans.length||plan)&&!selected)fail(400,'Choose a scheduled milestone.');

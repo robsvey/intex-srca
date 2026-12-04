@@ -1,5 +1,5 @@
-import { openNotebook, sendVisit } from './field-storage.js?v=8';
-import { photoControls } from './field-photos.js?v=7';
+import { openNotebook, sendVisit } from './field-storage.js?v=9';
+import { photoControls } from './field-photos.js?v=8';
 
 const $ = (selector) => document.querySelector(selector);
 const form = $('#entry'),
@@ -43,7 +43,7 @@ let view = 'home',
   geo = {},
   dirty = false,
   session = 0;
-let queueRows = [],
+let drafts = [],
   sentRows = [],
   historyState = 'loading',
   historyRequest = 0;
@@ -56,7 +56,10 @@ function error(message, input) {
     input.focus();
   }
 }
-const photos = photoControls(form, t, translate, icon, error);
+const photos = photoControls(form, t, translate, icon, error, () => {
+  markDraftChanged();
+  flushDraft().catch(draftError);
+});
 function kindLabel(value) {
   return (
     visitButtons.find((button) => button.dataset.kind === value)?.querySelector('[data-pijin]').textContent ||
@@ -106,7 +109,7 @@ function renderNetwork() {
     $('#practice-network').textContent = practiceOffline
       ? t('Go online', 'Go online')
       : t('Try offline', 'Traem oflaen');
-  $('#sync').disabled = !connected() || !unlocked || syncing || !queueRows.length;
+  $('#sync').disabled = !connected() || !unlocked || syncing || !queuedVisits.length || !$('#reauth').hidden;
 }
 function visitRow(value, title, detail) {
   const row = document.createElement('li'),
@@ -122,12 +125,65 @@ function visitRow(value, title, detail) {
   row.append(tile, copy);
   return row;
 }
+function receiptDetail(row) {
+  const list = document.createElement('dl');
+  list.className = 'queue-detail';
+  for (const [label, value] of [
+    [t('School name', 'Nem blong skul'), row.school],
+    [t('Family name', 'Famili nem'), row.family],
+    [t('What was purchased?', 'Wanem nao iu baem?'), row.purchase],
+    [t('Village or place', 'Vilij o ples'), row.village || (row.latitude != null ? 'GPS' : '')],
+    [t('Visit date', 'Deit blong visit'), row.day]
+  ]) {
+    if (!value) continue;
+    const term = document.createElement('dt'), detail = document.createElement('dd');
+    term.textContent = label;
+    detail.textContent = value;
+    list.append(term, detail);
+  }
+  return list;
+}
+function queuedRow(row) {
+  const kind = baseKind(row.kind);
+  const school = kind === 'school_payment';
+  const title = school ? row.school || kindLabel(kind) : kindLabel(kind);
+  const pics = row.photos || [];
+  const status = row.syncIssue || (row.conflict ? t('Office review', 'Ofis bae lukim') : t('Saved on phone', 'Sev long fon'));
+  const photoCount = pics.length + (pics.length === 1 ? t(' photo', ' foto') : t(' photos', ' foto'));
+  const summaryText = [school ? row.family : '', row.day, row.village, school ? photoCount : '', status].filter(Boolean).join(' · ');
+  const item = visitRow(kind, title, summaryText);
+  if (!school) return item;
+  item.className = 'receipt-row';
+  const details = document.createElement('details'), summary = document.createElement('summary');
+  details.dataset.visit = row.mutationId;
+  summary.append(...Array.from(item.children));
+  details.append(summary, receiptDetail(row));
+  if (pics.length) {
+    const gallery = document.createElement('ul');
+    gallery.className = 'previews';
+    for (const [index, photo] of pics.entries()) {
+      const picture = document.createElement('li');
+      picture.append(photos.preview(photo, index + 1));
+      gallery.append(picture);
+    }
+    details.append(gallery);
+  }
+  if (row.earlierPhotoCount) {
+    const earlier = document.createElement('p');
+    earlier.textContent = row.earlierPhotoCount + t(' earlier photo(s) on file at the office.', ' foto i stap long ofis.');
+    details.append(earlier);
+  }
+  item.append(details);
+  return item;
+}
 function renderQueue() {
-  const count = queueRows.length;
+  const count = queuedVisits.length;
   const info = !unlocked
     ? t('Save visits here, even offline.', 'Sevem olketa visit long fon, nomata no gat internet.')
     : count
-      ? count + t(' waiting. Open notebook to finish sending.', ' weit. Openem buk fo sendem finis.')
+      ? count + (connected() && officeReachable
+        ? t(' waiting to send.', ' weit fo send.')
+        : t(' waiting. Will send when this phone reconnects.', ' weit. Bae send taem fon i konek moa.'))
       : t('No visits waiting to send.', 'No gat visit wea i weit fo send.');
   $('#phone-info').textContent = info;
   const badge = $('[data-view=queue] [data-badge]');
@@ -135,32 +191,18 @@ function renderQueue() {
   badge.textContent = count;
   $('#queue-status').textContent = syncing
     ? t('Sending…', 'Sendem nao…')
-    : count
-      ? info
-      : t('No visits waiting.', 'No gat visit wea i weit.');
-  $('#local-list').replaceChildren(
-    ...queueRows.map((row) =>
-      visitRow(
-        row.kind,
-        kindLabel(row.kind),
-        [
-          row.day,
-          row.village,
-          row.syncIssue ||
-            (row.conflict ? t('Office review', 'Ofis bae lukim') : t('Saved on phone', 'Sev long fon'))
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      )
-    )
-  );
+    : count ? info : t('No visits waiting.', 'No gat visit wea i weit.');
+  const list = $('#local-list');
+  const open = new Set(Array.from(list.querySelectorAll('details[open]'), item => item.dataset.visit));
+  list.replaceChildren(...queuedVisits.map(row => {
+    const item = queuedRow(row);
+    if (open.has(row.mutationId)) item.querySelector('details').open = true;
+    return item;
+  }));
   renderNetwork();
 }
 async function refreshQueue() {
-  queuedVisits = await notebook.rows();
-  queueRows = queuedVisits
-    .map(({ kind, day, village, conflict, syncIssue }) => ({ kind, day, village, conflict, syncIssue }))
-    .sort((a, b) => b.day.localeCompare(a.day));
+  queuedVisits = (await notebook.rows()).sort((a, b) => b.day.localeCompare(a.day));
   renderQueue();
 }
 function renderHistory() {
@@ -202,7 +244,9 @@ function renderHistory() {
     })
   );
   $('#history-status').textContent =
-    historyState === 'failed'
+    historyState === 'auth'
+      ? t('Sign in again to see sent visits.', 'Saen in moa fo lukim olketa visit wea send finis.')
+      : historyState === 'failed'
       ? t('Connect to see sent visits.', 'Konek fo lukim olketa visit wea send finis.')
       : historyState === 'loading'
         ? t('Loading…', 'Weit smol…')
@@ -212,7 +256,7 @@ function renderHistory() {
 }
 async function loadSentVisits() {
   const response = await fetch('/api/field/history', { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw Error();
+  if (!response.ok) throw Error(String(response.status));
   return response.json();
 }
 async function fetchHistory() {
@@ -229,10 +273,18 @@ async function fetchHistory() {
   } catch (err) {
     if (request !== historyRequest) return;
     if (err instanceof TypeError) officeReachable = false;
-    historyState = 'failed';
+    const expired = ['401', '403'].includes(err.message);
+    historyState = expired ? 'auth' : 'failed';
+    if (expired) markSessionExpired();
   }
   renderNetwork();
   renderHistory();
+}
+function markSessionExpired() {
+  authenticated = false;
+  officeReachable = true;
+  $('#reauth').hidden = false;
+  sentRows = [];
 }
 async function sync() {
   if (!unlocked || !connected()) return;
@@ -278,7 +330,7 @@ async function sync() {
     if (view === 'history') await fetchHistory();
   } catch (err) {
     if (err instanceof TypeError) officeReachable = false;
-    if(!practiceMode && ['401','403'].includes(err.message))$('#reauth').hidden=false;
+    if (!practiceMode && ['401', '403'].includes(err.message)) markSessionExpired();
     notice.textContent = ['401', '403'].includes(err.message)
       ? t('Sign in again to send saved visits.', 'Saen in moa fo sendem olketa visit.')
       : t(
@@ -379,8 +431,7 @@ function updateTarget() {
     type === 'local'
       ? localProjects().find((p) => p.id === key)
       : ctx.projects.find((p) => String(p.id) === key);
-  if (!fields.village.value && selected?.village && type !== 'business')
-    fields.village.value = selected.village;
+  if (!villageEdited) fields.village.value = type === 'business' ? '' : selected?.village || '';
 }
 function suggestProjects() {
   const matches = $('#project-matches');
@@ -402,6 +453,7 @@ function suggestProjects() {
     use.onclick = () => {
       fields.target.value = match.value;
       updateTarget();
+      markDraftChanged();
     };
     matches.append(use);
   }
@@ -413,10 +465,15 @@ function previewMissing() {
   if (kind === 'school_payment') {
     if (!fields.school.value.trim()) missing.push(t('school name', 'nem blong skul'));
     if (!fields.family.value.trim()) missing.push(t('family name', 'famili nem'));
+    const priorReceipt = correction?.photo_count && !correction.missing_details?.includes('Receipt photo');
+    if (!priorReceipt && !photos.items().some(photo => photo.kind === 'paper'))
+      missing.push(t('receipt photo', 'foto blong risit'));
+    if (!fields.village.value.trim() && geo.latitude == null)
+      missing.push(t('village or GPS location', 'vilij o GPS'));
   }
   hint.hidden = !missing.length;
   hint.textContent = missing.length
-    ? t('You can send this now. Still needed: ', 'Iu save sendem nao. Samting i sot: ') + missing.join(', ')
+    ? t('You can save now and add these later: ', 'Iu save sevem nao an adem olketa samting hia bihaen: ') + missing.join(', ')
     : '';
 }
 function schoolMatch() {
@@ -439,7 +496,7 @@ function schoolMatch() {
   button.onclick = () => {
     fields.school.value = match;
     schoolMatch();
-    previewMissing();
+    markDraftChanged();
     fields.school.focus();
   };
 }
@@ -486,9 +543,91 @@ function entryLabels() {
   if (['school_payment', 'food_distribution', 'story'].includes(kind)) $('#school-fields').before(photoBlock);
   else $('#visit-note').after(photoBlock);
 }
-function startVisit(value, record = null) {
-  if (dirty && !confirm(t('Discard this unfinished visit?', 'Tekemaot disfala visit wea iu no sevem yet?')))
-    return;
+let draft, draftTimer, villageEdited = false, committing = false;
+const draftFields = ['school', 'family', 'purchase', 'target', 'newName', 'program', 'event', 'station',
+  'people', 'month', 'employees', 'hours', 'revenue', 'cost', 'note', 'village', 'day'];
+function draftStatus() {
+  $('#draft-status').textContent = !dirty ? '' : draft.saved === draft.edits
+    ? t('Draft saved. It will wait here until you choose Save on phone.', 'Draft i sev. I stap long hia go kasem taem iu susim Sevem long fon.')
+    : t('Saving draft…', 'Sevem draft…');
+}
+function markDraftChanged() {
+  if (!kind || !draft || committing) return;
+  dirty = true;
+  draft.edits++;
+  previewMissing();
+  draftStatus();
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => flushDraft().catch(draftError), 250);
+}
+function draftError(err) {
+  const conflict = Boolean(err?.draftConflict);
+  $('#draft-copy').hidden = !conflict;
+  $('#draft-status').textContent = conflict
+    ? t('Another tab changed this draft. You can keep both versions.', 'Nara tab i changem draft. Iu save sevem tufala.')
+    : t('Draft could not be saved. ', 'Draft no sev. ') + (err?.message || '');
+}
+$('#draft-copy').onclick = async () => {
+  draft = { id: crypto.randomUUID(), revision: 0, edits: 1, saved: 0 };
+  dirty = true;
+  $('#draft-copy').hidden = true;
+  try { await flushDraft(); } catch (err) { draftError(err); }
+};
+function flushDraft() {
+  clearTimeout(draftTimer);
+  if (draft?.writing) return draft.writing;
+  if (!dirty || !draft || draft.saved === draft.edits) return Promise.resolve();
+  const current = draft;
+  current.writing = (async () => {
+    while (current === draft && current.saved !== current.edits) {
+      const edits = current.edits;
+      const values = Object.fromEntries(draftFields.map(name => [name, fields[name].value]));
+      const snapshot = structuredClone({
+        mutationId: current.id, kind, values, geo, villageEdited, correction,
+        photos: photos.items(), story: photos.storyConsent(), updatedAt: Date.now()
+      });
+      await notebook.saveDraft(snapshot, current.revision);
+      current.revision++;
+      current.saved = edits;
+    }
+    if (current === draft) draftStatus();
+  })().finally(() => { current.writing = null; });
+  return current.writing;
+}
+async function refreshDrafts() {
+  drafts = unlocked ? (await notebook.drafts()).sort((a, b) => b.updatedAt - a.updatedAt) : [];
+  renderDrafts();
+}
+function renderDrafts() {
+  $('#draft-section').hidden = !unlocked || !drafts.length || !['home', 'queue'].includes(view);
+  $('#draft-list').replaceChildren(...drafts.map(saved => {
+    const values = saved.values;
+    const detail = [values.school, values.family, values.village, values.day].filter(Boolean).join(' · ');
+    const row = visitRow(saved.kind, kindLabel(saved.kind), detail);
+    const actions = document.createElement('div'), resume = document.createElement('button'), discard = document.createElement('button');
+    actions.className = 'draft-actions';
+    resume.type = discard.type = 'button';
+    resume.className = 'outline';
+    discard.className = 'quiet';
+    resume.textContent = t('Resume', 'Gohed');
+    discard.textContent = t('Discard', 'Tekemaot');
+    resume.onclick = () => startVisit(saved.kind, saved.correction, saved);
+    discard.onclick = async () => {
+      if (!confirm(t('Discard this draft and its photos?', 'Tekemaot disfala draft wetem olketa foto blong hem?'))) return;
+      try {
+        await notebook.deleteDraft(saved.mutationId, saved.revision);
+        await refreshDrafts();
+      } catch (err) { notice.textContent = err.message; }
+    };
+    actions.append(resume, discard);
+    row.append(actions);
+    return row;
+  }));
+}
+function startVisit(value, record = null, saved = null) {
+  draft = { id: saved?.mutationId || crypto.randomUUID(), revision: saved?.revision || 0, edits: 0, saved: 0 };
+  villageEdited = false;
+  $('#draft-copy').hidden = true;
   session++;
   form.reset();
   kind = value;
@@ -525,6 +664,7 @@ function startVisit(value, record = null) {
         : record.business_hint
           ? 'new'
           : '';
+    villageEdited = Boolean(record.village);
     fields.newName.value = record.business_hint || '';
     fields.program.value = record.pillar_id || '';
     fields.event.value = record.entry_type;
@@ -533,6 +673,26 @@ function startVisit(value, record = null) {
     updateTarget();
     entryLabels();
   }
+  if (saved) {
+    villageEdited = saved.villageEdited;
+    geo = saved.geo;
+    for (const name of draftFields) fields[name].value = saved.values[name] || '';
+    // A project created offline may have reached the office since the draft was written.
+    if (!fields.target.value && saved.values.target?.startsWith('local:')) {
+      const project = ctx.projects.find(item => item.field_uuid === saved.values.target.slice(6));
+      if (project) fields.target.value = 'project:' + project.id;
+    }
+    updateTarget();
+    entryLabels();
+    fields.program.value = saved.values.program;
+    fields.event.value = saved.values.event;
+    fields.village.value = saved.values.village;
+    photos.restore(saved);
+    dirty = true;
+  }
+  if (geo.latitude != null)
+    $('#location').textContent = t('GPS saved', 'GPS sev finis') + (geo.accuracy != null ? ' · ±' + Math.round(geo.accuracy) + ' m' : '');
+  draftStatus();
   $('#correction-note').hidden = !record;
   $('#correction-note').textContent = record?.review_note || record?.missing_details?.join(', ') || '';
   $('#existing-evidence').textContent = record?.photo_count
@@ -542,7 +702,7 @@ function startVisit(value, record = null) {
   previewMissing();
   $('#kind-icon').replaceChildren(icon(value));
   show('entry');
-  if (!record && !practiceMode && navigator.permissions) {
+  if (!record && !saved && !practiceMode && navigator.permissions) {
     const current = session;
     navigator.permissions
       .query({ name: 'geolocation' })
@@ -555,6 +715,7 @@ function startVisit(value, record = null) {
 }
 function show(next, focus = true) {
   view = next;
+  renderDrafts();
   for (const [id, panel] of Object.entries(panels)) panel.hidden = id !== next;
   const active = next === 'lock' ? pending.view : next;
   for (const tab of tabs) {
@@ -562,13 +723,30 @@ function show(next, focus = true) {
     else tab.removeAttribute('aria-current');
   }
   if (focus) {
-    const heading = panels[next].querySelector('h2');
+    const focusDrafts = !$('#draft-section').hidden && (next === 'home' || (next === 'queue' && !queuedVisits.length));
+    const heading = (focusDrafts ? $('#draft-section') : panels[next]).querySelector('h2');
     heading.setAttribute('tabindex', '-1');
     heading.focus();
   }
 }
-function navigate(next, value) {
+async function navigate(next, value) {
+  if (committing) return;
+  if (view === 'entry') {
+    if (photos.processing()) { error(t('Wait for the photo.', 'Weit fo foto.')); return; }
+    try { await flushDraft(); }
+    catch (err) { draftError(err); return; }
+    // The encrypted draft is now accessible from both New visit and On phone.
+    dirty = false;
+    draft = null;
+    kind = '';
+    session++;
+    photos.reset();
+    form.reset();
+  }
   notice.textContent = '';
+  if (unlocked && ['home', 'queue'].includes(next)) {
+    try { await refreshDrafts(); } catch { storageError(); return; }
+  }
   if (next === 'home') {
     pending = { view: 'home' };
     show('home');
@@ -608,9 +786,12 @@ function localize() {
   renderQueue();
   renderHistory();
   photos.render();
+  renderDrafts();
   if (kind) {
     targets();
     entryLabels();
+    previewMissing();
+    draftStatus();
   }
 }
 for (const button of document.querySelectorAll('[data-lang]')) {
@@ -627,7 +808,15 @@ $('#lock-back').onclick = () => {
   lockStep='passcode';switching=false;lock.reset();$('#lock-error').textContent='';$('#lock-old').hidden=true;
   lockText();navigate('home');
 };
-$('#lock-now').onclick = () => location.reload();
+async function reopen(destination) {
+  if (committing) return;
+  if (photos.processing()) { error(t('Wait for the photo.', 'Weit fo foto.')); return; }
+  try { await flushDraft(); } catch (err) { draftError(err); return; }
+  if (destination) history.replaceState(null, '', '/field#' + destination);
+  location.reload();
+}
+$('#lock-now').onclick = () => reopen();
+$('#reauth').onclick = () => reopen(view === 'history' ? 'history' : 'queue');
 $('#lock-switch').onclick=()=>{
   switching=true;lock.reset();$('#lock-old').hidden=true;$('#lock-error').textContent='';lockText();lock.elements.email.focus();
 };
@@ -689,8 +878,9 @@ lock.onsubmit = async (event) => {
     }
     await notebook.unlock(pin,{version:ctx.staff.pinVersion,online,previousPasscode:previous});
     unlocked=true;lock.reset();$('#lock-old').hidden=true;$('#lock-now').hidden=false;$('#field-permissions').hidden=!online;
-    if(location.pathname==='/field/offline')history.replaceState(null,'','/field');
-    enableVisits();await refreshQueue();navigate(pending.view,pending.value);sync().catch(storageError);
+    if(location.pathname==='/field/offline' || location.hash)history.replaceState(null,'','/field');
+    $('#reauth').hidden=true;
+    enableVisits();await refreshQueue();await navigate(pending.view,pending.value);sync().catch(storageError);
   }catch(err){
     if(err.needsPrevious){$('#lock-old').hidden=false;lock.elements.previous.focus();}
     $('#lock-error').textContent=err.name==='OperationError'?t('Check your device passcode.','Sekem paswod blong fon.'):err.message;
@@ -699,8 +889,9 @@ lock.onsubmit = async (event) => {
 fields.target.onchange = updateTarget;
 fields.event.onchange = entryLabels;
 form.addEventListener('input', (event) => {
-  dirty = true;
-  previewMissing();
+  if (event.target.type === 'file') return;
+  if (event.target === fields.village) villageEdited = true;
+  markDraftChanged();
   if (event.target === fields.note)
     $('#story-sign').hidden = !fields.note.value.trim() || kind === 'school_payment';
   error('');
@@ -726,7 +917,7 @@ $('#gps').onclick = () => {
         longitude: position.coords.longitude,
         accuracy: position.coords.accuracy
       };
-      dirty = true;
+      markDraftChanged();
       $('#location').textContent = t('GPS saved', 'GPS sev finis') + ' · ±' + Math.round(geo.accuracy) + ' m';
       error('');
     },
@@ -740,6 +931,8 @@ form.onsubmit = async (event) => {
   const submit = form.querySelector('[type=submit]');
   if (submit.disabled) return;
   submit.disabled = true;
+  committing = true;
+  form.inert = true;
   try {
     const [type, key] = fields.target.value.split(':'),
       business = kind === 'business_metrics';
@@ -749,7 +942,7 @@ form.onsubmit = async (event) => {
       captureVersion: 2,
       clientId: correction?.client_uuid || crypto.randomUUID(),
       baseVersion: correction?.version || 0,
-      mutationId: crypto.randomUUID(),
+      mutationId: draft.id,
       staffId: ctx.staff.id,
       kind: actual,
       day: business ? (fields.month.value || localDay().slice(0, 7)) + '-01' : fields.day.value || localDay(),
@@ -793,21 +986,28 @@ form.onsubmit = async (event) => {
           : fields.program.value;
       if (row.newProject) row.newProject.program = row.program;
     }
-    await notebook.save(row);
+    if (correction?.photo_count) row.earlierPhotoCount = correction.photo_count;
+    await flushDraft();
+    await notebook.save(row, draft.revision);
+    draft = null;
     dirty = false;
     kind = '';
     correction = null;
     session++;
     form.reset();
     photos.reset();
-    await refreshQueue();
+    drafts = drafts.filter(saved => saved.mutationId !== row.mutationId);
     show('queue');
     notice.textContent = t('Saved on this phone.', 'Sev long disfala fon.');
+    await refreshQueue();
     sync().catch(storageError);
   } catch (err) {
-    error(err.message);
+    if (err.draftConflict) draftError(err);
+    else error(err.message);
   } finally {
     submit.disabled = false;
+    committing = false;
+    form.inert = false;
   }
 };
 $('#sync').onclick = () => sync().catch(storageError);
@@ -817,15 +1017,18 @@ window.addEventListener('online', () => {
   sync().catch(storageError);
 });
 window.addEventListener('offline', () => {
-  renderNetwork();
+  renderQueue();
   if (view === 'history') {
     historyRequest++;
     historyState = 'failed';
     renderHistory();
   }
 });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && dirty) flushDraft().catch(draftError);
+});
 window.addEventListener('beforeunload', (event) => {
-  if (dirty) {
+  if (photos.processing() || (dirty && draft && draft.saved !== draft.edits)) {
     event.preventDefault();
     event.returnValue = '';
   }
@@ -838,7 +1041,7 @@ function enableVisits() {
 }
 async function initialize() {
   if (practiceMode) {
-    const { practiceNotebook } = await import('./field-practice.js');
+    const { practiceNotebook } = await import('./field-practice.js?v=2');
     notebook = practiceNotebook();
     ctx = notebook.context;
     unlocked = true;
@@ -858,6 +1061,7 @@ async function initialize() {
         'Oflaen no redi. Konek an open moa.'
       );
     });
+  if (['#queue', '#history'].includes(location.hash)) pending = { view: location.hash.slice(1) };
   const cached = localStorage.getItem('srca-field-context');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), cached ? 6000 : 30000);
@@ -887,5 +1091,6 @@ async function initialize() {
     return;
   }
   enableVisits();
+  if (pending.view !== 'home') await navigate(pending.view);
 }
 initialize().catch(storageError);

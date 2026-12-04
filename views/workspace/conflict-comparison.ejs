@@ -1,0 +1,30 @@
+<section class="surface" id="conflicts" aria-labelledby="conflict-heading">
+  <div class="surface-head"><h2 id="conflict-heading">Conflicting edits</h2><span class="count"><%= conflicts.length %></span></div>
+  <% conflicts.forEach(c=>{ const title=c.receipt?(c.current.school_name||'School receipt'):'Field entry #'+c.field_entry_id; %>
+  <details class="record">
+    <summary><strong><%= title %></strong><span class="pill amber">Compare edits</span></summary>
+    <div class="record-body conflict-review">
+      <% if(c.current.review_note){ %><p><strong>Latest office feedback</strong><br><%= c.current.review_note %></p><% } %>
+      <% if(c.differences.length){ %>
+      <table class="conflict-values"><caption>Changed visit details</caption>
+        <thead><tr><th scope="col">Detail</th><th scope="col">Office copy</th><th scope="col">Field changes</th></tr></thead>
+        <tbody><% c.differences.forEach(d=>{ %><tr><th scope="row"><%= d.label %></th><td><%= d.current ?? 'Not recorded' %></td><td><%= d.field ?? 'Not recorded' %></td></tr><% }) %></tbody>
+      </table>
+      <% }else{ %><p>No differences in the details compared here.</p><% } %>
+      <% if(c.receipt){ %>
+        <h3>Private receipt evidence</h3>
+        <% const sets=c.sameEvidence?[['Both copies',c.office_receipts]]:[['Office copy',c.office_receipts],['Field copy',c.field_receipts]]; sets.forEach(([label,ids])=>{ %>
+        <p><strong><%= label %></strong> · <% if(!ids.length){ %>No receipt photo<% }else{ ids.forEach((id,i)=>{ %><%= i?', ':'' %><a href="/admin/media/<%= id %>" target="_blank" rel="noopener">Receipt photo #<%= id %></a><% }); } %></p>
+        <% }); %>
+        <% if(c.sameEvidence && c.office_receipts.length){ %><p>Either choice keeps the same private receipt evidence.</p><% }else if(!c.sameEvidence){ %><p>The selected copy keeps the receipt photos listed beside it.</p><% } %>
+      <% } %>
+      <% if(c.alternative_id){ %><p><a href="/admin/field?entry=<%= c.field_entry_id %>">Open office report</a> · <a href="/admin/field?entry=<%= c.alternative_id %>">Open field report</a></p><% } %>
+      <% if(edit){ %><form method="post" action="/admin/conflicts/<%= c.conflict_id %>">
+        <% if(c.receipt){ %><input type="hidden" name="reviewToken" value="<%= c.reviewToken %>"><% } %>
+        <% if(c.receipt&&!c.sameEvidence){ %><label class="check"><input type="checkbox" name="evidence" value="field">I checked the receipt photos and selected the evidence on the field copy.</label><% } %>
+        <div class="actions"><button name="choice" value="current">Keep office copy</button><button class="secondary" name="choice" value="field">Use field changes</button></div>
+      </form><% } %>
+    </div>
+  </details>
+  <% }); %>
+</section>

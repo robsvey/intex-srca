@@ -1,6 +1,6 @@
 // Practice data lives only in this document. No staff records, storage or API calls.
 export function practiceNotebook() {
-  const waiting = new Map(),
+  const waiting = new Map(), drafts = new Map(),
     sent = [];
   const context = {
     staff: { id: 0 },
@@ -20,7 +20,13 @@ export function practiceNotebook() {
   return {
     context,
     rows: () => Array.from(waiting.values()),
-    save: (row) => waiting.set(row.mutationId, row),
+    drafts: () => Array.from(drafts.values()),
+    saveDraft: (row, revision) => drafts.set(row.mutationId, { ...row, revision: revision + 1 }),
+    deleteDraft: (id) => drafts.delete(id),
+    save(row) {
+      drafts.delete(row.mutationId);
+      waiting.set(row.mutationId, row);
+    },
     send(row) {
       if (!waiting.delete(row.mutationId)) return;
       if (row.school && !context.schools.includes(row.school)) context.schools.push(row.school);

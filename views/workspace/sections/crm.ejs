@@ -11,7 +11,7 @@
   </nav>
   <% const choices=[
     ['stage','Stage',stages.map(s=>[s,s])],['type','Type',roleTypes.map(s=>[s,s])],
-    ['owner','Owner',staff.map(s=>[s.staff_id,s.first_name+' '+s.last_name])],
+    ['owner','Owner',staff.map(s=>[s.staff_id,s.first_name+' '+s.last_name+(s.needs_reassignment?' (reassignment needed)':'')])],
     ['pillar','Pillar',pillars.map(p=>[p.pillar_id,p.pillar_name])]
   ].filter(([name])=>name!=='owner'||!['mine','unassigned'].includes(filter.queue));
   const activeCount=choices.filter(([name])=>filter[name]).length; %>
@@ -35,7 +35,7 @@
   </form>
   <%# One table row per inquiry. Clicking a name opens that inquiry's detail page. -%>
   <% if(rows.length){ %><div class="directory"><table><caption><%='Showing '+((page-1)*office.pageSize+1)+'–'+((page-1)*office.pageSize+rows.length)%></caption><thead><tr><th>Contact</th><th>Inquiry type</th><th>Stage</th><th>Owner</th></tr></thead><tbody><% rows.forEach(r=>{ %>
-    <tr><td><a class="contact-cell" href="/admin/crm/<%=r.inquiry_id%>"><span class="avatar"><%=(r.first_name||'').slice(0,1)+(r.last_name||'').slice(0,1)%></span><span><strong><%=r.first_name%> <%=r.last_name%></strong><small><%=r.org_name||r.email%></small></span></a></td><td data-label="Type"><%=r.inquiry_type%></td><td data-label="Stage"><%- include('../pill',{label:r.pipeline_stage}) %><% if(r.stale){ %><small>Follow up due</small><% } %></td><td data-label="Owner"><%=r.owner||'Unassigned'%></td></tr>
+    <tr><td><a class="contact-cell" href="/admin/crm/<%=r.inquiry_id%>"><span class="avatar"><%=(r.first_name||'').slice(0,1)+(r.last_name||'').slice(0,1)%></span><span><strong><%=r.first_name%> <%=r.last_name%></strong><small><%=r.org_name||r.email%></small></span></a></td><td data-label="Type"><%=r.inquiry_type%></td><td data-label="Stage"><%- include('../pill',{label:r.pipeline_stage}) %><% if(r.stale){ %><small>Follow up due</small><% } %></td><td data-label="Owner"><%=r.owner||'Unassigned'%><% if(r.needs_reassignment){ %><small>Reassignment needed</small><% } %></td></tr>
   <% }) %></tbody></table></div><% }else{ %><div class="empty"><strong>No inquiries found</strong><p><%=Object.values(filter).some(Boolean)?'Try another contact or clear your filters.':'When someone submits an inquiry on the public site, it appears here.'%></p></div><% } %>
   <%- include('../pagination',{label:'Inquiry pages',base:'/admin/crm',filters:filter}) %>
 </section>

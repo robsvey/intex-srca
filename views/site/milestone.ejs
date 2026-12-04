@@ -1,2 +1,35 @@
-<%# Page university teams use to send progress reports, opened from their private team link (see routes/public.js). -%>
-<%- include('../partials/header') %><section class="frame content narrow"><span class="eyebrow">University milestones</span><h1><%=title%></h1><form method="post"><% if(plans.length){ %><label>Scheduled milestone<select name="plan" required><option value="">Choose milestone</option><% plans.forEach(p=>{ %><option value="<%=p.id%>" <%=p.status&&p.status!=='Changes requested'?'disabled':''%>><%=p.title%> · <%=p.day%> <%=p.status||''%></option><% }) %></select></label><% }else{ %><label>Milestone title<input name="title" maxlength="160" required></label><% } %><label>Progress, evidence and next steps<textarea name="body" rows="7" maxlength="8000" required></textarea></label><label class="check"><input name="ack" type="checkbox" value="yes" required> I agree that SRCA may use this report to review progress and funding. I have left out private beneficiary details.</label><button>Submit progress report</button></form></section><%- include('../partials/footer') %>
+<%- include('../partials/header') %>
+<section class="frame content narrow">
+  <h1><%=title%></h1>
+  <% revisions.forEach(report=>{ %>
+    <section>
+      <h2>Revise <%=report.title%></h2>
+      <h3>Changes requested by SRCA</h3>
+      <p class="prose"><%=report.review_note||'SRCA requested a revision before written feedback was available. Contact your SRCA project reviewer for the requested changes.'%></p>
+      <form method="post">
+        <input type="hidden" name="report" value="<%=report.id%>">
+        <input type="hidden" name="reviewVersion" value="<%=report.review_version||''%>">
+        <label>Edit your previous submission<textarea name="body" rows="7" maxlength="8000" required><%=report.body%></textarea></label>
+        <%- include('milestone-ack') %>
+        <button>Submit revised report</button>
+      </form>
+    </section>
+  <% }); %>
+  <% const available=plans.filter(plan=>!plan.status); if(!plans.length||available.length){ %>
+    <h2>Submit a progress report</h2>
+    <form method="post">
+      <% if(plans.length){ %><label>Scheduled milestone<select name="plan" required><option value="">Choose milestone</option>
+        <% available.forEach(plan=>{ %><option value="<%=plan.id%>"><%=plan.title%> · <%=plan.day%></option><% }) %>
+      </select></label><% }else{ %><label>Milestone title<input name="title" maxlength="160" required></label><% } %>
+      <label>Progress, evidence and next steps<textarea name="body" rows="7" maxlength="8000" required></textarea></label>
+      <%- include('milestone-ack') %>
+      <button>Submit progress report</button>
+    </form>
+  <% } %>
+  <% const submitted=plans.filter(plan=>plan.status && plan.status!=='Changes requested'); if(submitted.length){ %>
+    <h2>Submitted milestones</h2><ul><% submitted.forEach(plan=>{ %>
+      <li><%=plan.title%> · <%=plan.day%> · <%=plan.status%></li>
+    <% }) %></ul>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>

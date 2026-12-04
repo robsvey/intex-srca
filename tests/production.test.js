@@ -217,6 +217,49 @@ test('inquiries deduplicate on retry and generate human-editable CRM work',async
   assert.equal((await request('/admin/crm/'+id,{method:'POST',cookie:admin.cookie,form:{action:'note',note:'Follow up next week'}})).status,303);
   assert.match(await (await request('/admin/crm/'+id,{cookie:admin.cookie})).text(),/Follow up next week/);
 });
+test('inquiry owners can work the office inbox and duplicate reply approvals preserve delivery history',async()=>{
+  const {rows:[contact]}=await db.query('SELECT contact_id FROM contact LIMIT 1');
+  const {rows:[item]}=await db.query(`INSERT INTO inquiry(contact_id,owner_staff_id,inquiry_type,message,consent_to_contact,source_page)
+    VALUES($1,$2,'Donor','Local reply test',true,'/contact') RETURNING inquiry_id`,[contact.contact_id,field.id]);
+  const path='/admin/crm/'+item.inquiry_id;
+  const post=(form,route=path)=>request(route,{method:'POST',cookie:admin.cookie,form});
+  const read=async()=> (await request(path,{cookie:admin.cookie})).text();
+  const detail=await read();
+  assert.match(detail,/Reassignment needed/);
+  const owners=[...detail.matchAll(/<select name="owner">([\s\S]*?)<\/select>/g)];
+  assert.equal(owners.length,2);
+  for(const [,options] of owners){
+    assert.ok(options.includes('admin Tester'));
+    assert.doesNotMatch(options,/field Tester|viewer Tester/);
+  }
+  const update={action:'update',type:'Donor',stage:'New'};
+  assert.equal((await post({...update,owner:field.id})).status,400);
+  assert.equal((await post({type:'Donor',priority:'routine',owner:viewer.id},path+'/review-triage')).status,400);
+  assert.equal((await post({...update,owner:admin.id})).status,303);
+  assert.doesNotMatch(await read(),/Reassignment needed/);
+  const wasEnabled=mail.enabled;
+  mail.enabled=()=>true;
+  try{
+    const initial={action:'send',draft:'First approved reply'};
+    assert.equal((await post(initial)).status,303);
+    assert.match(await read(),/Reply queued for delivery/);
+    assert.equal((await post(initial)).status,303);
+    assert.match(await read(),/The initial reply is already queued/);
+    assert.equal((await post({...initial,draft:'Later edits'})).status,303);
+    assert.match(await read(),/Your edits were saved as a draft/);
+    assert.equal((await post(initial)).status,303);
+    assert.match(await read(),/The initial reply is already queued/);
+    const {rows:jobs}=await db.query("SELECT id,body FROM mail_outbox WHERE inquiry_id=$1 AND kind='reply'",[item.inquiry_id]);
+    assert.equal(jobs.length,1);
+    assert.match(jobs[0].body,/First approved reply/);
+    assert.doesNotMatch(jobs[0].body,/Later edits/);
+    const {rows:[draft]}=await db.query('SELECT draft_reply,draft_approved_by FROM inquiry WHERE inquiry_id=$1',[item.inquiry_id]);
+    assert.deepEqual(draft,{draft_reply:'Later edits',draft_approved_by:null});
+    await db.query('UPDATE mail_outbox SET sent_at=now() WHERE id=$1',[jobs[0].id]);
+    assert.equal((await post({...initial,draft:'Updated again'})).status,303);
+    assert.match(await read(),/The initial reply has already been sent/);
+  }finally{mail.enabled=wasEnabled;}
+});
 test('paging a filtered inbox keeps its filters and shows different records',async()=>{
   const {rows:[contact]}=await db.query('SELECT contact_id FROM contact LIMIT 1');
   await db.query(`INSERT INTO inquiry(contact_id,owner_staff_id,inquiry_type,message,consent_to_contact,source_page)
@@ -254,7 +297,14 @@ test('ten visits with photos survive replay and publish only with separate revie
   assert.equal((await request('/media/'+photo)).status,404);
   assert.ok((await fieldQueue('public')).includes(decisionForm));
   assert.ok(!(await fieldQueue('pending')).includes(decisionForm));
-  assert.equal((await request('/admin/consent/'+photo,{method:'POST',cookie:admin.cookie,form:{action:'verify'}})).status,303);
+  const register=await (await request('/admin/consent',{cookie:admin.cookie})).text();
+  assert.match(register,/Verify and publish photo/);
+  // An older form that expected verification to stay private cannot publish the image.
+  assert.equal((await request('/admin/consent/'+photo,{method:'POST',cookie:admin.cookie,form:{action:'verify'}})).status,409);
+  assert.equal((await request('/media/'+photo)).status,404);
+  const publishPhoto=await request('/admin/consent/'+photo,{method:'POST',cookie:admin.cookie,form:{action:'verify-and-publish'}});
+  assert.equal(publishPhoto.status,303);
+  assert.equal(publishPhoto.headers.get('Location'),'/admin/field?entry='+record.id);
   assert.equal((await request('/media/'+photo)).status,200);
   assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:storyForm})).status,409);
   assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:{...storyForm,action:'draft'}})).status,303);
@@ -337,8 +387,18 @@ test('university milestone access is private and records a disbursement only onc
   assert.equal((await request(token,{method:'POST',form:formData})).status,200);
   assert.equal((await request(token,{method:'POST',form:formData})).status,409);
   const {rows:[r]}=await db.query('SELECT id FROM milestone_report WHERE application_id=$1',[a.id]);
-  assert.equal((await post('/admin/milestones/'+r.id,{status:'Changes requested'})).status,303);
-  assert.equal((await request(token,{method:'POST',form:{...formData,body:'Revised evidence'}})).status,200);
+  assert.equal((await post('/admin/milestones/'+r.id,{status:'Changes requested'})).status,400);
+  const feedback='Include the school visit date.';
+  assert.equal((await post('/admin/milestones/'+r.id,{status:'Changes requested',note:feedback})).status,303);
+  const revisePage=await (await request(token)).text();
+  assert.ok(revisePage.includes(feedback));
+  assert.match(revisePage,/>Synthetic milestone report<\/textarea>/);
+  const revisionForm={report:r.id,reviewVersion:revisePage.match(/name="reviewVersion" value="([^"]+)"/)[1],body:'Revised evidence',ack:'yes'};
+  assert.equal((await request(token,{method:'POST',form:revisionForm})).status,200);
+  assert.equal((await request(token,{method:'POST',form:revisionForm})).status,409);
+  const officePage=await (await request('/admin/university',{cookie:admin.cookie})).text();
+  assert.ok(officePage.includes('Previous submission'));
+  assert.ok(officePage.includes(feedback));
   assert.equal((await request('/admin/milestones/'+r.id,{method:'POST',cookie:admin.cookie,form:{status:'Accepted'}})).status,303);
   const path='/admin/milestones/'+r.id+'/funding',form={amount:45,reference:'Test ledger reference'};
   assert.equal((await post(path,form)).status,409);
@@ -388,9 +448,22 @@ test('field capture files routine work, links offline sites and gates distinct p
   assert.deepEqual(first.missing_details,['Family name']);
   assert.equal((await review(receipt)).status,400);
   assert.equal((await review(receipt,{status:'rejected',note:'Add the family name'})).status,303);
+  for(const queue of ['rejected','missing']){
+    const list=await (await request('/admin/field?queue='+queue,{cookie:admin.cookie})).text();
+    assert.ok(list.includes('id="report-'+first.field_entry_id+'"'),queue);
+  }
   const fixed={...receipt,family:'Private example family',baseVersion:(await row(receipt)).version,mutationId:crypto.randomUUID(),photos:[]};
   assert.equal((await send(fixed)).status,200);assert.deepEqual((await row(receipt)).missing_details,[]);
   assert.equal((await row(receipt)).field_entry_id,first.field_entry_id);
+  const draftReview=await review(receipt,{amount:'75.00',note:'Keep this officer note',summary:'Keep this summary'});
+  assert.equal(draftReview.status,400);
+  const retryForm=await draftReview.text();
+  assert.match(retryForm,/name="feeClass" aria-invalid="true" aria-describedby="review-error" autofocus/);
+  assert.match(retryForm,/Choose the purchase type shown on the receipt/);
+  assert.match(retryForm,/>Keep this officer note<\/textarea>/);
+  assert.match(retryForm,/>Keep this summary<\/textarea>/);
+  assert.match(retryForm,/value="75.00"/);
+  assert.equal((await row(receipt)).review_status,'pending');
   assert.equal((await review(receipt,{feeClass:'Uniform',amount:'100',reference:'S-1'})).status,303);
   assert.equal((await metrics())[0],initial[0]);
   assert.equal((await review(receipt,{feeClass:'School fee',amount:'100',reference:'S-1'})).status,303);
@@ -683,5 +756,81 @@ test('Ask SR&C returns public source links, works during provider outages, and e
     const page=await (await request(path,{cookie})).text();
     assert.doesNotMatch(page,/Annotate this page|js\/annotations.js/);
     assert.equal(page.includes('id="ask-dialog"'),path==='/');
+  }
+});
+
+test('concurrent receipt revisions compare actual changes and keep one private evidence record', async () => {
+  const officePost = (path, form) => request(path, { method:'POST', cookie:admin.cookie, form });
+  const send = (body) => request('/api/field/sync', { method:'POST', cookie:field.cookie, body });
+  const paper = () => ({ id:crypto.randomUUID(), kind:'paper', data:jpeg });
+  const permissionsPhoto = { id:crypto.randomUUID(), kind:'public', data:jpeg, signed:true, signature,
+    people:[{name:'Synthetic adult',signature}] };
+  for (const choice of ['shared','current','replacement']) {
+    const original = { clientId:crypto.randomUUID(), mutationId:crypto.randomUUID(), staffId:field.id, captureVersion:2,
+      kind:'school_payment', day:'2026-12-02', school:'Comparison Primary', family:'Synthetic family', people:1,
+      purchase:'Exercise book', village:'Practice village', photos:[paper(),...(choice==='shared'?[permissionsPhoto]:[])] };
+    assert.equal((await send(original)).status,200);
+    const {rows:[first]} = await db.query('SELECT * FROM field_entry WHERE client_uuid=$1',[original.clientId]);
+    const id = first.field_entry_id;
+    const {rows:[receipt]} = await db.query("SELECT photo_id FROM photo WHERE field_entry_id=$1 AND original_kind='paper'",[id]);
+    const officeReview = (version,note) => officePost('/admin/field/'+id,{version,status:'rejected',note});
+    assert.equal((await officeReview(first.version,'Describe the purchase')).status,303);
+    const baseVersion = first.version+1;
+    assert.equal((await officeReview(baseVersion,'Add the quantity purchased')).status,303);
+    const correction = {...original, mutationId:crypto.randomUUID(), baseVersion, purchase:'Two exercise books',
+      photos:choice==='shared'?[]:[paper()]};
+    const response=await send(correction);assert.equal(response.status,409);
+    const {conflictId}=await response.json();assert.ok(conflictId);
+    assert.equal((await (await send(correction)).json()).conflictId,conflictId);
+    const path='/admin/conflicts/'+conflictId;
+    const {rows:[conflict]} = await db.query('SELECT alternative_id FROM entry_conflict WHERE conflict_id=$1',[conflictId]);
+    const alt=conflict.alternative_id;
+    const comparison=async()=> {
+      const page=await request('/admin/field',{cookie:admin.cookie});assert.equal(page.status,200);
+      const html=(await page.text()).split('id="conflicts"')[1].split('</section>')[0];
+      assert.match(html,/Purchase details \(private\)/);assert.match(html,/Exercise book/);assert.match(html,/Two exercise books/);
+      assert.doesNotMatch(html,/Revenue \(SBD\)|No note/);
+      assert.ok(html.includes('href="/admin/media/'+receipt.photo_id+'"'));
+      return {html,token:html.split('action="'+path+'"')[1].match(/name="reviewToken" value="([^"]+)"/)[1]};
+    };
+    let {html,token}=await comparison();assert.match(html,/Add the quantity purchased/);
+    if(choice==='shared'){
+      assert.match(html,/Either choice keeps the same private receipt evidence/);
+      assert.equal((await officeReview(baseVersion+1,'Updated office feedback')).status,303);
+      assert.equal((await officePost(path,{choice:'field',reviewToken:token})).status,409);
+      ({token}=await comparison());
+      const portrait=(await db.query('SELECT photo_id FROM photo WHERE client_uuid=$1',[permissionsPhoto.id])).rows[0];
+      assert.equal((await officePost('/admin/consent/'+portrait.photo_id,{action:'withdraw'})).status,303);
+      assert.equal((await request('/admin/media/'+portrait.photo_id,{cookie:admin.cookie})).status,404);
+      assert.equal((await request('/media/'+portrait.photo_id)).status,404);
+    }else{
+      assert.match(html,/checked the receipt photos/);
+      assert.equal((await officePost(path,{choice:'field',reviewToken:token})).status,400);
+    }
+    const form={choice:choice==='current'?'current':'field',reviewToken:token,evidence:choice==='replacement'?'field':''};
+    assert.equal((await officePost(path,form)).status,303);
+    assert.equal((await officePost(path,form)).status,409);
+    const active=choice==='current'?id:alt;
+    const {rows:entries}=await db.query('SELECT * FROM field_entry WHERE field_entry_id=ANY($1) AND NOT superseded',[[id,alt]]);
+    assert.equal(entries.length,1);assert.equal(entries[0].field_entry_id,active);
+    assert.equal(entries[0].purchase_note,choice==='current'?'Exercise book':'Two exercise books');
+    assert.deepEqual(entries[0].missing_details,[]);
+    const {rows:photos}=await db.query('SELECT field_entry_id,photo_id FROM field_entry_evidence WHERE field_entry_id=ANY($1) ORDER BY field_entry_id',[[id,alt]]);
+    assert.equal(photos.length,2);assert.equal(photos[0].photo_id,receipt.photo_id);
+    assert.equal(photos[0].photo_id===photos[1].photo_id,choice==='shared');
+    assert.equal((await request('/admin/media/'+receipt.photo_id,{cookie:admin.cookie})).status,200);
+    const history=await (await request('/api/field/history',{cookie:field.cookie})).json();
+    assert.equal(history.filter(r=>r.client_uuid===entries[0].client_uuid&&r.photo_count===1).length,1);
+    const approval={version:entries[0].version,status:'approved',feeClass:'School fee',amount:'10',reference:'synthetic-'+choice,publish:'yes',province:'Malaita'};
+    assert.equal((await officePost('/admin/field/'+active,approval)).status,303);
+    for(const row of photos)assert.equal((await request('/media/'+row.photo_id)).status,404);
+    const {rows:[totals]}=await db.query("SELECT count(*)::int n,sum(payment_sbd)::int amount FROM field_entry WHERE field_entry_id=ANY($1) AND NOT superseded AND review_status='approved' AND public_verified",[[id,alt]]);
+    assert.deepEqual(totals,{n:1,amount:10});
+    if(choice==='shared'){
+      await db.query('UPDATE photo SET withdrawn_at=now() WHERE photo_id=$1',[receipt.photo_id]);
+      const next=await officePost('/admin/field/'+active,{...approval,version:approval.version+1});
+      assert.equal(next.status,400);
+      assert.match(await next.text(),/receipt photo is unavailable/);
+    }
   }
 });
