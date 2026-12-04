@@ -25,6 +25,7 @@ router.use('/admin',(req,res,next)=>{
   if(req.method==='GET' && req.session.officeNotice?.path===path){
     res.locals.notice=req.session.officeNotice.message;
     delete req.session.officeNotice;
+    return req.session.save(next);
   }
   next();
 });
@@ -32,7 +33,11 @@ router.use('/admin',(req,res,next)=>{
 // Redirecting after a POST means refreshing the page won't submit the form again.
 function saved(req,res,path,message){
   req.session.officeNotice={path:path.split(/[?#]/)[0],message};
-  res.redirect(303,path);
+  // A browser may follow a 303 as soon as the headers arrive, before the response body ends.
+  req.session.save(error=>{
+    if(error)console.error('Unable to save the workspace confirmation',error.code||error.name);
+    res.redirect(303,path);
+  });
 }
 // view() renders the main workspace layout (views/workspace/admin.ejs) with the right section.
 function view(res,section,values={}){return res.render('workspace/admin',{section,title:office.areas[section],stages,roleTypes,pages,...values});}
@@ -363,7 +368,7 @@ router.post('/admin/conflicts/:id',write,wrap(async(req,res)=>{
 }));
 const cms=require('../lib/page-content');
 const renderPage=require('../lib/render-page');
-const {photos}=require('../lib/editorial');
+const sitePhotos=require('../lib/site-photos');
 // GET /admin/content lists every public page and whether it has a draft or published version.
 router.get('/admin/content',read,wrap(async(req,res)=>{
   const [{rows:versions},{rows:businesses},{rows:pillars},{rows:projects}]=await Promise.all([
@@ -376,7 +381,7 @@ router.get('/admin/content',read,wrap(async(req,res)=>{
 }));
 // All saved versions of one page (newest first) and who edited each one.
 async function revisions(slug){
-  if(!Object.hasOwn(cms.paths,slug))fail(404,'Page unavailable.');
+  if(!Object.hasOwn(cms.editorPaths,slug))fail(404,'Page unavailable.');
   return (await db.query(`SELECT v.page_version_id AS id,v.version_no,v.status,v.created_at,s.first_name,s.last_name
     FROM page p JOIN page_version v USING(page_id) JOIN staff s ON s.staff_id=v.edited_by
     WHERE p.slug=$1 ORDER BY v.version_no DESC`,[slug])).rows;
@@ -395,40 +400,50 @@ async function selectedContent(slug,history,version){
 // GET /admin/content/:slug opens the page editor for one page.
 router.get('/admin/content/:slug',read,wrap(async(req,res)=>{
   const slug=req.params.slug,history=await revisions(slug);
-  const page=await selectedContent(slug,history,req.query.version);
+  const [page,photos]=await Promise.all([selectedContent(slug,history,req.query.version),sitePhotos.library()]);
+  page.copy=cms.contentFor(slug,page.raw,photos);
   res.set('Cache-Control','private, no-store').render('workspace/content-editor',{
     ...page,slug,history,cms,photos,original:req.query.version==='original',base:revisionKey(history),section:'content',
-    title:cms.labels[slug],detail:cms.labels[slug],edit:req.user.role!=='viewer'
+    title:cms.editorLabels[slug],detail:cms.editorLabels[slug],edit:req.user.role!=='viewer'
   });
 }));
+function previewContent(req,res,slug,copy){
+  if(slug==='shared'){
+    res.locals.sharedPreview=true;
+    return renderPage(req,res,'home',require('../lib/records').pageCopy('home'),undefined,copy);
+  }
+  return renderPage(req,res,slug,copy);
+}
 // Preview a page version exactly how donors will see it, before publishing.
 router.get('/admin/content/:slug/preview',read,wrap(async(req,res)=>{
   const slug=req.params.slug,history=await revisions(slug),{raw}=await selectedContent(slug,history,req.query.version);
   res.locals.cmsPreview=true;
   res.locals.user=null;
   res.set({'Cache-Control':'private, no-store','X-SRCA-Preview':'page','X-Robots-Tag':'noindex'});
-  return renderPage(req,res,slug,raw);
+  return previewContent(req,res,slug,raw);
 }));
 router.post('/admin/content/:slug/preview',write,wrap(async(req,res)=>{
   const slug=req.params.slug;
-  if(!Object.hasOwn(cms.paths,slug))fail(404,'Page unavailable.');
+  if(!Object.hasOwn(cms.editorPaths,slug))fail(404,'Page unavailable.');
   res.locals.cmsPreview=true;
   res.locals.user=null;
   res.set({'Cache-Control':'private, no-store','X-SRCA-Preview':'page','X-Robots-Tag':'noindex'});
-  return renderPage(req,res,slug,cms.fromForm(slug,req.body));
+  return previewContent(req,res,slug,cms.fromForm(slug,req.body,await sitePhotos.library()));
 }));
 // POST /admin/content saves the page editor. We never overwrite old text: every save INSERTs a new
 // page_version row as a draft, and publishing marks one version as published. That gives us full history.
 router.post('/admin/content',write,wrap(async(req,res)=>{
   const b=req.body,slug=b.slug;
-  if(!Object.hasOwn(cms.paths,slug))fail(400,'Choose a public page.');
-  const copy=cms.fromForm(slug,b),publish=b.action==='publish';
+  if(!Object.hasOwn(cms.editorPaths,slug))fail(400,'Choose a public page.');
+  const photos=await sitePhotos.library();
+  const copy=cms.fromForm(slug,b,photos),publish=b.action==='publish';
   await transaction(async c=>{
-    const {rows:[p]}=await c.query('INSERT INTO page(slug,title) VALUES($1,$2) ON CONFLICT(slug) DO UPDATE SET slug=excluded.slug RETURNING page_id',[slug,pages[slug][0]]);
+    const {rows:[p]}=await c.query('INSERT INTO page(slug,title) VALUES($1,$2) ON CONFLICT(slug) DO UPDATE SET slug=excluded.slug RETURNING page_id',[slug,cms.editorLabels[slug]]);
     const {rows:history}=await c.query('SELECT page_version_id AS id,version_no,status,body FROM page_version WHERE page_id=$1 ORDER BY version_no DESC',[p.page_id]);
     // If someone else saved this page after you opened it, you have to reload so you don't erase their changes.
     if(b.base!==undefined&&b.base!==revisionKey(history))fail(409,'Another editor changed this page. Open the latest version before saving your changes.');
     const active=history.find(v=>v.status!=='archived');
+    if(active && !Object.hasOwn(copy,'fields'))copy.fields=office.pageText(active).fields||{};
     if(slug==='home' && active && !Object.hasOwn(copy,'videoUrl')){
       const previous=office.pageText(active);
       if(previous.videoUrl)copy.videoUrl=previous.videoUrl;
@@ -440,7 +455,7 @@ router.post('/admin/content',write,wrap(async(req,res)=>{
       if(previous.heroPhoto)copy.heroPhoto=previous.heroPhoto;
     }
     let versionId=active?.id;
-    const same=active && JSON.stringify(cms.contentFor(slug,office.pageText(active)))===JSON.stringify(cms.contentFor(slug,copy));
+    const same=active && JSON.stringify(cms.contentFor(slug,office.pageText(active),photos))===JSON.stringify(cms.contentFor(slug,copy,photos));
     if(!same || (!publish && active?.status==='published')){
       await c.query("UPDATE page_version SET status='archived' WHERE page_id=$1 AND status='draft'",[p.page_id]);
       const {rows:[v]}=await c.query("INSERT INTO page_version(page_id,version_no,body,status,edited_by) VALUES($1,$2,$3,'draft',$4) RETURNING page_version_id",[p.page_id,(history[0]?.version_no||0)+1,JSON.stringify(copy),req.user.id]);
@@ -556,7 +571,7 @@ router.get('/media/:id',wrap(async(req,res)=>{
 }));
 // University projects: READ the open projects, team applications, milestone plans and reports.
 router.get('/admin/university',read,wrap(async(req,res)=>{
-  const {rows:calls}=await db.query('SELECT * FROM university_call ORDER BY id DESC');
+  const {rows:calls}=await db.query('SELECT *,xmin::text AS revision FROM university_call ORDER BY id DESC');
   const {rows:apps}=await db.query('SELECT a.*,c.title,i.university FROM university_application a JOIN university_call c ON c.id=a.call_id JOIN inquiry i USING(inquiry_id) ORDER BY a.id DESC');
   const {rows:reports}=await db.query('SELECT r.*,m.amount_sbd,m.reference FROM milestone_report r LEFT JOIN milestone_release m ON m.report_id=r.id ORDER BY id DESC');
   const {rows:plans}=await db.query('SELECT *,due_date::text AS day FROM milestone_plan ORDER BY due_date,id');
@@ -565,6 +580,15 @@ router.get('/admin/university',read,wrap(async(req,res)=>{
 // CREATE a new university project.
 router.post('/admin/university',write,wrap(async(req,res)=>{
   await transaction(async c=>{const {rows:[call]}=await c.query('INSERT INTO university_call(title,body,open) VALUES($1,$2,$3) RETURNING id',[text(req.body.title,150),text(req.body.body,4000),req.body.open==='yes']);await audit(c,req.user.id,'create','university_call',call.id);});saved(req,res,'/admin/university','Project saved.');
+}));
+router.post('/admin/university/:id/content',write,wrap(async(req,res)=>{
+  const call=id(req.params.id),title=text(req.body.title,150),body=text(req.body.body,4000);
+  await transaction(async c=>{
+    const updated=await c.query('UPDATE university_call SET title=$2,body=$3 WHERE id=$1 AND xmin::text=$4',[call,title,body,text(req.body.revision,20)]);
+    if(!updated.rowCount)fail(409,'This call changed. Reopen it before saving.');
+    await audit(c,req.user.id,'edit','university_call',call);
+  });
+  saved(req,res,'/admin/university','Project updated.');
 }));
 router.post('/admin/university/:id/call-status',write,wrap(async(req,res)=>{
   const call=id(req.params.id),open=req.body.open;

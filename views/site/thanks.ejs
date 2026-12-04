@@ -4,9 +4,9 @@
   <div class="receipt-copy">
     <span class="receipt-check" aria-hidden="true">✓</span>
     <h1><%=title%></h1>
-    <% if(giving){ %><p class="lead">Thank you for offering to support our work in the Solomon Islands.</p><% } %>
-    <div class="receipt-next"><h2>What happens next?</h2><p><%=giving?'Someone from our Honiara office will email you to discuss the program you chose and how to make your gift.':'Our partnerships team will read your message and reply by email.'%></p></div>
-    <div class="hero-actions"><a class="button donate" href="/impact">Explore our impact</a><a class="text-cta" href="/">Return home</a></div>
+    <% if(giving){ %><p class="lead"><%=siteField('thanks.thank-you-for-offering-to-support-our')%></p><% } %>
+    <div class="receipt-next"><h2><%=siteField('thanks.what-happens-next')%></h2><p><%=giving?siteField('thanks.someone-from-our-honiara-office-will-email'):siteField('thanks.our-partnerships-team-will-read-your-message')%></p></div>
+    <div class="hero-actions"><a class="button donate" href="<%=siteField('thanks.link-explore-our-impact')%>"><%=siteField('thanks.explore-our-impact')%></a><a class="text-cta" href="<%=siteField('thanks.link-return-home')%>"><%=siteField('thanks.return-home')%></a></div>
   </div>
-  <figure><%- include('photo',{key:'honiara-team',eager:true}) %><figcaption>The SRCA team in Honiara.</figcaption></figure>
+  <figure><%- include('photo',{key:siteField('thanks.photo-honiara-team'),eager:true}) %><figcaption><%=siteField('thanks.the-srca-team-in-honiara')%></figcaption></figure>
 </section><%- include('../partials/footer') %>

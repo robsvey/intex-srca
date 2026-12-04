@@ -1,11 +1,11 @@
 <%# Before and after photos of a home repair on the water and housing page. -%>
 <section class="repair-spread frame">
-  <div class="spread-heading"><h2>Before and after a home repair</h2><p>The team photographed this home before work began and again after the repairs. The finished house has a covered veranda with steps up to the entrance.</p></div>
+  <div class="spread-heading"><h2><%=siteField('repair.before-and-after-a-home-repair')%></h2><p><%=siteField('repair.the-team-photographed-this-home-before-work')%></p></div>
   <div class="repair-pair">
-    <% [['before','Timber walls beneath a corrugated roof.'],['after','A red roof, covered veranda and exterior steps.']].forEach(([phase,caption])=>{ const key='repair-'+phase;
-      const label=phase==='before'?'Before repair':'After repair'; %>
+    <% [['before',siteField('repair.before-caption')],['after',siteField('repair.after-caption')]].forEach(([phase,caption])=>{ const key=siteField('repair.photo-'+phase);
+      const label=phase==='before'?siteField('repair.before-label'):siteField('repair.after-label'); %>
       <figure data-phase="<%=phase%>">
-        <a href="/assets/<%=key%>.webp" aria-label="Open full-size photograph: <%=label%>"><%- include('photo',{key}) %></a>
+        <a href="<%=photoUrl(key)%>" aria-label="Open full-size photograph: <%=label%>"><%- include('photo',{key}) %></a>
         <figcaption><strong><%=label%></strong><span><%=caption%></span></figcaption>
       </figure>
     <% }) %>

@@ -1,13 +1,13 @@
 <%# Site content section: list of every public page (click one to open the page editor), plus projects and businesses. -%>
 <nav class="section-jumps" aria-label="Site content sections"><a href="#pages">Website pages</a><a href="#programs">Field programs</a><a href="#businesses">Business profiles</a><a href="/admin/directory">Public directory →</a></nav>
 <section class="surface" id="pages">
-  <div class="surface-head"><h2>Website pages</h2><span class="count"><%=Object.keys(cms.paths).length%></span>
+  <div class="surface-head"><h2>Website pages</h2><span class="count"><%=Object.keys(cms.editorPaths).length%></span>
     <label class="cms-search push" hidden data-page-search><%- include('../icon',{name:'search'}) %><input type="search" aria-label="Find a page" placeholder="Find a page"></label>
   </div>
   <div class="cms-directory">
-  <% for(const [slug,path] of Object.entries(cms.paths)){ const revision=versions.find(v=>v.slug===slug); %>
+  <% for(const [slug,path] of Object.entries(cms.editorPaths)){ const revision=versions.find(v=>v.slug===slug); %>
     <a href="/admin/content/<%=slug%>" class="cms-page-row"><span class="tile-icon"><%- include('../icon',{name:'content'}) %></span>
-      <span><strong><%=cms.labels[slug]%></strong><small><%=path%></small></span>
+      <span><strong><%=cms.editorLabels[slug]%></strong><small><%=slug==='shared'?'Navigation, footer and public guide':path%></small></span>
       <%- include('../pill',{label:revision?.status==='draft'?'Draft':'Published'}) %><%- include('../icon',{name:'arrow'}) %>
     </a>
   <% } %>

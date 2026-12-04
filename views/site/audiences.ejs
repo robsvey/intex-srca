@@ -2,14 +2,14 @@
 <section class="audience-layout frame">
   <div class="audience-photo"><%- include('photo',{key:slug==='partner'?heroPhoto:'mother-baby'}) %></div>
   <div class="audience-choices">
-    <% if(slug==='partner'){ %><h1><%=title%></h1><p><%=lead%></p><% }else{ %><h2>How would you like to help?</h2><% } %>
+    <% if(slug==='partner'){ %><h1><%=title%></h1><p><%=lead%></p><% }else{ %><h2><%=siteField('audiences.how-would-you-like-to-help')%></h2><% } %>
     <div class="audience-list">
       <% audiences.forEach(a=>{ %>
-        <a class="audience-option" href="/contact?type=<%=encodeURIComponent(a.type)%>&amp;from=<%=slug%>">
-          <span><strong><%=a.title%></strong><small><%=a.description%></small></span><span class="round-arrow" aria-hidden="true">→</span>
+        <a class="audience-option" href="<%=siteField('audiences.'+a.type.toLowerCase()+'-link')%>">
+          <span><strong><%=siteField('audiences.'+a.type.toLowerCase()+'-title')%></strong><small><%=siteField('audiences.'+a.type.toLowerCase()+'-description')%></small></span><span class="round-arrow" aria-hidden="true">→</span>
         </a>
       <% }) %>
     </div>
-    <a class="sub-link" href="/contact?type=Other&amp;from=<%=slug%>">I have something else in mind →</a>
+    <a class="sub-link" href="<%=siteField('audiences.other-link')%>"><%=siteField('audiences.i-have-something-else-in-mind')%></a>
   </div>
 </section>

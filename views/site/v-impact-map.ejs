@@ -1,45 +1,45 @@
 <%# Impact map (v12): photo + number pins from approved field reports. Hover, focus or tap a pin for that province's results.
     Numbers come only from published reports (provinceResults). The Honiara office pin uses the office team photo. %>
 <% const totalsLabel=['students covered by school-fee payments','water stations installed','people employed (latest business reports)'];
-const provincePhoto={Malaita:'malaita'};
+const provincePhoto={Malaita:siteField('map.province-photo')};
 // Nudge crowded pins apart on the map (Honiara office, Guadalcanal and Central sit close together).
 const nudge={Guadalcanal:[505,372],Central:[468,272]}; %>
 <%# If someone opened one report from a link, show that report next to the map. Otherwise show the intro and map key. -%>
 <section id="report-map" class="v-impact-hero<%=mapReport?' showing-report':''%>" aria-labelledby="impact-title">
   <div class="frame v-impact-grid">
     <div class="v-impact-copy">
-      <p class="v5-eyebrow">Impact map</p>
+      <p class="v5-eyebrow"><%=siteField('map.impact-map')%></p>
       <h1 id="impact-title"><%=title%></h1>
       <% if(mapReport){ %>
         <%- include('../partials/donor-report',{report:mapReport,mediaPath:'/media/'}) %>
-        <% if(!footprint.some(row=>row.name===mapReport.province)){ %><p class="v-impact-hint">This report has no provincial map pin.</p><% } %>
-        <a class="v5-ghost" href="/impact">Explore all reports</a>
+        <% if(!footprint.some(row=>row.name===mapReport.province)){ %><p class="v-impact-hint"><%=siteField('map.this-report-has-no-provincial-map-pin')%></p><% } %>
+        <a class="v5-ghost" href="<%=siteField('map.link-explore-all-reports')%>"><%=siteField('map.explore-all-reports')%></a>
       <% }else{ %><p class="lead"><%=lead%></p>
       <% if(footprint.length){ %>
-        <p class="v-impact-hint">Choose a province on the map or <a href="#province-results">see the list of provincial results</a>.</p>
-        <ul class="v-legend" aria-label="Map key"><li><i class="k-office"></i>Honiara office</li><li><i class="k-reports"></i>Province with published reports</li></ul>
+        <p class="v-impact-hint"><%=siteField('map.choose-a-province-on-the-map-or')%> <a href="<%=siteField('map.link-see-the-list-of-provincial-results')%>"><%=siteField('map.see-the-list-of-provincial-results')%></a>.</p>
+        <ul class="v-legend" aria-label="Map key"><li><i class="k-office"></i><%=siteField('map.honiara-office')%></li><li><i class="k-reports"></i><%=siteField('map.province-with-published-reports')%></li></ul>
       <% }else{ %>
-        <p class="v-impact-hint">Pins appear here as the Honiara office approves field reports from each province.</p>
+        <p class="v-impact-hint"><%=siteField('map.pins-appear-here-as-the-honiara-office')%></p>
       <% } %>
-      <div class="v5-actions" style="justify-content:flex-start"><a class="button donate" href="/contact?type=Donor&amp;from=impact">Donate</a><a class="v5-ghost" href="<%=hasPublishedReports?'#records':'#program-results'%>"><%=hasPublishedReports?'Read field reports':'See program results'%></a></div>
+      <div class="v5-actions" style="justify-content:flex-start"><a class="button donate" href="<%=siteField('map.link-donate')%>"><%=siteField('map.donate')%></a><a class="v5-ghost" href="<%=hasPublishedReports?'#records':'#program-results'%>"><%=hasPublishedReports?siteField('map.read-field-reports'):siteField('map.see-program-results')%></a></div>
       <% } %>
     </div>
     <%# The map image with a pin for the Honiara office and one pin per province that has published reports. -%>
     <div class="v-impact-map">
       <img class="v6-coast" src="/css/atlas-night.svg" width="800" height="560" alt="Map of the Solomon Islands">
-      <a class="v-pin v-pin-office" style="left:<%=418/8%>%;top:<%=318/5.6%>%" href="/about">
-        <img src="/assets/office-team-small.webp" alt="">
-        <span class="v-pin-card" aria-hidden="true"><b>Honiara office</b><span>Guadalcanal · where every field report is checked before it’s published</span><span class="v-pin-more">Meet the team →</span></span>
-        <span class="sr-only">Honiara office, Guadalcanal</span>
+      <a class="v-pin v-pin-office" style="left:<%=418/8%>%;top:<%=318/5.6%>%" href="<%=siteField('map.office-link')%>">
+        <%- include('photo',{key:siteField('map.photo-office-team')}) %>
+        <span class="v-pin-card" aria-hidden="true"><b><%=siteField('map.honiara-office')%></b><span><%=siteField('map.guadalcanal-where-every-field-report-is-checked')%></span><span class="v-pin-more"><%=siteField('map.meet-the-team')%></span></span>
+        <span class="sr-only"><%=siteField('map.honiara-office-guadalcanal')%></span>
       </a>
       <%# footprint has one row per province (from provinceResults in lib/records.js). The x/y numbers become percentages to place each pin. -%>
       <% footprint.forEach(row=>{ const photo=provincePhoto[row.name]; const [px,py]=nudge[row.name]||[row.x,row.y]; %>
         <a class="v-pin <%=mapReport?.province===row.name?'report-pin':''%> <%=photo?'':'v-pin-count'%>" style="left:<%=px/8%>%;top:<%=py/5.6%>%" href="/impact?province=<%=encodeURIComponent(row.name)%>#records" aria-label="<%=row.name%>: <%=row.count%> published <%=row.count===1?'report':'reports'%>">
-          <% if(photo){ %><img src="/assets/<%=photo%>-small.webp" alt=""><% }else{ %><span class="v-pin-num"><%=row.count%></span><% } %>
+          <% if(photo){ %><img src="<%=photoUrl(photo,true)%>" alt=""><% }else{ %><span class="v-pin-num"><%=row.count%></span><% } %>
           <span class="v-pin-card" aria-hidden="true"><b><%=row.name%></b>
             <% row.totals.forEach((v,i)=>{ if(v!==null){ %><span class="v-pin-stat"><strong><%=Number(v).toLocaleString('en-US')%></strong> <%=totalsLabel[i]%></span><% } }) %>
             <span><%=row.count%> published <%=row.count===1?'report':'reports'%> · latest <%=row.latest%></span>
-            <span class="v-pin-more">See the reports →</span></span>
+            <span class="v-pin-more"><%=siteField('map.see-the-reports')%></span></span>
         </a>
       <% }) %>
     </div>

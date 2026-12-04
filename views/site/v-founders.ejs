@@ -3,15 +3,15 @@
 <section class="v-founders" aria-labelledby="founders-title">
   <div class="frame v-founders-grid">
     <div class="v-founders-copy">
-      <p class="v5-eyebrow">Our founders</p>
-      <h2 id="founders-title">Corey and Janis Lindley <em>came to serve, and kept serving.</em></h2>
-      <p>Corey and Janis have spent decades helping families build lives of dignity and self-reliance. After living in the Solomon Islands on an 18-month mission for The Church of Jesus Christ of Latter-day Saints, they founded Solomon Rise &amp; Care with Solomon Islanders, and they continue to fund it.</p>
-      <p>Corey was CFO of Nu Skin and CFO and CEO of doTERRA. Janis founded and supports several charities, including Bridle Up Hope Mapleton. They have 8 children and 31 grandchildren.</p>
-      <p class="v-founders-quote">A local committee makes decisions in consultation with donors and partners.</p>
+      <p class="v5-eyebrow"><%=siteField('founders.our-founders')%></p>
+      <h2 id="founders-title"><%=siteField('founders.corey-and-janis-lindley')%> <em><%=siteField('founders.came-to-serve-and-kept-serving')%></em></h2>
+      <p><%=siteField('founders.corey-and-janis-have-spent-decades-helping')%></p>
+      <p><%=siteField('founders.corey-was-cfo-of-nu-skin-and')%></p>
+      <p class="v-founders-quote"><%=siteField('founders.a-local-committee-makes-decisions-in-consultation')%></p>
     </div>
     <div class="v-founders-arches">
-      <figure class="v-arch-big"><%- include('photo',{key:'founders-tank',size:'(max-width: 760px) 90vw, 36vw'}) %></figure>
-      <figure class="v-arch-small"><img src="/assets/lindley-founders.webp" width="400" height="400" alt="Janis and Corey Lindley overlooking the coast" loading="lazy" decoding="async"></figure>
+      <figure class="v-arch-big"><%- include('photo',{key:siteField('founders.photo-founders-tank'),size:'(max-width: 760px) 90vw, 36vw'}) %></figure>
+      <figure class="v-arch-small"><%- include('photo',{key:siteField('founders.photo-lindley-founders')}) %></figure>
     </div>
   </div>
 </section>

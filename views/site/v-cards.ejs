@@ -1,18 +1,18 @@
 <%# The three program cards (education, water, jobs). Each card shows the live total for that program. -%>
 <section id="programs" class="v5-pillars" aria-labelledby="pillars-title">
   <div class="frame">
-    <h2 id="pillars-title">Three ways <em>your gift works.</em></h2>
-    <p class="v5-cards-hint"><a href="/work">How local teams deliver each program</a></p>
+    <h2 id="pillars-title"><%=siteField('cards.three-ways')%> <em><%=siteField('cards.your-gift-works')%></em></h2>
+    <p class="v5-cards-hint"><a href="<%=siteField('cards.link-how-local-teams-deliver-each-program')%>"><%=siteField('cards.how-local-teams-deliver-each-program')%></a></p>
     <div class="v5-cards">
       <%# Loop through the programs list from lib/site.js and make one card for each. -%>
       <% programs.forEach(p=>{ const result=results[p.slug]; %>
-        <a class="v5-card c-<%=p.slug%>" href="<%=paths[p.slug]%>">
-          <%- include('photo',{key:p.image,size:'(max-width: 760px) 94vw, 40vw'}) %>
-          <span class="v5-card-name"><%=p.name%></span>
-          <span class="v5-card-text"><%=p.summary%></span>
+        <a class="v5-card c-<%=p.slug%>" href="<%=siteField('cards.'+p.slug+'-link')%>">
+          <%- include('photo',{key:siteField('cards.'+p.slug+'-image'),size:'(max-width: 760px) 94vw, 40vw'}) %>
+          <span class="v5-card-name"><%=siteField('cards.'+p.slug+'-name')%></span>
+          <span class="v5-card-text"><%=siteField('cards.'+p.slug+'-summary')%></span>
           <b><%=result.value?.toLocaleString('en-US')??'—'%></b>
           <span class="v5-card-foot"><%=result.label%><br><small><%=result.date?'Through '+result.date:'Awaiting a reported count'%></small></span>
-          <span class="v5-card-go">Explore <%=p.slug==="water"?"water and housing":p.slug==="jobs"?"job creation":"education"%> →</span>
+          <span class="v5-card-go"><%=siteField('cards.'+p.slug+'-cta')%></span>
         </a>
       <% }) %>
     </div>

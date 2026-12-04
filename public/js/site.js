@@ -50,7 +50,8 @@ if(inquiry){
     }
     context.textContent=role.selectedOptions[0].dataset.heading;
     explanation.textContent=role.selectedOptions[0].dataset.lead;
-    inquiry.querySelector('[data-submit]').textContent=(['Donor','Institutional funder'].includes(selected)?'Send gift inquiry':'Send inquiry');
+    const submit=inquiry.querySelector('[data-submit]');
+    submit.textContent=['Donor','Institutional funder'].includes(selected)?submit.dataset.giftLabel:submit.dataset.inquiryLabel;
   }
   const summary=inquiry.querySelector('[data-request-summary]');
   function updateSummary(){
@@ -216,7 +217,7 @@ if(reportList){
     cards.forEach((card,i)=>{card.hidden=!expanded&&i>=limit;});
     toggle.hidden=cards.length<=limit;
     toggle.setAttribute('aria-expanded',String(expanded));
-    toggle.textContent=expanded?'Show fewer reports':'Show more reports ('+(cards.length-limit)+')';
+    toggle.textContent=expanded?toggle.dataset.lessLabel:toggle.dataset.moreLabel+' ('+(cards.length-limit)+')';
   }
   function revealLinkedReport(){
     const target=document.getElementById(location.hash.slice(1));

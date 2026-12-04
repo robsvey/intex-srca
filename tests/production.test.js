@@ -294,6 +294,14 @@ test('ten visits with photos survive replay and publish only with separate revie
   assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:storyForm})).status,409);
   assert.equal((await request('/media/'+photo)).status,404);
   assert.equal((await request('/admin/field/'+record.id,{method:'POST',cookie:admin.cookie,form:{status:'approved',version:record.version,publish:'yes',summary:'Verified public visit'}})).status,303);
+  const readApproved=async()=>(await db.query('SELECT client_uuid,version,note,review_status,public_verified FROM field_entry WHERE field_entry_id=$1',[record.id])).rows[0];
+  const approved=await readApproved();
+  for(const baseVersion of [approved.version,approved.version-1]){
+    const retry=await request('/api/field/sync',{method:'POST',cookie:field.cookie,body:{staffId:field.id,clientId:approved.client_uuid,
+      mutationId:crypto.randomUUID(),baseVersion,kind:'story',day:'2026-12-01',village:'Test village',project:p.project_id,pillar:p.pillar_id,note:'A queued correction',photos:[]}});
+    assert.equal(retry.status,409);
+  }
+  assert.deepEqual(await readApproved(),approved);
   assert.equal((await request('/media/'+photo)).status,404);
   assert.ok((await fieldQueue('public')).includes(decisionForm));
   assert.ok(!(await fieldQueue('pending')).includes(decisionForm));
@@ -306,6 +314,10 @@ test('ten visits with photos survive replay and publish only with separate revie
   assert.equal(publishPhoto.status,303);
   assert.equal(publishPhoto.headers.get('Location'),'/admin/field?entry='+record.id);
   assert.equal((await request('/media/'+photo)).status,200);
+  const chosen='field-photo-'+photo;
+  const photoForm={slug:'about',title:'About the association',body:'Public website introduction',fieldsEditor:'1','field.founders.photo-lindley-founders':chosen,action:'publish'};
+  assert.equal((await request('/admin/content',{method:'POST',cookie:admin.cookie,form:photoForm})).status,303);
+  assert.ok((await (await request('/about')).text()).includes('src="/media/'+photo+'"'));
   const evidenceUrl='/admin/field?entry='+record.id;
   const publicEvidence=await (await request(evidenceUrl,{cookie:viewer.cookie})).text();
   assert.match(publicEvidence,/Public on this report/);
@@ -352,6 +364,8 @@ test('ten visits with photos survive replay and publish only with separate revie
   assert.ok(draftHtml.includes(storyForm.body));
   assert.match(await (await request('/impact?report='+record.id)).text(),/showing-report/);
   assert.equal((await request('/admin/consent/'+photo,{method:'POST',cookie:admin.cookie,form:{action:'withdraw'}})).status,303);
+  assert.ok(!(await (await request('/about')).text()).includes('src="/media/'+photo+'"'));
+  assert.equal((await request('/admin/content/about/preview',{method:'POST',cookie:admin.cookie,form:photoForm})).status,400);
   assert.doesNotMatch(await (await request('/impact')).text(),/Approved story headline/);
   assert.equal((await sign(field.cookie,latest.id)).status,409);
   const withdrawnEvidence=await (await request(evidenceUrl,{cookie:viewer.cookie})).text();
@@ -395,7 +409,8 @@ test('page editor previews structured content privately, preserves revisions, an
   assert.equal((await post('/admin/content',form,viewer.cookie)).status,403);
   assert.equal((await request(path+'/preview',{cookie:field.cookie})).status,403);
   assert.equal((await post(path+'/preview',{...form,photo:'not-a-library-photo'})).status,400);
-  assert.equal((await post(path+'/preview',{...form,link:'https:\/\/example.com'})).status,400);
+  assert.equal((await post(path+'/preview',{...form,link:'https://example.com'})).status,200);
+  assert.equal((await post(path+'/preview',{...form,link:'file:///private'})).status,400);
   assert.equal((await post('/admin/content',form)).status,303);
   const saved=await read(path,admin.cookie);
   assert.match(saved,/Water in the village/);
@@ -663,12 +678,13 @@ test('business drafts stay private, reject stale edits, and can be restored',asy
   const save=(form)=>request(path,{method:'POST',cookie:admin.cookie,form});
   assert.equal((await request(path,{cookie:admin.cookie})).status,200);
   const v=await current();
-  assert.equal((await save({action:'publish',body:'Verified demo profile',version:v})).status,303);
+  assert.equal((await save({action:'publish',body:'Verified demo profile',name:'Reviewed business',province:'Malaita',started:'2025-06-02',version:v})).status,303);
   const published=await current();
-  assert.equal((await save({action:'draft',body:'Private change',version:published})).status,303);
+  assert.equal((await save({action:'draft',body:'Private change',name:'Unpublished business',province:'Western',started:'2025-07-02',version:published})).status,303);
   assert.equal((await save({action:'publish',body:'Concurrent change',version:published})).status,409);
   const page=await (await request('/businesses/'+b.business_id)).text();
-  assert.match(page,/Verified demo profile/);assert.doesNotMatch(page,/Private change/);
+  assert.match(page,/Reviewed business/);assert.match(page,/02\/06\/2025/);assert.match(page,/Malaita/);
+  assert.match(page,/Verified demo profile/);assert.doesNotMatch(page,/Private change|Unpublished business/);
   assert.equal((await save({action:'restore',revision:published,version:await current()})).status,303);
   assert.equal((await save({action:'withdraw',version:await current()})).status,303);
   assert.equal((await request('/businesses/'+b.business_id)).status,404);
@@ -798,15 +814,14 @@ test('public totals count known student and station headcounts and keep missing 
   assert.equal(publicResults([{...fee,people_served:0}]).education.value,0);
 });
 
-test('Ask SR&C returns public source links, works during provider outages, and exports a read-only donor site',async()=>{
-  const {answer}=require('../lib/donor-guide');
-  const fromModel=await answer('Tell me more about them',['history'],async()=> '["history"]');
-  assert.equal(fromModel.source,'bedrock');assert.equal(fromModel.links[0].href,'/about');
-  const unknown=await answer('Private staff records',[],async()=> '["private"]');
-  assert.deepEqual(unknown.topics,[]);
-  const query=await request('/api/ask-srca',{method:'POST',body:{question:'What are the latest results?'}});
-  assert.equal(query.status,200);assert.match((await query.json()).answer,/Students covered/);
-  assert.equal((await request('/api/ask-srca',{method:'POST',body:{question:'x'.repeat(401)}})).status,400);
+test('Ask SR&C downloads one public answer catalog and retires free-text submissions',async()=>{
+  const catalog=await request('/api/ask-srca');
+  assert.equal(catalog.status,200);
+  const guide=await catalog.json();
+  assert.match(guide.results.answer,/Students covered/);
+  assert.equal(guide.history.href,'/about');
+  assert.match(guide.export.href,/public-site.html/);
+  assert.equal((await request('/api/ask-srca',{method:'POST',body:{question:'Synthetic question from an old client'}})).status,410);
   const snapshot=await request('/downloads/public-site.html');
   assert.equal(snapshot.status,200);assert.match(snapshot.headers.get('content-disposition'),/attachment/);
   const html=await snapshot.text();
@@ -943,4 +958,65 @@ test('field report search survives paging, opening a result and changing its que
   assert.deepEqual(ids(reviewed),[report]);
   assert.match(reviewed,/href="\/admin\/field\?queue=pending&amp;q=50%25_&amp;page=2">← Back to search results/);
   assert.deepEqual(ids(await get(list+'&page=2')),[]);
+});
+
+test('every donor page previews, drafts and publishes its built-in sections; shared content reaches secondary pages and the guide',async()=>{
+  const cms=require('../lib/page-content');
+  const keys={home:'home.give-where-it-s',work:'delivery.overview',education:'delivery-education.process',
+    water:'delivery-water.process',jobs:'delivery-jobs.process',impact:'map.impact-map',about:'founders.our-founders',
+    accountability:'glance.at-a-glance',businesses:'businesses.enterprise-profiles',partner:'audiences.donor-title',
+    contact:'form.your-interests',university:'university.open-projects',privacy:'privacy.your-choices',brand:'brand.logo-downloads',
+    shared:'footer.honiara-solomon-islands'};
+  assert.deepEqual(Object.keys(cms.editorPaths).sort(),Object.keys(keys).sort());
+  await db.query('UPDATE business SET published=true WHERE business_id=(SELECT min(business_id) FROM business)');
+  const post=(path,form,cookie=admin.cookie)=>request(path,{method:'POST',cookie,form});
+  const read=async(path,cookie)=>{const response=await request(path,{cookie});assert.equal(response.status,200,path);return response.text();};
+  for(const [slug,key] of Object.entries(keys)){
+    const editor='/admin/content/'+slug,visible=cms.editorPaths[slug],marker='Reviewed public wording for '+slug;
+    const staffPage=await read(editor,admin.cookie);
+    assert.ok(staffPage.includes('name="field.'+key+'"'),slug);
+    const form={slug,title:'Editorial check',body:'Public introduction',fieldsEditor:'1',['field.'+key]:marker};
+    if(slug==='shared')form['field.guideAnswers.history-answer']='Reviewed public history answer';
+    assert.equal((await post(editor+'/preview',{...form,'field.totals.students':'999999'})).status,400);
+    const preview=await post(editor+'/preview',form);
+    assert.equal(preview.status,200,slug);
+    assert.ok((await preview.text()).includes(marker),'preview '+slug);
+    assert.equal((await post('/admin/content',form,viewer.cookie)).status,403);
+    assert.equal((await post('/admin/content',{...form,action:'draft'})).status,303);
+    assert.ok(!(await read(visible)).includes(marker),'draft '+slug);
+    assert.ok((await read(editor+'/preview',admin.cookie)).includes(marker),'saved preview '+slug);
+    assert.equal((await post('/admin/content',{...form,action:'publish'})).status,303);
+    assert.ok((await read(visible)).includes(marker),'publish '+slug);
+  }
+  for(const path of ['/work','/contact','/thanks','/privacy'])assert.ok((await read(path)).includes('Reviewed public wording for shared'),path);
+  const catalog=await (await request('/api/ask-srca')).json();
+  assert.equal(catalog.history.answer,'Reviewed public history answer');
+  assert.equal((await post('/admin/content',{slug:'privacy',title:'Updated from an older form',body:'Introduction only',action:'publish'})).status,303);
+  assert.ok((await read('/privacy')).includes('Reviewed public wording for privacy'));
+});
+
+test('university call details can be edited without losing applications or a concurrent change',async()=>{
+  const {rows:[call]}=await db.query("INSERT INTO university_call(title,body,open) VALUES('Original test call','Original description',true) RETURNING id,xmin::text AS revision");
+  const path='/admin/university/'+call.id+'/content',form={title:'Revised public call',body:'Revised public description',revision:call.revision};
+  assert.equal((await request(path,{method:'POST',form,cookie:viewer.cookie})).status,403);
+  assert.equal((await request(path,{method:'POST',form,cookie:admin.cookie})).status,303);
+  assert.equal((await request(path,{method:'POST',form,cookie:admin.cookie})).status,409);
+  const page=await (await request('/university')).text();
+  assert.match(page,/Revised public call/);assert.match(page,/Revised public description/);
+});
+
+test('an older notebook can correct its own returned legacy visit, while approved visits and current-format records are locked',async()=>{
+  const {rows:[project]}=await db.query('SELECT project_id,pillar_id FROM project ORDER BY project_id LIMIT 1');
+  const body={staffId:field.id,clientId:crypto.randomUUID(),kind:'visit',day:'2026-12-03',village:'Synthetic village',
+    project:project.project_id,pillar:project.pillar_id,note:'Original visit',photos:[]};
+  const sync=(change={})=>request('/api/field/sync',{method:'POST',cookie:field.cookie,body:{...body,mutationId:crypto.randomUUID(),...change}});
+  assert.equal((await sync()).status,200);
+  await db.query("UPDATE field_entry SET review_status='rejected' WHERE client_uuid=$1",[body.clientId]);
+  assert.equal((await sync({baseVersion:1,note:'Corrected visit'})).status,200);
+  for(const [format,status] of [[1,'approved'],[2,'rejected']]){
+    await db.query('UPDATE field_entry SET capture_version=$2,review_status=$3 WHERE client_uuid=$1',[body.clientId,format,status]);
+    assert.equal((await sync({baseVersion:2,note:'Another queued edit'})).status,409);
+    const record=(await db.query('SELECT note,version,review_status FROM field_entry WHERE client_uuid=$1',[body.clientId])).rows[0];
+    assert.deepEqual(record,{note:'Corrected visit',version:2,review_status:status});
+  }
 });

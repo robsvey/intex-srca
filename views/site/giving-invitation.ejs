@@ -1,11 +1,7 @@
 <%# The "please give" box near the bottom of program pages, with text that matches the program. -%>
-<% const image = ({education:'field-officers',water:'family-washing',jobs:'workshop',work:'enterprise-detail'})[slug];
-const invitation = {
-  education:['Help pay a student’s fees','Tell the Honiara team you’d like to give toward the next school term.'],
-  water:['Give to water and home repairs','Tell the team if you’d like your gift to go toward a water station or a home repair.'],
-  jobs:['Support a first job','Tell the team whether you’d like to fund paid work or offer training.']
-}; const [heading,description]=invitation[slug]||['Give where it’s needed most','Our Honiara office will email you about how to give from your country.']; %>
+<% const invite=k=>siteField('invite-'+slug+'.'+k);
+const image=['education','water','jobs','work'].includes(slug)?invite('photo'):null; %>
 <section class="frame giving-invite <%=image?'':'giving-invite-simple'%>"><div>
-  <h2><%=heading%></h2><p><%=description%></p>
-  <a class="button donate" href="<%=give(slug)%>"><%=featured?featured.gift:'Donate'%></a>
+  <h2><%=invite('heading')%></h2><p><%=invite('body')%></p>
+  <a class="button donate" href="<%=invite('link')%>"><%=invite('button')%></a>
 </div><% if(image){ %><figure><%- include('photo',{key:image,size:'(max-width: 700px) 94vw, 46vw'}) %></figure><% } %></section>

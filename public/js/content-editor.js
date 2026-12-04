@@ -14,6 +14,32 @@ if(searchLabel){
 // Everything below runs on the page editor screen: phone/desktop preview, adding sections, and live preview.
 const editor=document.getElementById('page-editor');
 if(editor){
+  const search=document.querySelector('[data-section-search]');
+  const empty=document.querySelector('[data-section-empty]');
+  search.hidden=false;
+  let openBeforeSearch;
+  search.querySelector('input').addEventListener('input',event=>{
+    const term=event.target.value.trim().toLowerCase();
+    const groups=[...editor.querySelectorAll('[data-find-group], [data-block-list] > details')];
+    if(term && !openBeforeSearch)openBeforeSearch=new Set(groups.filter(group=>group.open));
+    for(const group of groups){
+      const heading=group.dataset.findGroup??group.querySelector('summary').textContent;
+      const whole=heading.toLowerCase().includes(term);
+      const labels=[...group.querySelectorAll('label')];
+      let matched=false;
+      for(const label of labels){
+        const control=label.querySelector('input, select, textarea');
+        const value=control?.selectedOptions?.[0]?.text??control?.value??'';
+        const match=whole || (label.firstChild.textContent+' '+value).toLowerCase().includes(term);
+        label.hidden=!match;
+        matched ||= match;
+      }
+      group.hidden=!matched;
+      if(group.tagName==='DETAILS')group.open=term?matched:openBeforeSearch?.has(group)??false;
+    }
+    empty.hidden=!term||groups.some(group=>!group.hidden);
+    if(!term)openBeforeSearch=null;
+  });
   const frame=document.querySelector('.cms-viewport iframe');
   const viewport=frame.parentElement;
   const devices=document.querySelector('[data-device-controls]');
@@ -71,13 +97,14 @@ if(editor){
 
   // Add, move and remove sections, and refresh the preview a moment after staff stop typing.
   const add=editor.querySelector('[data-add-section]');
-  if(add){
+  if(editor.dataset.editable==='true'){
     const list=editor.querySelector('[data-block-list]');
-    const limit=Number(list.dataset.maximum);
+    const limit=Number(list?.dataset.maximum);
     const refresh=document.querySelector('[formtarget="page-preview"]');
     const status=document.querySelector('[data-preview-state]');
     let dirty=false,timer,pending,revision=0;
     function syncControls(){
+      if(!list)return;
       const blocks=[...list.children];
       add.disabled=blocks.length>=limit;
       for(const [index,block] of blocks.entries()){
@@ -113,10 +140,10 @@ if(editor){
       status.textContent=editor.matches(':valid')?'Updating preview…':'Complete the fields to preview.';
       timer=setTimeout(refreshPreview,900);
     }
-    add.hidden=false;
+    if(add)add.hidden=false;
     syncControls();
     // "Add section" copies the hidden template from content-editor.ejs (up to 8 sections).
-    add.addEventListener('click',()=>{
+    add?.addEventListener('click',()=>{
       if(list.children.length>=limit)return;
       const block=document.getElementById('cms-block-template').content.cloneNode(true);
       list.append(block);
@@ -125,7 +152,7 @@ if(editor){
       syncControls();
       changed();
     });
-    list.addEventListener('click',event=>{
+    list?.addEventListener('click',event=>{
       const control=event.target.closest('[data-block]');
       if(!control)return;
       const block=control.closest('.cms-block');

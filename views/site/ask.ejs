@@ -1,23 +1,23 @@
-<%# The "Ask SR&C" chat box on public pages. ask-srca.js sends the question to /api/ask-srca and shows the answer. -%>
+<%# The "Ask SR&C" chat box on public pages. The browser matches questions to the public guide. -%>
 <%# The button stays hidden until the JavaScript loads, so it never shows up broken. -%>
 <button type="button" class="ask-launch" id="ask-launch" aria-haspopup="dialog" aria-controls="ask-dialog" hidden>
-  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 1-8 8H8l-5 3 1.5-6A8 8 0 1 1 20 11Z"/><path d="M8 10h7m-7 4h4"/></svg>Ask SR&amp;C
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 1-8 8H8l-5 3 1.5-6A8 8 0 1 1 20 11Z"/><path d="M8 10h7m-7 4h4"/></svg><%=siteField('chat.ask-sr-c')%>
 </button>
 <%# A dialog element is a built-in popup. aria-live makes screen readers read new answers out loud. -%>
-<dialog id="ask-dialog" class="ask-dialog" aria-labelledby="ask-title">
-  <div class="ask-layout">
-    <header><h2 id="ask-title">Ask SR&amp;C</h2><button type="button" data-close aria-label="Close chat" autofocus>×</button></header>
+<dialog id="ask-dialog" class="ask-dialog" aria-labelledby="ask-title" <% if(locals.sharedPreview){ %>open style="position:static;margin:1rem auto"<% } %>>
+  <div class="ask-layout" data-unmatched="<%=siteField('chat.unknown')%>">
+    <header><h2 id="ask-title"><%=siteField('chat.ask-sr-c')%></h2><button type="button" data-close aria-label="Close chat" autofocus>×</button></header>
     <div class="ask-scroll">
-      <p class="ask-welcome">What would you like to know?</p>
+      <p class="ask-welcome"><%=siteField('chat.what-would-you-like-to-know')%></p>
       <div class="ask-prompts">
-        <button type="button">How did SR&amp;C start?</button><button type="button">What are its values?</button><button type="button">What are the latest results?</button>
+        <button type="button" data-topic="history"><%=siteField('chat.how-did-sr-c-start')%></button><button type="button" data-topic="values"><%=siteField('chat.what-are-its-values')%></button><button type="button" data-topic="results"><%=siteField('chat.what-are-the-latest-results')%></button>
       </div>
       <div data-conversation role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions"></div>
       <div data-chat-status role="status"></div>
     </div>
-    <form class="ask-compose"><label class="sr-only" for="ask-question">Your question</label><input id="ask-question" name="question" maxlength="400" required autocomplete="off" placeholder="Ask a question…">
+    <form class="ask-compose" method="dialog"><label class="sr-only" for="ask-question"><%=siteField('chat.your-question')%></label><input id="ask-question" maxlength="400" required autocomplete="off" spellcheck="false" placeholder="<%=siteField('chat.placeholder')%>">
       <button type="submit" aria-label="Send question"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8-3-8Zm3 8h12"/></svg></button></form>
-    <footer><small>Uses AWS · Omit personal details.</small><a href="/downloads/public-site.html" download>Export site</a></footer>
+    <footer><small><%=siteField('chat.your-question-stays-on-this-device')%></small><a href="/downloads/public-site.html" download><%=siteField('chat.export-site')%></a></footer>
   </div>
 </dialog>
-<script src="/js/ask-srca.js" defer></script>
+<% if(!locals.cmsPreview){ %><script src="/js/ask-srca.js?v=2" defer></script><% } %>

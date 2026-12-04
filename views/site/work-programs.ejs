@@ -1,33 +1,10 @@
 <%# How each program works and what a gift can cover. On the Our Work page it shows all three programs, on a program page just that one. -%>
-<% const delivery={
-  education: {
-    name: 'Education',
-    process: 'Local leaders help identify children who need support. A field officer works with the school to register the student, pays the fee and brings the receipt back to the office.',
-    heading: 'What a gift can cover',
-    detail: 'A fee for a particular school and term, plus uniforms, books or supplies for families without income. Ask for a budget based on the school’s actual fees.',
-    linkText: 'Explore education'
-  },
-  water: {
-    name: 'Water and housing',
-    process: 'Local construction crews build a base, fit a rainwater tank and install washing and sanitation facilities. They also repair vulnerable families’ homes and reinforce them against storms.',
-    heading: 'What a gift can cover',
-    detail: 'Tank and plumbing materials, a toilet and shower, or a home repair. Ask the office for an itemized estimate for the proposed site.',
-    linkText: 'Explore water and housing'
-  },
-  jobs: {
-    name: 'Paid work and small businesses',
-    process: 'After more than 600 microloans, SRCA shifted toward paid jobs first. People can earn household income while learning how to serve customers, manage stock and run a business.',
-    heading: 'How the team measures progress',
-    detail: 'In November 2026, the women’s café team was getting rent quotes and preparing a forecast. The farming pilot planned to sell poultry, livestock and crops locally. Monthly reports track headcount and whether sales cover operating costs.',
-    linkText: 'Explore job creation'
-  }
-};
-const overview=slug==='work'; %>
+<% const overview=slug==='work'; %>
 <section class="frame work-guide <%=overview?'':'work-guide-one'%>" id="<%=overview?'programs':'delivery'%>">
-  <h2><%=overview?'How local teams deliver each program':'How our local team delivers it'%></h2>
-  <% for(const program of programs){ if(!overview&&program.slug!==slug)continue; const info=delivery[program.slug]; %>
-    <article><div><h3><%=overview?info.name:'How it works'%></h3><p><%=info.process%></p></div>
-      <div><h3><%=info.heading%></h3><p><%=info.detail%></p>
-      <% if(overview){ %><a class="text-cta" href="<%=paths[program.slug]%>"><%=info.linkText%></a><% } %></div></article>
+  <h2><%=overview?siteField('delivery.overview'):siteField('delivery.program')%></h2>
+  <% for(const program of programs){ if(!overview&&program.slug!==slug)continue; const info=k=>siteField('delivery-'+program.slug+'.'+k); %>
+    <article><div><h3><%=overview?info('name'):siteField('delivery.how')%></h3><p><%=info('process')%></p></div>
+      <div><h3><%=info('heading')%></h3><p><%=info('detail')%></p>
+      <% if(overview){ %><a class="text-cta" href="<%=info('url')%>"><%=info('linkText')%></a><% } %></div></article>
   <% } %>
 </section>

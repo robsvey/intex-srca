@@ -19,6 +19,8 @@ const production=process.env.NODE_ENV==='production';
 // The session secret is used to sign the session cookie so nobody can make a fake one. The app won't start without it.
 if (!process.env.SESSION_SECRET || (production && process.env.SESSION_SECRET.length<32)) throw Error('Set SESSION_SECRET to a strong secret before starting.');
 const app=express();
+app.locals.siteField=require('./lib/site-fields').reader();
+app.locals.photoUrl=require('./lib/site-photos').photoUrl;
 // Hides the "X-Powered-By: Express" header so we don't advertise what we're running.
 app.disable('x-powered-by');
 // On AWS every request goes through the Elastic Beanstalk load balancer first. This tells Express to trust it,
@@ -52,6 +54,8 @@ app.use('/assets',express.static(path.join(__dirname,'prototype/assets'),{maxAge
 // Headers the field app's service worker file needs (field app, not part of the website).
 app.use('/field/sw.js',(_req,res,next)=>{res.set({'Service-Worker-Allowed':'/field','Cache-Control':'private, no-cache'});next();});
 app.use(express.static(path.join(__dirname,'public'),{index:false,redirect:false}));
+// Retired guide clients must reload. Respond before body parsing and session handling.
+app.post('/api/ask-srca',(_req,res)=>res.status(410).set('Cache-Control','no-store').json({error:'Reload the page to use the updated guide.'}));
 // These read form posts and JSON bodies into req.body so our routes can use them for creates and updates.
 // The page editor gets a bigger size limit because whole pages of text get submitted at once.
 app.use('/admin/content',express.urlencoded({extended:false,limit:'384kb'}));
@@ -68,6 +72,12 @@ app.use(session({name:'srca.sid',store:new PgSession({pool:db,tableName:'session
 app.use(auth.loadUser);
 // Our routers, in order: login, CRM contacts and organizations, profile editor, Ask SR&C guide,
 // public donor site, field app, and the staff admin workspace.
+app.use(['/thanks','/businesses/:id','/confirm-contact/:token','/preferences/:id/:token','/milestone/:token'],
+  require('./lib/common').wrap(async(req,res,next)=>{
+    const slug=req.baseUrl.startsWith('/businesses/')?'businesses':req.baseUrl.startsWith('/milestone/')?null:'contact';
+    res.locals.siteField=await require('./lib/site-fields').publishedReader(slug);
+    next();
+  }));
 app.use(auth.router);
 app.use(require('./lib/directory').router);
 app.use(require('./lib/relationships').router);

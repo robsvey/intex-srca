@@ -1,0 +1,16 @@
+<% for(const group of cms.siteFields.forPage(slug)){ %>
+  <details class="record cms-block" data-find-group="<%=group.label%>">
+    <summary><strong><%=group.label%></strong></summary>
+    <div class="record-body stack">
+      <% for(const field of group.fields){ const saved=copy.fields[field.key],value=field.kind==='photo'&&!Object.hasOwn(photos,saved)?field.value:saved??field.value; %>
+        <label><%=field.label%>
+        <% if(field.kind==='photo'||field.kind==='choice'){ %><select name="field.<%=field.key%>">
+          <% for(const [key,description] of Object.entries(field.choices||photos)){ %><option value="<%=key%>" <%=value===key?'selected':''%>><%=description%></option><% } %>
+        </select><% }else if(!field.kind && field.value.length>80){ %>
+          <textarea name="field.<%=field.key%>" rows="3" required maxlength="3000"><%=value%></textarea>
+        <% }else{ %><input name="field.<%=field.key%>" required maxlength="<%=field.kind==='link'?1000:3000%>" value="<%=value%>"><% } %>
+        </label>
+      <% } %>
+    </div>
+  </details>
+<% } %>
