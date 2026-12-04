@@ -11,7 +11,10 @@
   operations:'Manage team access, check services and prepare donor updates.'
 }; %>
 <header class="page-title"><div><h1><%=title%></h1><p><%=descriptions[section]%></p></div>
-<% if(section==='operations'&&user.role==='admin'){ %><a class="button" href="#team-access"><%- include('icon',{name:'people'}) %> Add teammate</a><% } %>
+<% if(section==='operations'){ %><div class="page-actions">
+  <a class="text-link" href="#audit-activity">Audit activity</a>
+  <% if(user.role==='admin'){ %><a class="button" href="#team-access"><%- include('icon',{name:'people'}) %> Add teammate</a><% } %>
+</div><% } %>
 </header>
 <%# Viewers get read-only pages: edit is false for them, so the sections hide the save buttons. -%>
 <%- include('sections/'+section,{edit:user.role!=='viewer'}) %>

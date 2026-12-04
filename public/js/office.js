@@ -2,7 +2,7 @@
 // Opens and closes the sidebar menu on phones.
 const menu = document.querySelector('.rail-toggle');
 const rail = document.querySelector('.office-rail');
-const small = window.matchMedia('(max-width: 800px)');
+const small = window.matchMedia('(max-width: 960px)');
 function setMenu(open) {
   menu.setAttribute('aria-expanded',String(open));
   rail.classList.toggle('menu-open',open);
