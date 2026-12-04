@@ -8,7 +8,9 @@
       <% if(day!==previousDay){ %><h3 class="stream-date"><%=day%></h3><% previousDay=day; } %>
       <div class="stream-event">
         <span class="avatar" aria-hidden="true"><%=l.first_name.slice(0,1)%></span>
-        <div><strong><%=office.activityTitle(l)%></strong><small><%=l.first_name%></small></div>
+        <div><strong><%=office.activityTitle(l)%></strong>
+          <% const record=office.activityLink(l,user.role); if(record){ %><a class="text-link" href="<%=record.href%>"><%=record.label%></a><% } %>
+          <small><%=l.first_name%> <%=l.last_name%></small></div>
         <time datetime="<%=l.created_at.toISOString()%>" aria-label="<%=day%> at <%=office.time.format(l.created_at)%> Honiara time"><%=office.time.format(l.created_at)%></time>
       </div>
     </li>

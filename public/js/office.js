@@ -16,16 +16,16 @@ if (menu) {
   });
 }
 // If a link points to a collapsed section, open it automatically.
-function revealAnchor() {
-  const target = document.getElementById(location.hash.slice(1));
-  if (target instanceof HTMLDetailsElement) target.open=true;
+function revealTarget(hash) {
+  const target=document.getElementById(hash.slice(1));
+  if(!target)return;
+  for(let details=target.closest('details'); details; details=details.parentElement?.closest('details')){
+    details.open=true;
+  }
 }
-window.addEventListener('hashchange',revealAnchor);
-document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('click',()=>{
-  const target=document.getElementById(link.hash.slice(1));
-  if(target instanceof HTMLDetailsElement) target.open=true;
-}));
-revealAnchor();
+window.addEventListener('hashchange',()=>revealTarget(location.hash));
+document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('click',()=>revealTarget(link.hash)));
+revealTarget(location.hash);
 // Print button for the donor update worksheet.
 document.querySelector('[data-print]')?.addEventListener('click',()=>window.print());
 const intro=document.querySelector('[data-print-source]');

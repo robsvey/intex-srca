@@ -10,14 +10,47 @@
 <% if(!entry&&conflicts.length){ %><%- include('../conflict-comparison') %><% } %>
 <section class="surface" <%-!conflicts.length?'id="conflicts"':''%>><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'field'}) %></span><h2><%=entry?'Field report #'+entry:project?'Project history':'Field reports'%></h2>
 <% if(user.role==='admin'){ %><a class="text-link push" href="/admin/export/field">Export approved CSV ↓</a><% } %></div>
-<%- include('../tabs',{label:'Filter field reports',queue:entry?'single':queue,base:'/admin/field',items:[['All reports',''],['Pending','pending'],['Approved','approved'],['Needs details','missing'],['Filed','filed'],['Returned','rejected'],['Public','public'],['Earlier copies','archive']]}) %>
-<% if(!rows.length){ %><div class="empty"><strong><%=queue?'No '+queue+' reports':'No field reports yet'%></strong><p><%=queue?'Choose All reports to see the full queue.':'Visits appear here after a field officer syncs the notebook.'%></p></div><% } %>
+<% if(!entry){ %><form class="query-tools" action="/admin/field" role="search">
+  <% if(queue){ %><input type="hidden" name="queue" value="<%=queue%>"><% } %>
+  <% if(project){ %><input type="hidden" name="project" value="<%=project%>"><% } %>
+  <div class="query-line"><label class="search-field">Find a field report<span><%- include('../icon',{name:'search'}) %>
+    <input type="search" name="q" maxlength="100" value="<%=q%>" placeholder="School or village" aria-describedby="report-search-help">
+  </span></label><button>Search</button></div>
+  <small id="report-search-help">You can also enter a visit date (YYYY-MM-DD) or report number (#123).</small>
+  <% if(q){ %><a class="text-link" href="<%=office.listUrl('/admin/field',{queue,project})%>">Clear search</a><% } %>
+</form>
+<%- include('../tabs',{label:'Filter field reports',queue,tabFilters:{q,project},base:'/admin/field',items:[['All reports',''],['Pending','pending'],['Approved','approved'],['Needs details','missing'],['Filed','filed'],['Returned','rejected'],['Public','public'],['Earlier copies','archive']]}) %>
+<% }else{
+  const record=rows[0];
+  const hasListContext=Boolean(q||project||filters.from||queue||page>1);
+  let backQueue='pending', backLabel='pending reports';
+  if(record?.superseded){ backQueue='archive'; backLabel='earlier copies'; }
+  else if(record?.review_status==='rejected'){ backQueue='rejected'; backLabel='returned reports'; }
+  else if(record?.missing_details.length){ backQueue='missing'; backLabel='reports needing details'; }
+  else if(record?.filed){ backQueue='filed'; backLabel='filed reports'; }
+  else if(record?.review_status==='approved'){ backQueue='approved'; backLabel='approved reports'; }
+%><p class="record-return"><a class="text-link" href="<%=office.listUrl('/admin/field',{queue:hasListContext?queue:backQueue,project,q,page})%>">← Back to <%=q?'search results':project?'project history':filters.from?'all reports':queue||page>1?'report list':backLabel%></a></p><% } %>
+<% if(!rows.length){ %><div class="empty"><strong><%=entry?'Report unavailable':q?'No reports match “'+q+'”':queue?'No '+queue+' reports':'No field reports yet'%></strong><p><%=entry?'Return to the report list.':q?'Try a different school, village, date or report number.':queue?'Choose All reports to see the full queue.':'Visits appear here after a field officer syncs the notebook.'%></p></div><% } %>
 <%# One expandable row per field report with its details and evidence photos. -%>
-<% rows.forEach(r=>{ %><details class="record" id="report-<%=r.field_entry_id%>" <%=entry===r.field_entry_id?'open':''%>><summary><span><strong><%=r.target%></strong><small><%=office.pretty(r.entry_type)%> · <%=office.day.format(r.entry_date)%></small></span><span class="row-badges"><% if(r.stale){ %><%- include('../pill',{label:'Overdue'}) %><% } %><%- include('../pill',{label:r.superseded?'Alternate copy':r.review_status==='rejected'?'Returned':r.missing_details.length?'Needs details':r.filed?'Filed':r.review_status}) %><% if(r.review_status==='rejected' && r.missing_details.length && !r.superseded){ %><%- include('../pill',{label:'Needs details'}) %><% } %></span></summary><div class="record-body"><p><strong><%=r.officer%></strong> · <%=r.village||(r.latitude!=null?'GPS recorded':'Location missing')%></p><% if(r.project_id&&!project){ %><a href="/admin/field?project=<%=r.project_id%>">Project history →</a><% } %><p class="prose"><%=r.note%></p>
+<% const listContext={...filters,from:filters.from || (!entry && !q && !queue && !project && page===1?'all':'')};
+rows.forEach(r=>{ %><details class="record field-report" id="report-<%=r.field_entry_id%>" <%=entry===r.field_entry_id?'open':''%>><summary><span><strong><%=r.target%></strong><small><%=office.pretty(r.entry_type)%> · <%=office.day.format(r.entry_date)%> · #<%=r.field_entry_id%></small></span><span class="row-badges"><% if(r.stale){ %><%- include('../pill',{label:'Overdue'}) %><% } %><%- include('../pill',{label:r.superseded?'Alternate copy':r.review_status==='rejected'?'Returned':r.missing_details.length?'Needs details':r.filed?'Filed':r.review_status}) %><% if(r.review_status==='rejected' && r.missing_details.length && !r.superseded){ %><%- include('../pill',{label:'Needs details'}) %><% } %><%- include('../pill',{label:r.report_public?'Public':'Private'}) %></span></summary><div class="record-body"><% if(!entry){ %><a class="text-link" href="<%=office.listUrl('/admin/field',{entry:r.field_entry_id,...listContext})%>">Open report #<%=r.field_entry_id%></a><% } %><p><strong><%=r.officer%></strong> · <%=r.village||(r.latitude!=null?'GPS recorded':'Location missing')%></p><% if(r.project_id&&!project){ %><a href="/admin/field?project=<%=r.project_id%>">Project history →</a><% } %><p class="prose"><%=r.note%></p>
 <% if(r.missing_details.length){ %><p><strong>Needs details</strong> · <%=r.missing_details.join(', ')%></p><% } %>
 <dl class="facts"><% [['School',r.school_name],['Family (private)',r.family_name],['Purchase details (private)',r.purchase_note],['Station',r.station],['Reported business',r.business_hint],['Payment type',r.fee_class],['Amount (SBD)',r.payment_sbd],[r.entry_type==='school_payment'?'Students covered':'People served',r.people_served],['Employees',r.employees],['Hours',r.hours_worked],['Revenue (SBD)',r.monthly_revenue],['Operating cost (SBD)',r.operating_cost]].filter(([,val])=>val!=null).forEach(([label,val])=>{ %><div><dt><%=label%></dt><dd><%=val??'—'%></dd></div><% }) %></dl>
-<% if(r.photos.length){ %><div class="actions"><% r.photos.forEach((p,i)=>{ %><a href="/admin/media/<%=p%>">View evidence photo <%=i+1%> ↗</a><% }) %></div><% } %>
-<% if(r.review_status==='approved' && r.public_verified && !r.superseded && !r.missing_details.length){ %>
+<% if(r.photos.length){ %><section class="review-evidence"><h3>Visit evidence</h3><ul>
+<% r.photos.forEach(photo=>{
+  const receipt=photo.kind==='paper';
+  const label=receipt?'Private paper receipt':photo.kind==='public'?'Photo for public use':'Internal photo';
+  const cleared=r.donor.photos.includes(photo.id);
+  const visibility=photo.withdrawn?'Withdrawn '+office.day.format(new Date(photo.withdrawn))
+    :photo.kind!=='public'?'Staff only':r.report_public && cleared?'Public on this report'
+    :cleared?'Permission verified · report private':'Private · awaiting permission review';
+%><li id="evidence-<%=r.field_entry_id%>-<%=photo.id%>"><strong><%=label%></strong>
+  <span><%=visibility%></span>
+  <% if(photo.caption){ %><small><%=photo.caption%></small><% } %>
+  <% if(photo.source!==r.field_entry_id){ %><small>Carried over from report #<%=photo.source%></small><% } %>
+  <% if(!photo.withdrawn){ %><a href="/admin/media/<%=photo.id%>" target="_blank" rel="noopener">Open <%=receipt?'receipt':'photo'%> #<%=photo.id%> in new tab</a><% } %>
+</li><% }) %></ul></section><% } %>
+<% if(r.report_public){ %>
 <p><a class="text-link" href="/impact?report=<%=r.field_entry_id%>#report-map">Open published report on map</a></p>
 <% } %>
 <%# The review form: approve or reject, a note for the officer, and the public summary donors will see. -%>
@@ -26,8 +59,9 @@
   const value=(name,savedValue)=>issue ? (issue.draft[name] ?? '') : (savedValue ?? '');
   const errorAttributes=name=>issue?.field===name ? 'aria-invalid="true" aria-describedby="review-error" autofocus' : '';
 %><form class="review-form donor-review" action="/admin/field/<%=r.field_entry_id%>" method="post"><div class="donor-review-fields">
+<% Object.entries(listContext).filter(([key,val])=>val && !(key==='page' && val===1)).forEach(([key,val])=>{ %><input type="hidden" name="<%=key%>" value="<%=val%>"><% }) %>
 <% if(issue){ %><p class="form-error" id="review-error" role="alert"><%=issue.message%>
-<% if(issue.field==='version'){ %><a href="<%=r.superseded?'/admin/field':'/admin/field?entry='+r.field_entry_id%>" target="_blank" rel="noopener"><%=r.superseded?'Open field review in a new tab':'Open current report in a new tab'%></a><% } %></p><% } %>
+<% if(issue.field==='version'){ %><a href="<%=r.superseded?office.listUrl('/admin/field',filters):office.listUrl('/admin/field',{entry:r.field_entry_id,...filters})%>" target="_blank" rel="noopener"><%=r.superseded?'Open field review in a new tab':'Open current report in a new tab'%></a><% } %></p><% } %>
 <input type="hidden" name="version" value="<%=value('version',r.version)%>"><% if(r.capture_version===2&&r.entry_type==='school_payment'){ %><div class="pair"><label>Purchase type<select name="feeClass" <%-errorAttributes('feeClass')%>><option value="">Choose after checking receipt</option><% ['School fee','Uniform','Books','Supplies','Other'].forEach(label=>{ %><option <%=value('feeClass',r.fee_class)===label?'selected':''%>><%=label%></option><% }) %></select></label>
 <label>Verified amount (SBD)<input type="number" step=".01" min=".01" name="amount" <%-errorAttributes('amount')%> value="<%=value('amount',r.payment_sbd)%>"></label></div><label>Payment reference (unique at this school)<input maxlength="120" name="reference" <%-errorAttributes('reference')%> value="<%=value('reference',r.payment_reference)%>"></label><% } %>
 <% if(r.business_hint&&!r.business_id){ %><label>Match business<select name="business" <%-errorAttributes('business')%>><option value="">Choose business</option><% businessList.forEach(b=>{ %><option value="<%=b.business_id%>" <%=String(b.business_id)===value('business','')?'selected':''%> data-province="<%=b.province%>"><%=b.business_name%></option><% }) %></select></label><% } %>
@@ -38,14 +72,5 @@
   <%- include('../../partials/donor-report',{report:r.donor,mediaPath:'/admin/media/'}) %>
 </aside>
 <div class="actions"><button name="status" value="approved" <%=issue?.field==='version'?'disabled':''%>>Approve report</button><button name="status" value="rejected" class="secondary" formnovalidate <%=issue?.field==='version'?'disabled':''%>>Return for changes</button></div></form><% } %></div></details><% }) %>
-<% if(entry){
-  const record=rows[0];
-  let backQueue='pending', backLabel='pending reports';
-  if(record?.superseded){ backQueue='archive'; backLabel='earlier copies'; }
-  else if(record?.review_status==='rejected'){ backQueue='rejected'; backLabel='returned reports'; }
-  else if(record?.missing_details.length){ backQueue='missing'; backLabel='reports needing details'; }
-  else if(record?.filed){ backQueue='filed'; backLabel='filed reports'; }
-  else if(record?.review_status==='approved'){ backQueue='approved'; backLabel='approved reports'; }
-%><p class="record-return"><a class="text-link" href="/admin/field?queue=<%=backQueue%>">← Back to <%=backLabel%></a></p><% } %>
-<%- include('../pagination',{label:'Field report pages',base:'/admin/field',filters:{queue,entry,project}}) %>
+<% if(!entry){ %><%- include('../pagination',{label:'Field report pages',base:'/admin/field',filters:{queue,project,q}}) %><% } %>
 </section>

@@ -4,8 +4,8 @@
 ]; const icon=name=>'<svg class="glyph" aria-hidden="true" focusable="false"><use href="#i-'+name+'"></use></svg>'; %>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#163f35"><title>Field notebook | Solomon Rise &amp; Care</title>
-<link rel="icon" href="/assets/srca-logo-icon-color.svg"><link rel="manifest" href="/field/manifest.webmanifest"><link rel="stylesheet" href="/css/field.css?v=8">
-<script type="module" src="/js/field-notebook.js?v=12"></script><script src="/js/session.js" defer></script><link rel="stylesheet" href="/css/controls.css"></head><body<% if(isPractice){ %> data-practice<% } %>>
+<link rel="icon" href="/assets/srca-logo-icon-color.svg"><link rel="manifest" href="/field/manifest.webmanifest"><link rel="stylesheet" href="/css/field.css?v=9">
+<script type="module" src="/js/field-notebook.js?v=13"></script><script src="/js/session.js" defer></script><link rel="stylesheet" href="/css/controls.css"></head><body<% if(isPractice){ %> data-practice<% } %>>
 <%- include('field-icons') %><a class="skip" href="#main" data-pijin="Go long buk">Skip to content</a>
 <header class="field-bar"><div class="bar-inner">
   <img src="/assets/srca-logo-full-white.svg" width="133" height="43" alt="Solomon Rise &amp; Care">
@@ -15,13 +15,13 @@
     <% if(user&&user.role!=='field'){ %><a href="/admin" data-pijin="Ofis">Staff workspace</a><% } %>
     <% if(isPractice){ %><a href="/field" data-pijin="Buk blong filwok">Staff notebook</a><% }else{ %><a href="/field/practice" data-pijin="Traem buk">Practice notebook</a><% } %>
     <a href="/" data-pijin="Websaet">Public website</a>
-    <% if(!isPractice){ %><a id="field-permissions" <%=user?'':'hidden'%> href="/field/story-permissions">Story permissions</a><% } %><% if(!isPractice){ %><form action="/logout" method="post" data-logout><button data-pijin="Livaot">Sign out</button></form><% } %>
+    <% if(!isPractice){ %><a id="field-permissions" hidden href="/field/story-permissions" data-pijin="Pamis fo serem stori">Story permissions</a><span id="permissions-offline" hidden data-pijin="Konek long ofis fo lukim pamis fo serem stori.">Connect to the office for story permissions.</span><% } %><% if(!isPractice){ %><form action="/logout" method="post" data-logout><button data-pijin="Livaot">Sign out</button></form><% } %>
   </div></details></div>
 </div></header>
 <main id="main" tabindex="-1">
   <div class="notebook-title"><h1 data-pijin="Buk blong filwok">Field notebook</h1>
     <span id="network" class="signal" role="status"><%-icon('online')%><span>…</span></span></div>
-  <% if(isPractice){ %><aside class="practice-strip" aria-label="Practice"><div><strong data-pijin="Praktis">Practice</strong><span data-pijin="Iusim giaman ditels. Olketa visit stap long disfala tab nomoa.">Use made-up details. Visits stay in this tab.</span></div><button id="practice-network" class="outline" type="button"></button></aside><% } %>
+  <% if(isPractice){ %><aside class="practice-strip" aria-label="Practice"><div><strong data-pijin="Praktis">Practice</strong><span data-pijin="Iusim giaman ditels. Ofis no kasem olketa. Sapos iu rilod o klosem disfala tab, olketa praktis visit lus.">Use made-up details. Nothing goes to the office. Refreshing or closing this tab clears practice visits.</span><button type="button" class="outline" id="practice-receipt" disabled data-pijin="Traem risit wea ofis i sendem bak">Rehearse a returned receipt</button></div><button id="practice-network" class="outline" type="button"></button></aside><% } %>
   <nav class="view-tabs" aria-label="Notebook">
     <% [['home','plus','New visit','Niu visit'],['queue','phone','On phone','Long fon'],['history','sent','Sent','Send finis']].forEach(([view,g,en,pi])=>{ %>
       <button type="button" data-view="<%=view%>" <%-view==='home'?'aria-current="page"':''%>><%-icon(g)%><span data-pijin="<%=pi%>"><%=en%></span><span class="qcount" data-badge hidden></span></button>
@@ -29,6 +29,7 @@
   </nav>
   <noscript><p>Turn on JavaScript to use the offline notebook.</p></noscript>
   <p id="connection" role="status" aria-live="polite"></p>
+  <% if(isPractice){ %><button type="button" class="outline" id="practice-review" hidden data-pijin="Lukim ansa blong praktis ofis">View practice review</button><% } %>
   <button type="button" class="outline" id="reauth" hidden data-pijin="Saen in moa">Sign in again</button>
   <section id="draft-section" hidden><h2 data-pijin="Olketa visit wea no finis yet">Unfinished visits</h2><ul id="draft-list" class="visit-list"></ul></section>
   <section id="home" class="home">
@@ -64,7 +65,9 @@
       <div class="photo-tools"><label class="photo-action"><%-icon('camera')%><span data-pijin="Tekem foto">Take photo</span><input name="camera" type="file" accept="image/*" capture="environment"></label>
       <label class="photo-action"><%-icon('gallery')%><span data-pijin="Susim foto">Choose photo</span><input name="images" type="file" accept="image/*"></label></div>
       <label id="extra-photo" class="photo-action" hidden><%-icon('gallery')%><span data-pijin="Adem foto blong visit">Add a separate visit photo</span><input name="portrait" type="file" accept="image/*"></label>
+      <% if(isPractice){ %><button type="button" class="outline" id="sample-receipt" hidden data-pijin="Iusim risit blong praktis">Use sample receipt</button><% } %>
       <ul id="previews" class="previews"></ul><small id="existing-evidence"></small>
+      <p id="photo-removal" role="status"></p><ul id="photo-recovery" hidden></ul>
     </div>
     <div id="school-fields"><label><span data-pijin="Nem blong skul">School name</span>
       <span class="school-complete"><span id="school-ghost" aria-hidden="true"></span><input name="school" maxlength="150" autocomplete="off" aria-autocomplete="inline" aria-describedby="school-match"></span></label>
@@ -87,9 +90,9 @@
     <p id="missing-preview" class="hint" role="status" hidden></p>
     <p id="entry-error" role="alert" class="error"></p>
     <div class="actions"><button type="button" class="quiet" id="prev" data-pijin="Gobak">Back</button>
-      <button type="submit" class="primary"><%-icon('check')%><span data-pijin="Sevem long fon">Save on phone</span></button></div>
+      <button type="submit" class="primary"><%-icon('check')%><% if(isPractice){ %><span data-pijin="Sevem praktis visit">Save practice visit</span><% }else{ %><span data-pijin="Sevem long fon">Save on phone</span><% } %></button></div>
   </form>
-  <section id="queue" class="sheet" hidden><div class="list-head"><h2 tabindex="-1" data-pijin="Long fon">On phone</h2><button type="button" class="outline" id="sync"><%-icon('sync')%><span data-pijin="Sendem nao">Sync now</span></button></div>
+  <section id="queue" class="sheet" hidden><div class="list-head"><h2 tabindex="-1" data-pijin="Long fon">On phone</h2><button type="button" class="outline" id="sync"><%-icon('sync')%><% if(isPractice){ %><span data-pijin="Traem sendem">Simulate sync</span><% }else{ %><span data-pijin="Sendem nao">Sync now</span><% } %></button></div>
     <p id="queue-status" role="status"></p><ul id="local-list" class="visit-list"></ul></section>
   <section id="sent" class="sheet" hidden><h2 tabindex="-1" data-pijin="Send finis">Sent visits</h2><p id="history-status" role="status"></p><ul id="history" class="visit-list"></ul></section>
 </main>

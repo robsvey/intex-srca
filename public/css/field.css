@@ -828,3 +828,10 @@ dialog::backdrop {
 #viewer-frame.zoomed { display: block; }
 #viewer-frame.zoomed #viewer-image { width: max(175%, var(--photo-width)); max-width: none; max-height: none; }
 #local-list .previews li { border: 0; padding: 0; }
+
+#photo-removal:not(:empty) { margin: .7rem 0 .35rem; }
+#photo-recovery { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+#photo-recovery button:disabled { color: var(--muted); background: var(--paper); cursor: default; }
+#sample-receipt, #practice-review { margin-block: .5rem; }
+.practice-strip #practice-receipt { display: block; margin-top: .6rem; }
+body[data-practice] .notebook-title { flex-wrap: wrap; }

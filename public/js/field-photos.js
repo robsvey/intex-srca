@@ -31,6 +31,7 @@ export function photoControls(form, t, translate, icon, error, changed) {
     signed = false,
     busy = false,
     generation = 0;
+  let removed = [], photoOrder = [], restored = null;
   const viewer = find('#photo-viewer'), frame = find('#viewer-frame'), viewerImage = find('#viewer-image');
   const zoomButton = find('#viewer-zoom');
   function zoom(on) {
@@ -176,18 +177,70 @@ export function photoControls(form, t, translate, icon, error, changed) {
     dialog.close();
     change();
   };
-  find('#remove-photo').onclick = () => {
-    photos = photos.filter((p) => p !== item);
-    dialog.close();
+  function addPhoto(kind, data) {
+    const photo = { id: crypto.randomUUID(), data, kind };
+    restored = null;
+    photos.push(photo);
+    photoOrder.push(photo.id);
     change();
+    return photo;
+  }
+  function photoName(photo, number) {
+    const label = photo.kind === 'paper' ? t('Receipt', 'Risit') : t('Photo', 'Foto');
+    return label + ' ' + number;
+  }
+  function removePhoto(photo) {
+    if (!photos.includes(photo)) return;
+    const number = photoOrder.indexOf(photo.id) + 1;
+    photos = photos.filter(current => current !== photo);
+    removed.push({ photo, number });
+    restored = null;
+    change();
+    find('#photo-recovery').lastElementChild?.querySelector('button')?.focus();
+  }
+  function renderRecovery() {
+    const list = find('#photo-recovery');
+    list.hidden = !removed.length;
+    const full = photos.length >= 3;
+    const confirmation = restored ? photoName(restored.photo, restored.number) + t(' restored.', ' i kambak.') : '';
+    const instructions = !removed.length ? '' : full
+      ? t('Remove a photo to make room before restoring one.', 'Tekemaot wanfala foto fo mekem spes fo putim nara foto bak.')
+      : t('Removed from this visit. You can restore these photos before leaving.', 'Iu tekemaot olketa foto. Iu save putim bak bifoa iu lusim disfala visit.');
+    find('#photo-removal').textContent = [confirmation, instructions].filter(Boolean).join(' ');
+    list.replaceChildren(...removed.map(({ photo, number }) => {
+      const row = document.createElement('li'), button = document.createElement('button');
+      const name = photoName(photo, number);
+      button.type = 'button';
+      button.className = 'outline';
+      button.textContent = t('Undo removal of ', 'Putim bak ') + name.toLowerCase();
+      button.disabled = full;
+      const visit = generation;
+      button.onclick = () => {
+        if (generation !== visit || photos.length >= 3 || !removed.some(entry => entry.photo === photo)) return;
+        removed = removed.filter(entry => entry.photo !== photo);
+        restored = { photo, number };
+        photos.push(photo);
+        photos.sort((a, b) => photoOrder.indexOf(a.id) - photoOrder.indexOf(b.id));
+        change();
+        find('#previews').children[photos.indexOf(photo)]?.querySelector('button')?.focus();
+      };
+      row.append(button);
+      return row;
+    }));
+  }
+  find('#remove-photo').onclick = () => {
+    dialog.close();
+    removePhoto(item);
   };
   function render() {
+    renderRecovery();
     find('#extra-photo').hidden =
       form.elements.kind.value !== 'school_payment' || !photos.some((p) => p.kind === 'paper');
     find('#previews').replaceChildren(
-      ...photos.map((photo, index) => {
+      ...photos.map((photo) => {
+        const number = photoOrder.indexOf(photo.id) + 1;
         const row = document.createElement('li');
-        row.append(preview(photo, index + 1));
+        row.append(preview(photo, number));
         if (photo.kind !== 'paper') {
           const edit = document.createElement('button');
           edit.type = 'button';
@@ -201,12 +254,9 @@ export function photoControls(form, t, translate, icon, error, changed) {
         }
         const remove = document.createElement('button');
         remove.type = 'button';
-        remove.setAttribute('aria-label', t('Remove photo', 'Tekemaot foto'));
+        remove.setAttribute('aria-label', t('Remove ', 'Tekemaot ') + photoName(photo, number).toLowerCase());
         remove.append(icon('close'));
-        remove.onclick = () => {
-          photos = photos.filter((p) => p !== photo);
-          change();
-        };
+        remove.onclick = () => removePhoto(photo);
         row.append(remove);
         return row;
       })
@@ -227,9 +277,7 @@ export function photoControls(form, t, translate, icon, error, changed) {
         const data = await compress(file);
         if (current !== generation) return;
         const receipt = form.elements.kind.value === 'school_payment' && input !== form.elements.portrait;
-        const photo = { id: crypto.randomUUID(), data, kind: receipt ? 'paper' : 'internal' };
-        photos.push(photo);
-        change();
+        const photo = addPhoto(receipt ? 'paper' : 'internal', data);
         if (!receipt) permission(photo);
       } catch {
         error(t('Could not open that photo.', 'Disfala foto no open.'));
@@ -255,11 +303,19 @@ export function photoControls(form, t, translate, icon, error, changed) {
   return {
     render,
     preview,
+    addReceipt(data) {
+      if (busy) return error(t('Wait for the photo.', 'Weit fo foto.'));
+      if (photos.length >= 3) return error(t('Up to three photos per visit.', 'Tri foto nomoa.'));
+      addPhoto('paper', data);
+    },
     processing: () => busy,
     items: () => photos,
     restore(snapshot) {
       generation++;
       photos = snapshot.photos || [];
+      removed = [];
+      restored = null;
+      photoOrder = photos.map(photo => photo.id);
       story = snapshot.story || null;
       render();
     },
@@ -271,6 +327,9 @@ export function photoControls(form, t, translate, icon, error, changed) {
     reset() {
       generation++;
       photos = [];
+      removed = [];
+      restored = null;
+      photoOrder = [];
       story = null;
       render();
     }

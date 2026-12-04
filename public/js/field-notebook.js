@@ -1,5 +1,5 @@
 import { openNotebook, sendVisit } from './field-storage.js?v=9';
-import { photoControls } from './field-photos.js?v=8';
+import { photoControls } from './field-photos.js?v=9';
 
 const $ = (selector) => document.querySelector(selector);
 const form = $('#entry'),
@@ -28,8 +28,9 @@ function icon(name) {
   return svg;
 }
 const practiceMode = document.body.hasAttribute('data-practice');
-let practiceOffline = false;
-const connected = () => navigator.onLine && !practiceOffline;
+let permissionSession = null, permissionCheck = 0;
+let practiceOffline = false, practiceMessage = '';
+const connected = () => practiceMode ? !practiceOffline : navigator.onLine;
 let ctx,
   notebook,
   unlocked = false,
@@ -48,6 +49,18 @@ let drafts = [],
   historyState = 'loading',
   historyRequest = 0;
 const notice = $('#connection');
+function showPracticeMessage(message) {
+  practiceMessage = message;
+  const copy = {
+    start: t('The sample receipt is missing a family name. Save it as it is to rehearse a return.', 'Disfala risit blong praktis i no garem famili nem. Sevem olsem fo lukim hao ofis bae sendem bak.'),
+    saved: practiceOffline
+      ? t('Practice visit saved in this tab. Choose Go online to send it to the simulated office.', 'Praktis visit i stap long disfala tab. Susim Konek moa fo sendem long praktis ofis.')
+      : t('Practice visit saved in this tab.', 'Praktis visit i stap long disfala tab.'),
+    sent: t('The simulated office received the practice visit. Open Sent to see its review.', 'Praktis ofis i kasem visit. Openem Send finis fo lukim ansa.')
+  };
+  notice.textContent = copy[message] || '';
+  $('#practice-review').hidden = message !== 'sent' || view === 'history';
+}
 function error(message, input) {
   $('#entry-error').textContent = message;
   if (input) {
@@ -104,10 +117,16 @@ function renderNetwork() {
     badge = $('#network');
   badge.classList.toggle('off', !online);
   badge.firstElementChild.replaceWith(icon(online ? 'online' : 'offline'));
-  badge.lastElementChild.textContent = online ? t('Online', 'Online') : t('Offline', 'Oflaen');
+  badge.lastElementChild.textContent = practiceMode
+    ? (online ? t('Practice online', 'Praktis online') : t('Practice offline', 'Praktis oflaen'))
+    : (online ? t('Online', 'Online') : t('Offline', 'Oflaen'));
+  if (!practiceMode) {
+    $('#field-permissions').hidden = !(online && (permissionSession ?? authenticated));
+    $('#permissions-offline').hidden = online || !(ctx || location.hash === '#story-permissions-offline');
+  }
   if (practiceMode)
     $('#practice-network').textContent = practiceOffline
-      ? t('Go online', 'Go online')
+      ? t('Go online', 'Konek moa')
       : t('Try offline', 'Traem oflaen');
   $('#sync').disabled = !connected() || !unlocked || syncing || !queuedVisits.length || !$('#reauth').hidden;
 }
@@ -146,9 +165,10 @@ function receiptDetail(row) {
 function queuedRow(row) {
   const kind = baseKind(row.kind);
   const school = kind === 'school_payment';
-  const title = school ? row.school || kindLabel(kind) : kindLabel(kind);
+  const title = (school ? row.school : activityLabel(row.kind)) || kindLabel(kind);
   const pics = row.photos || [];
-  const status = row.syncIssue || (row.conflict ? t('Office review', 'Ofis bae lukim') : t('Saved on phone', 'Sev long fon'));
+  const status = practiceMode ? t('Saved in practice', 'Sev long praktis')
+    : row.syncIssue || (row.conflict ? t('Office review', 'Ofis bae lukim') : t('Saved on phone', 'Sev long fon'));
   const photoCount = pics.length + (pics.length === 1 ? t(' photo', ' foto') : t(' photos', ' foto'));
   const summaryText = [school ? row.family : '', row.day, row.village, school ? photoCount : '', status].filter(Boolean).join(' · ');
   const item = visitRow(kind, title, summaryText);
@@ -170,7 +190,9 @@ function queuedRow(row) {
   }
   if (row.earlierPhotoCount) {
     const earlier = document.createElement('p');
-    earlier.textContent = row.earlierPhotoCount + t(' earlier photo(s) on file at the office.', ' foto i stap long ofis.');
+    earlier.textContent = row.earlierPhotoCount + (practiceMode
+      ? t(' earlier practice photo(s).', ' foto blong praktis fastaem.')
+      : t(' earlier photo(s) on file at the office.', ' foto i stap long ofis.'));
     details.append(earlier);
   }
   item.append(details);
@@ -178,20 +200,25 @@ function queuedRow(row) {
 }
 function renderQueue() {
   const count = queuedVisits.length;
-  const info = !unlocked
+  let info = !unlocked
     ? t('Save visits here, even offline.', 'Sevem olketa visit long fon, nomata no gat internet.')
     : count
       ? count + (connected() && officeReachable
         ? t(' waiting to send.', ' weit fo send.')
         : t(' waiting. Will send when this phone reconnects.', ' weit. Bae send taem fon i konek moa.'))
       : t('No visits waiting to send.', 'No gat visit wea i weit fo send.');
+  if (practiceMode) {
+    const waiting = count === 1 ? t(' practice visit waiting.', ' praktis visit i weit.') : t(' practice visits waiting.', ' praktis visit i weit.');
+    info = count ? count + waiting : t('No practice visits waiting.', 'No gat praktis visit wea i weit.');
+    if (count && practiceOffline) info += t(' Choose Go online to simulate sending.', ' Susim Konek moa fo traem sendem.');
+  }
   $('#phone-info').textContent = info;
   const badge = $('[data-view=queue] [data-badge]');
   badge.hidden = !unlocked || !count;
   badge.textContent = count;
   $('#queue-status').textContent = syncing
-    ? t('Sending…', 'Sendem nao…')
-    : count ? info : t('No visits waiting.', 'No gat visit wea i weit.');
+    ? (practiceMode ? t('Simulating delivery…', 'Praktis ofis i weit…') : t('Sending…', 'Sendem nao…'))
+    : count || practiceMode ? info : t('No visits waiting.', 'No gat visit wea i weit.');
   const list = $('#local-list');
   const open = new Set(Array.from(list.querySelectorAll('details[open]'), item => item.dataset.visit));
   list.replaceChildren(...queuedVisits.map(row => {
@@ -205,6 +232,21 @@ async function refreshQueue() {
   queuedVisits = (await notebook.rows()).sort((a, b) => b.day.localeCompare(a.day));
   renderQueue();
 }
+function reviewNote(row) {
+  if (!row) return '';
+  if (!practiceMode || row.entry_type !== 'school_payment') return row.review_note || row.missing_details?.join(', ') || '';
+  if (!row.missing_details.length) return row.version > 1
+    ? t('Practice complete. The simulated office accepted your corrected receipt.', 'Praktis i finis. Praktis ofis i apruvim risit wea iu fiksim.')
+    : t('The simulated office accepted this receipt.', 'Praktis ofis i apruvim disfala risit.');
+  const names = {
+    'School name': t('school name', 'nem blong skul'),
+    'Family name': t('family name', 'famili nem'),
+    'Location': t('village or GPS location', 'vilij o GPS'),
+    'Receipt photo': t('receipt photo', 'foto blong risit')
+  };
+  return t('The simulated office returned this receipt. Please add ', 'Praktis ofis i sendem bak disfala risit. Plis adem ')
+    + row.missing_details.map(key => names[key]).join(', ') + '.';
+}
 function renderHistory() {
   const statuses = {
     pending: t('Awaiting review', 'Weit fo ofis'),
@@ -215,19 +257,21 @@ function renderHistory() {
   $('#history').replaceChildren(
     ...sentRows.map((row) => {
       const entryKind = baseKind(row.entry_type);
+      const activity = activityLabel(row.entry_type);
       const listItem = visitRow(
         entryKind,
-        row.target || kindLabel(entryKind),
+        activity || row.target || kindLabel(entryKind),
         [
+          activity ? row.target : '',
           row.day,
           row.family_name,
           row.village,
-          row.missing_details?.length
+          row.missing_details?.length && !(practiceMode && row.review_status === 'rejected')
             ? t('Needs details', 'Samting i sot')
             : row.filed
               ? t('Filed', 'Ofis i sevem')
               : statuses[row.review_status],
-          row.review_note
+          practiceMode ? reviewNote(row) : row.review_note
         ]
           .filter(Boolean)
           .join(' · ')
@@ -247,12 +291,13 @@ function renderHistory() {
     historyState === 'auth'
       ? t('Sign in again to see sent visits.', 'Saen in moa fo lukim olketa visit wea send finis.')
       : historyState === 'failed'
-      ? t('Connect to see sent visits.', 'Konek fo lukim olketa visit wea send finis.')
+      ? (practiceMode ? t('Practice is offline. Choose Go online to see the simulated review.', 'Praktis i oflaen. Susim Konek moa fo lukim ansa blong praktis ofis.')
+        : t('Connect to see sent visits.', 'Konek fo lukim olketa visit wea send finis.'))
       : historyState === 'loading'
         ? t('Loading…', 'Weit smol…')
         : sentRows.length
-          ? ''
-          : t('No sent visits yet.', 'No visit i send yet.');
+          ? (practiceMode ? t('Reviews from the simulated office.', 'Olketa ansa blong praktis ofis.') : '')
+          : (practiceMode ? t('No practice visits sent yet.', 'No gat praktis visit wea iu sendem yet.') : t('No sent visits yet.', 'No visit i send yet.'));
 }
 async function loadSentVisits() {
   const response = await fetch('/api/field/history', { headers: { Accept: 'application/json' } });
@@ -282,6 +327,7 @@ async function fetchHistory() {
 }
 function markSessionExpired() {
   authenticated = false;
+  permissionSession = false;
   officeReachable = true;
   $('#reauth').hidden = false;
   sentRows = [];
@@ -315,7 +361,8 @@ async function sync() {
       }
     } while (syncAgain && connected());
     if (received) {
-      notice.textContent = t('Received by office.', 'Ofis i kasem finis.');
+      if (practiceMode) showPracticeMessage('sent');
+      else notice.textContent = t('Received by office.', 'Ofis i kasem finis.');
       if (!practiceMode) {
         const updated = await fetch('/api/field/context');
         if (updated.ok) {
@@ -364,6 +411,18 @@ const localDay = () => {
 function baseKind(value) {
   if (value.startsWith('water_')) return 'installation';
   return value === 'home_repair' ? 'visit' : value;
+}
+const activityNames = {
+  installation: ['Water station installation', 'Putim niu stesen blong wata'],
+  water_check: ['Water station check', 'Sekem stesen blong wata'],
+  water_repair: ['Water station repair', 'Fiksim stesen blong wata'],
+  water_update: ['Water project update', 'Nius blong projek blong wata'],
+  water_visit: ['Water project visit', 'Visit long projek blong wata'],
+  home_repair: ['Home repair', 'Fiksim haos']
+};
+function activityLabel(value) {
+  const names = activityNames[value];
+  return names ? t(...names) : '';
 }
 function option(value, label) {
   return new Option(label, value);
@@ -471,6 +530,7 @@ function previewMissing() {
     if (!fields.village.value.trim() && geo.latitude == null)
       missing.push(t('village or GPS location', 'vilij o GPS'));
   }
+  if (practiceMode) $('#sample-receipt').hidden = kind !== 'school_payment' || !missing.includes(t('receipt photo', 'foto blong risit'));
   hint.hidden = !missing.length;
   hint.textContent = missing.length
     ? t('You can save now and add these later: ', 'Iu save sevem nao an adem olketa samting hia bihaen: ') + missing.join(', ')
@@ -548,7 +608,8 @@ const draftFields = ['school', 'family', 'purchase', 'target', 'newName', 'progr
   'people', 'month', 'employees', 'hours', 'revenue', 'cost', 'note', 'village', 'day'];
 function draftStatus() {
   $('#draft-status').textContent = !dirty ? '' : draft.saved === draft.edits
-    ? t('Draft saved. It will wait here until you choose Save on phone.', 'Draft i sev. I stap long hia go kasem taem iu susim Sevem long fon.')
+    ? (practiceMode ? t('Practice draft saved in this tab.', 'Draft blong praktis i stap long disfala tab.')
+      : t('Draft saved. It will wait here until you choose Save on phone.', 'Draft i sev. I stap long hia go kasem taem iu susim Sevem long fon.'))
     : t('Saving draft…', 'Sevem draft…');
 }
 function markDraftChanged() {
@@ -694,9 +755,9 @@ function startVisit(value, record = null, saved = null) {
     $('#location').textContent = t('GPS saved', 'GPS sev finis') + (geo.accuracy != null ? ' · ±' + Math.round(geo.accuracy) + ' m' : '');
   draftStatus();
   $('#correction-note').hidden = !record;
-  $('#correction-note').textContent = record?.review_note || record?.missing_details?.join(', ') || '';
+  $('#correction-note').textContent = reviewNote(record);
   $('#existing-evidence').textContent = record?.photo_count
-    ? record.photo_count + t(' earlier photo(s) on file', ' foto i stap long ofis')
+    ? record.photo_count + (practiceMode ? t(' earlier practice photo(s)', ' foto blong praktis fastaem') : t(' earlier photo(s) on file', ' foto i stap long ofis'))
     : '';
   schoolMatch();
   previewMissing();
@@ -715,6 +776,7 @@ function startVisit(value, record = null, saved = null) {
 }
 function show(next, focus = true) {
   view = next;
+  if (practiceMode) $('#practice-receipt').hidden = next !== 'home';
   renderDrafts();
   for (const [id, panel] of Object.entries(panels)) panel.hidden = id !== next;
   const active = next === 'lock' ? pending.view : next;
@@ -743,7 +805,8 @@ async function navigate(next, value) {
     photos.reset();
     form.reset();
   }
-  notice.textContent = '';
+  if (practiceMode) showPracticeMessage('');
+  else notice.textContent = '';
   if (unlocked && ['home', 'queue'].includes(next)) {
     try { await refreshDrafts(); } catch { storageError(); return; }
   }
@@ -782,7 +845,8 @@ function localize() {
   for (const button of document.querySelectorAll('[data-lang]'))
     button.setAttribute('aria-pressed', String(button.dataset.lang === language));
   document.title = t('Field notebook', 'Buk blong filwok') + ' | Solomon Rise & Care';
-  if (!practiceMode) lockText();
+  if (practiceMode) showPracticeMessage(practiceMessage);
+  else lockText();
   renderQueue();
   renderHistory();
   photos.render();
@@ -792,6 +856,7 @@ function localize() {
     entryLabels();
     previewMissing();
     draftStatus();
+    if (practiceMode && correction) $('#correction-note').textContent = reviewNote(correction);
   }
 }
 for (const button of document.querySelectorAll('[data-lang]')) {
@@ -867,7 +932,7 @@ lock.onsubmit = async (event) => {
         const next=await response.json();
         if(next.staff.email.toLowerCase()!==address.toLowerCase())throw Error('Sign in again with your field email.');
         if(!notebook || next.staff.id!==ctx?.staff.id)notebook=await openNotebook(next.staff.id);
-        remember(next);switching=false;lockStep='passcode';authenticated=true;lockText();
+        remember(next);switching=false;lockStep='passcode';authenticated=true;permissionSession=true;lockText();
       }
     }
     if(!online){
@@ -877,7 +942,7 @@ lock.onsubmit = async (event) => {
         throw Error(t('Connect to verify your email before opening this notebook.','Konek fo sekem imel fastaem.'));
     }
     await notebook.unlock(pin,{version:ctx.staff.pinVersion,online,previousPasscode:previous});
-    unlocked=true;lock.reset();$('#lock-old').hidden=true;$('#lock-now').hidden=false;$('#field-permissions').hidden=!online;
+    unlocked=true;lock.reset();$('#lock-old').hidden=true;$('#lock-now').hidden=false;
     if(location.pathname==='/field/offline' || location.hash)history.replaceState(null,'','/field');
     $('#reauth').hidden=true;
     enableVisits();await refreshQueue();await navigate(pending.view,pending.value);sync().catch(storageError);
@@ -998,7 +1063,8 @@ form.onsubmit = async (event) => {
     photos.reset();
     drafts = drafts.filter(saved => saved.mutationId !== row.mutationId);
     show('queue');
-    notice.textContent = t('Saved on this phone.', 'Sev long disfala fon.');
+    if (practiceMode) showPracticeMessage('saved');
+    else notice.textContent = t('Saved on this phone.', 'Sev long disfala fon.');
     await refreshQueue();
     sync().catch(storageError);
   } catch (err) {
@@ -1011,12 +1077,33 @@ form.onsubmit = async (event) => {
   }
 };
 $('#sync').onclick = () => sync().catch(storageError);
+async function checkPermissionSession() {
+  if (practiceMode || !navigator.onLine) return;
+  const request = ++permissionCheck;
+  permissionSession = false;
+  renderNetwork();
+  try {
+    const response = await fetch('/field/story-permissions',{method:'HEAD',cache:'no-store',signal:AbortSignal.timeout(6000)});
+    if (request !== permissionCheck) return;
+    permissionSession = response.status === 204;
+    officeReachable = response.status < 500;
+  } catch {
+    if (request !== permissionCheck) return;
+    officeReachable = false;
+  }
+  renderNetwork();
+}
 window.addEventListener('online', () => {
+  if (practiceMode) return;
   officeReachable = true;
+  checkPermissionSession();
   renderNetwork();
   sync().catch(storageError);
 });
 window.addEventListener('offline', () => {
+  if (practiceMode) return;
+  ++permissionCheck;
+  permissionSession = null;
   renderQueue();
   if (view === 'history') {
     historyRequest++;
@@ -1026,6 +1113,17 @@ window.addEventListener('offline', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && dirty) flushDraft().catch(draftError);
+});
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) {
+    language = (localStorage.getItem('srca-field-language') || navigator.language.split('-')[0]) === 'pis' ? 'pis' : 'en';
+    localize();
+    checkPermissionSession();
+  }
+  if (!practiceMode && location.hash === '#story-permissions-offline') {
+    document.querySelector('.menu').open = true;
+    renderNetwork();
+  }
 });
 window.addEventListener('beforeunload', (event) => {
   if (photos.processing() || (dirty && draft && draft.saved !== draft.edits)) {
@@ -1041,10 +1139,22 @@ function enableVisits() {
 }
 async function initialize() {
   if (practiceMode) {
-    const { practiceNotebook } = await import('./field-practice.js?v=2');
+    const { practiceNotebook, sampleReceipt } = await import('./field-practice.js?v=3');
     notebook = practiceNotebook();
     ctx = notebook.context;
     unlocked = true;
+    $('#sample-receipt').onclick = () => photos.addReceipt(sampleReceipt(t));
+    $('#practice-review').onclick = () => navigate('history');
+    $('#practice-receipt').disabled = false;
+    $('#practice-receipt').onclick = () => {
+      practiceOffline = true;
+      renderNetwork();
+      startVisit('school_payment');
+      fields.school.value = t('Sample School', 'Skul blong praktis');
+      fields.village.value = t('Sample village', 'Vilij blong praktis');
+      photos.addReceipt(sampleReceipt(t));
+      showPracticeMessage('start');
+    };
     $('#practice-network').onclick = () => {
       practiceOffline = !practiceOffline;
       renderQueue();

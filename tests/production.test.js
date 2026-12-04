@@ -18,8 +18,8 @@ function request(path,{method='GET',cookie,form,body}={}){
   else if(body){headers['Content-Type']='application/json';body=JSON.stringify(body);}
   return fetch(base+path,{method,headers,body,redirect:'manual'});
 }
-async function account(role){
-  const address=role+'@sr-ca.example';
+async function account(role,suffix=''){
+  const address=role+suffix+'@sr-ca.example';
   const hash=await bcrypt.hash(password,4);
   const {rows:[staff]}=await db.query('INSERT INTO staff(role_id,first_name,last_name,email,password_hash,field_passcode_hash,passcode_version) SELECT role_id,$1::varchar,$2,$3,$4,$5,1 FROM staff_role WHERE role_name=$1::varchar RETURNING staff_id',[role,'Tester',address,hash,await bcrypt.hash(testPin,4)]);
   const start=await request('/login',{method:'POST',form:{email:address,password,next:'/admin'}});
@@ -306,20 +306,63 @@ test('ten visits with photos survive replay and publish only with separate revie
   assert.equal(publishPhoto.status,303);
   assert.equal(publishPhoto.headers.get('Location'),'/admin/field?entry='+record.id);
   assert.equal((await request('/media/'+photo)).status,200);
+  const evidenceUrl='/admin/field?entry='+record.id;
+  const publicEvidence=await (await request(evidenceUrl,{cookie:viewer.cookie})).text();
+  assert.match(publicEvidence,/Public on this report/);
+  assert.match(publicEvidence,/Photo for public use/);
+  const missingConsent=await (await request('/admin/consent?q=unknown-permission-fixture',{cookie:viewer.cookie})).text();
+  assert.match(missingConsent,/No photo permissions match “unknown-permission-fixture”/);
+  assert.match(missingConsent,/No story permissions match “unknown-permission-fixture”/);
+  assert.doesNotMatch(missingConsent,/No photos submitted/);
+  assert.match(missingConsent,/href="\/admin\/consent">Clear search/);
   assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:storyForm})).status,409);
   assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:{...storyForm,action:'draft'}})).status,303);
   const {rows:[revision]}=await db.query('SELECT id FROM editorial_revision WHERE story_id=$1 ORDER BY id DESC LIMIT 1',[story.story_id]);
   storyForm.version=revision.id;
   const {rows:[signer]}=await db.query('SELECT person_id FROM story_consent WHERE story_id=$1',[story.story_id]);
-  assert.equal((await request('/field/story-permissions',{cookie:field.cookie})).status,200);
-  assert.equal((await request('/field/story-permissions',{method:'POST',cookie:field.cookie,form:{revision:revision.id,person:signer.person_id,signature:'Test guardian',grant:'yes'}})).status,303);
+  const permissions='/field/story-permissions';
+  const sign=(cookie,revisionId,extra={})=>request(permissions,{method:'POST',cookie,form:{revision:revisionId,person:signer.person_id,signature:'Test guardian',grant:'yes',...extra}});
+  const other=await account('field','-second');
+  assert.doesNotMatch(await (await request(permissions,{cookie:other.cookie})).text(),/Approved story headline/);
+  assert.equal((await sign(other.cookie,revision.id)).status,409);
+  assert.equal((await sign(field.cookie,revision.id,{person:signer.person_id+100000})).status,409);
+  assert.equal((await sign(field.cookie,revision.id,{signature:'Wrong signer'})).status,400);
+  assert.equal((await sign(field.cookie,revision.id,{grant:''})).status,400);
+  storyForm.body='The revised story for this exact signature.';
+  assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:{...storyForm,action:'draft'}})).status,303);
+  assert.equal((await sign(field.cookie,revision.id)).status,409);
+  const {rows:[latest]}=await db.query('SELECT id FROM editorial_revision WHERE story_id=$1 ORDER BY id DESC LIMIT 1',[story.story_id]);
+  storyForm.version=latest.id;
+  const notebook=await request(permissions,{cookie:field.cookie});assert.equal(notebook.status,200);
+  assert.match(notebook.headers.get('cache-control'),/no-store/);
+  const page=await notebook.text();
+  assert.match(page,/class="field-bar"/);assert.match(page,/data-lang="pis"/);assert.match(page,/Guardian for/);
+  assert.ok(page.includes(storyForm.body));assert.doesNotMatch(page,/Donate|Public story copy|cookie-notice/);
+  assert.equal((await sign(field.cookie,latest.id)).status,303);
+  assert.equal((await sign(field.cookie,latest.id)).status,409);
+  const receipt=await (await request('/admin/editorial/story/'+story.story_id,{cookie:admin.cookie})).text();
+  assert.match(receipt,/Signed by Test guardian/);assert.ok(receipt.includes(storyForm.body));
   assert.equal((await request(storyPath,{method:'POST',cookie:admin.cookie,form:storyForm})).status,303);
   const publicPage=await (await request('/impact')).text();
-  assert.match(publicPage,/Verified public visit/);assert.match(publicPage,/Approved story headline/);
+  assert.match(publicPage,/Verified public visit/);assert.match(publicPage,/Approved story headline/);assert.ok(publicPage.includes(storyForm.body));
   const draft=await request('/admin/operations/donor-update',{method:'POST',cookie:admin.cookie,form:{start:'2026-12-01',end:'2026-12-31'}});
   assert.equal(draft.status,200);assert.match(await draft.text(),new RegExp('/impact#entry-'+record.id));
   assert.equal((await request('/admin/consent/'+photo,{method:'POST',cookie:admin.cookie,form:{action:'withdraw'}})).status,303);
   assert.doesNotMatch(await (await request('/impact')).text(),/Approved story headline/);
+  assert.equal((await sign(field.cookie,latest.id)).status,409);
+  const withdrawnEvidence=await (await request(evidenceUrl,{cookie:viewer.cookie})).text();
+  assert.match(withdrawnEvidence,/Withdrawn \d{1,2} \w+ \d{4}/);
+  assert.ok(!withdrawnEvidence.includes('href="/admin/media/'+photo+'"'));
+  assert.equal((await request('/admin/media/'+photo,{cookie:admin.cookie})).status,404);
+  const activity=await (await request('/admin/operations',{cookie:viewer.cookie})).text();
+  assert.ok(activity.includes('Withdrew photo'));
+  assert.ok(activity.includes('href="'+evidenceUrl+'#evidence-'+record.id+'-'+photo+'"'));
+  assert.ok(activity.includes('Approved and published field report'));
+  assert.ok(!activity.includes('href="/admin/operations#teammate-'));
+  assert.ok(!activity.includes('href="/admin/editorial/story/'));
+  assert.ok(activity.includes('href="/admin/permission/story/'+story.story_id+'"'));
+  const signedPhotoPermission=await (await request('/admin/permission/photo/'+photo,{cookie:viewer.cookie})).text();
+  assert.match(signedPhotoPermission,/Withdrawn \d{4}-\d{2}-\d{2}/);
   assert.equal((await request('/admin/media/'+photo,{cookie:admin.cookie})).status,404);
   assert.equal((await request('/media/'+photo)).status,404);
 });
@@ -370,6 +413,20 @@ test('conflicting business reports remain available for staff to resolve',async(
   const {conflictId}=await conflict.json();
   assert.equal((await request('/admin/conflicts/'+conflictId,{method:'POST',cookie:admin.cookie,form:{choice:'field'}})).status,303);
   const state=await request('/api/field/mutations/'+second.mutationId,{cookie:field.cookie});assert.equal((await state.json()).status,'resolved');
+});
+test('audit links distinguish historical reviews from decisions and protect team access',async()=>{
+  const {rows:[f]}=await db.query('SELECT field_entry_id id FROM field_entry ORDER BY field_entry_id LIMIT 1');
+  await db.query(`INSERT INTO audit_log(staff_id,action,table_name,record_id) VALUES
+    ($1,'review','field_entry',$2),($1,'create staff account','staff',$3)`,[admin.id,f.id,field.id]);
+  const read=async(role)=> (await request('/admin/operations',{cookie:role.cookie})).text();
+  const adminLog=await read(admin),viewerLog=await read(viewer);
+  for(const log of [adminLog,viewerLog]){
+    assert.match(log,/Reviewed field report/);
+    assert.ok(log.includes('href="/admin/field?entry='+f.id+'"'));
+  }
+  assert.ok(adminLog.includes('href="/admin/operations#teammate-'+field.id+'"'));
+  assert.ok(adminLog.includes('id="teammate-'+field.id+'"'));
+  assert.ok(!viewerLog.includes('href="/admin/operations#teammate-'+field.id+'"'));
 });
 test('university milestone access is private and records a disbursement only once',async()=>{
   const {rows:[i]}=await db.query('SELECT inquiry_id FROM inquiry ORDER BY inquiry_id LIMIT 1');
@@ -828,9 +885,58 @@ test('concurrent receipt revisions compare actual changes and keep one private e
     assert.deepEqual(totals,{n:1,amount:10});
     if(choice==='shared'){
       await db.query('UPDATE photo SET withdrawn_at=now() WHERE photo_id=$1',[receipt.photo_id]);
+      for(const recordId of [id,alt]){
+        const copy=await (await request('/admin/field?entry='+recordId,{cookie:viewer.cookie})).text();
+        assert.match(copy,/Private paper receipt/);
+        assert.match(copy,/Withdrawn \d{1,2} \w+ \d{4}/);
+        assert.ok(!copy.includes('href="/admin/media/'+receipt.photo_id+'"'));
+        if(recordId===alt)assert.ok(copy.includes('Carried over from report #'+id));
+      }
       const next=await officePost('/admin/field/'+active,{...approval,version:approval.version+1});
       assert.equal(next.status,400);
       assert.match(await next.text(),/receipt photo is unavailable/);
     }
   }
+});
+
+test('field report search survives paging, opening a result and changing its queue',async()=>{
+  await db.query(`INSERT INTO field_entry(client_uuid,recorded_by,capture_version,entry_type,entry_date,village,school_name)
+    SELECT gen_random_uuid(),$1,2,'school_payment','2026-04-17','Search test village','Test 50%_School'
+    FROM generate_series(1,26)`,[field.id]);
+  const get=async path=>{
+    const res=await request(path,{cookie:admin.cookie});
+    assert.equal(res.status,200);
+    return res.text();
+  };
+  const list='/admin/field?queue=pending&q=50%25_';
+  const first=await get(list);
+  const second=await get(list+'&page=2');
+  const ids=html=>Array.from(html.matchAll(/id="report-(\d+)"/g),m=>m[1]);
+  assert.equal(ids(first).length,25);
+  assert.equal(ids(second).length,1);
+  const [report]=ids(second);
+  assert.ok(!ids(first).includes(report));
+  assert.ok(first.includes('rel="next" href="/admin/field?queue=pending&amp;q=50%25_&amp;page=2"'));
+  for(const query of ['sEaRcH test village','2026-04-17','17 Apr 2026','%_school','#'+report,report]){
+    const found=ids(await get('/admin/field?q='+encodeURIComponent(query)));
+    assert.ok(found.length,query);
+    if(query===report || query==='#'+report)assert.deepEqual(found,[report]);
+  }
+  const empty=await get('/admin/field?queue=pending&q=absent%25');
+  assert.match(empty,/No reports match “absent%”/);
+  assert.match(empty,/href="\/admin\/field\?queue=pending">Clear search/);
+  const detail='/admin/field?entry='+report+'&queue=pending&q=50%25_&page=2';
+  assert.ok(second.includes('href="'+detail.replaceAll('&','&amp;')+'"'));
+  const context={q:'50%_',queue:'pending',page:'2'};
+  const save=(form)=>request('/admin/field/'+report,{method:'POST',cookie:admin.cookie,form:{version:'1',...context,...form}});
+  const invalid=await save({status:'approved',note:'Preserve me'});
+  assert.equal(invalid.status,400);
+  assert.match(await invalid.text(),/Preserve me/);
+  const decision=await save({status:'rejected',note:'Choose a purchase type.'});
+  assert.equal(decision.status,303);
+  assert.equal(decision.headers.get('location'),detail);
+  const reviewed=await get(detail);
+  assert.deepEqual(ids(reviewed),[report]);
+  assert.match(reviewed,/href="\/admin\/field\?queue=pending&amp;q=50%25_&amp;page=2">← Back to search results/);
+  assert.deepEqual(ids(await get(list+'&page=2')),[]);
 });
