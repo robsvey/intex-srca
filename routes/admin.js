@@ -25,6 +25,7 @@ router.use('/admin',(req,res,next)=>{
   if(req.method==='GET' && req.session.officeNotice?.path===path){
     res.locals.notice=req.session.officeNotice.message;
     delete req.session.officeNotice;
+    return req.session.save(next);
   }
   next();
 });
@@ -32,7 +33,11 @@ router.use('/admin',(req,res,next)=>{
 // Redirecting after a POST means refreshing the page won't submit the form again.
 function saved(req,res,path,message){
   req.session.officeNotice={path:path.split(/[?#]/)[0],message};
-  res.redirect(303,path);
+  // A browser may follow a 303 as soon as the headers arrive, before the response body ends.
+  req.session.save(error=>{
+    if(error)console.error('Unable to save the workspace confirmation',error.code||error.name);
+    res.redirect(303,path);
+  });
 }
 // view() renders the main workspace layout (views/workspace/admin.ejs) with the right section.
 function view(res,section,values={}){return res.render('workspace/admin',{section,title:office.areas[section],stages,roleTypes,pages,...values});}
