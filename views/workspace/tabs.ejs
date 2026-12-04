@@ -1,1 +1,2 @@
+<%# Tabs above a list that filter it (for example "Mine" or "Unassigned" in the CRM). -%>
 <nav class="tabs" aria-label="<%=label%>"><% items.forEach(([text,value])=>{ %><a href="<%=base%><%=value?'?queue='+encodeURIComponent(value):''%>" <%-value===queue?'aria-current="page"':''%>><%=text%></a><% }) %></nav>

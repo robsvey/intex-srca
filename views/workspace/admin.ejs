@@ -1,3 +1,5 @@
+<%# Main staff workspace page. routes/admin.js picks which section to show (overview, crm, field...) -%>
+<%# and this file includes the matching file from the sections folder. -%>
 <%- include('start',{section}) %>
 <% const descriptions = {
   overview:'See what needs a response from the Honiara team.',
@@ -11,5 +13,6 @@
 <header class="page-title"><div><h1><%=title%></h1><p><%=descriptions[section]%></p></div>
 <% if(section==='operations'&&user.role==='admin'){ %><a class="button" href="#team-access"><%- include('icon',{name:'people'}) %> Add teammate</a><% } %>
 </header>
+<%# Viewers get read-only pages: edit is false for them, so the sections hide the save buttons. -%>
 <%- include('sections/'+section,{edit:user.role!=='viewer'}) %>
 <%- include('end') %>

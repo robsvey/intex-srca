@@ -1,6 +1,9 @@
+<%# The page editor where staff change public website text (this is the UPDATE part for website content). -%>
+<%# Left side is the form, right side is a live preview. Saving posts to /admin/content in routes/admin.js. -%>
 <%- include('start') %>
 <header class="page-title cms-title"><div><h1><%=title%></h1><a class="text-link" href="<%=cms.paths[slug]%>" target="_blank" rel="noopener">View live page ↗</a></div>
   <%- include('pill',{label:selected?office.pretty(selected.status):(original?'Original':'Published')}) %>
+      <%# Viewers don't get the Save or Publish buttons. The server checks the role too, so hiding buttons isn't our only protection. -%>
       <% if(edit){ %><div class="actions cms-actions">
         <button class="secondary" type="submit" form="page-editor" name="action" value="draft"><%=original||selected?.status==='archived'?'Restore as draft':'Save draft'%></button>
         <button type="submit" form="page-editor" name="action" value="publish">Publish page</button>
@@ -10,6 +13,7 @@
 <div class="cms-editor">
   <div class="surface cms-inspector">
     <form action="/admin/content" method="post" id="page-editor">
+      <%# base is the version you opened. If someone else saves first, the server tells you to reload instead of overwriting their work. -%>
       <input type="hidden" name="slug" value="<%=slug%>"><input type="hidden" name="base" value="<%=base%>"><input type="hidden" name="sectionEditor" value="1">
       <fieldset <%=edit?'':'disabled'%>><legend>Page content</legend>
         <div class="inset stack">
@@ -30,11 +34,13 @@
         <button type="button" class="secondary" aria-pressed="true" data-device="desktop">Desktop</button><button type="button" class="secondary" aria-pressed="false" data-device="phone">Phone</button>
       </div>
     </div>
+    <%# The preview runs in an iframe that shows the page exactly as donors will see it. -%>
     <% const preview='/admin/content/'+slug+'/preview'; %>
     <div class="cms-viewport"><iframe name="page-preview" title="<%=title%> page preview" sandbox="allow-same-origin" src="<%=preview%><%=selected?'?version='+selected.id:original?'?version=original':''%>"></iframe></div>
     <% if(edit){ %><div class="cms-preview-actions"><button type="submit" class="secondary" form="page-editor" formaction="<%=preview%>" formtarget="page-preview">Refresh preview</button><span role="status" data-preview-state></span></div><% } %>
   </section>
 </div>
+<%# Version history: every save is kept, and staff can open or restore an older version. -%>
 <% if(history.length){ %><details class="surface action-disclosure cms-history"><summary>Version history <span class="count"><%=history.length%></span></summary>
   <% history.forEach(v=>{ %><a class="cms-version" href="/admin/content/<%=slug%>?version=<%=v.id%>" <%=selected?.id===v.id?'aria-current=page':''%>>
     <span><strong>Version <%=v.version_no%></strong><small><%=v.first_name%> <%=v.last_name%> · <%=office.day.format(v.created_at)%></small></span><%- include('pill',{label:office.pretty(v.status)}) %>

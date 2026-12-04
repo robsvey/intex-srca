@@ -1,3 +1,4 @@
+<%# Extra sections staff add with the page editor (heading, text, optional photo and link). Blank lines in the text become new paragraphs. -%>
 <% sections.forEach(block=>{ %>
 <section class="frame <%=block.photo?'journal-spread':'field-reports'%>">
   <% if(block.photo){ %><figure><%- include('photo',{key:block.photo}) %></figure><% } %>

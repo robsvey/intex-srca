@@ -1,9 +1,11 @@
+<%# Sidebar for the staff workspace. Only logged-in staff see this. -%>
 <div class="rail-brand">
   <a href="/admin" aria-label="Staff overview"><img src="/assets/srca-logo-full-white.svg" width="145" height="46" alt="Solomon Rise &amp; Care"></a>
   <button type="button" class="rail-toggle" aria-controls="office-navigation" aria-expanded="false"><%- include('icon',{name:'menu'}) %> Menu</button>
 </div>
 <div class="rail-body" id="office-navigation">
   <nav aria-label="Staff workspace">
+    <%# Sidebar links grouped into sections. The groups and names come from lib/office.js. -%>
     <% office.groups.forEach(([label,items])=>{ %>
       <div class="nav-group"><p><%=label%></p>
         <% items.forEach(key=>{ %><a class="rail-link" href="/admin<%=key==='overview'?'':'/'+key%>" <%-section===key?'aria-current="page"':''%>><%- include('icon',{name:key}) %><%=office.areas[key]%></a><% }) %>
@@ -13,7 +15,9 @@
   <div class="rail-foot">
     <a class="rail-link" href="/field"><%- include('icon',{name:'notebook'}) %> Field notebook</a>
     <a class="rail-link" href="/"><%- include('icon',{name:'external'}) %> Public website</a>
+    <%# Shows who is logged in: their first name and role, which come from req.user (set in loadUser in lib/auth.js). -%>
     <div class="rail-user"><span class="avatar"><%=user.name.trim().slice(0,1)%></span><div><strong><%=user.name%></strong><small><%=office.titles[user.role]%></small></div>
+      <%# Sign out is a POST form (not a link) so another website can't log you out just by linking to it. -%>
       <form method="post" action="/logout" data-logout><button title="Sign out" aria-label="Sign out"><%- include('icon',{name:'logout'}) %></button></form>
     </div>
   </div>

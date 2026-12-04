@@ -1,3 +1,4 @@
+<%# Dropdown for whether a field officer needs an email code to sign in. Used on the operations team page. -%>
 <label>Email verification<select name="verification">
   <% for(const [value,label] of [['default','Use team setting'],['on','Require an email code'],['off','Passcode only']]){ %><option value="<%=value%>" <%=choice===value?'selected':''%>><%=label%></option><% } %>
 </select></label>

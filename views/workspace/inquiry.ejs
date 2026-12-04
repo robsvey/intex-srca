@@ -1,3 +1,5 @@
+<%# Detail page for one inquiry in the CRM. Shows the message, interests, contact info, notes and the AI triage suggestion. -%>
+<%# Every form here posts back to /admin/crm/:id, and a hidden "action" field tells the server what to update. -%>
 <%- include('start',{section:'crm',detail:'Contact'}) %>
 <header class="page-title contact-title"><span class="avatar"><%=item.first_name.slice(0,1)+item.last_name.slice(0,1)%></span><div><h1><%=item.first_name%> <%=item.last_name%></h1><p><%=item.email%><% if(item.org_name||item.country){ %> · <%=item.org_name||item.country%><% } %></p></div><%- include('pill',{label:item.pipeline_stage}) %></header>
 <div class="contact-grid"><div class="stack">
@@ -10,18 +12,22 @@
     <% }); if(!details.some(([,value])=>value)){ %><div><dd>No preferences were recorded with this inquiry.</dd></div><% } %>
   </dl>
 </section>
+<%# Reply draft. "Suggest a reply" asks AWS Bedrock for a draft, then staff edit it before sending. -%>
+<%# Viewers can read the inquiry but don't see any of the edit forms. -%>
 <% if(user.role!=='viewer'){ %><section class="surface"><div class="surface-head"><h2>Reply draft</h2></div><div class="inset">
 <% if(ai){ %><form method="post" action="/admin/crm/<%=item.inquiry_id%>/ai"><button class="secondary">Suggest a reply</button></form><% } %>
 <form method="post"><label>Message to <%=item.first_name%><textarea rows="5" name="draft" required><%=item.draft_reply||''%></textarea></label><div class="actions"><button name="action" value="draft">Save draft</button><button class="secondary" name="action" value="send" <%=!delivery||!item.consent_to_contact?'disabled':''%>>Approve &amp; queue email</button></div><% if(!item.consent_to_contact||!delivery){ %><small><%=!item.consent_to_contact?'This contact has not given permission for a reply.':'Email delivery is paused. You can still save a draft.'%></small><% } %></form></div></section><% } %>
 <section class="surface"><div class="surface-head"><h2>Staff notes</h2><span class="count"><%=notes.length%></span></div><div class="inset"><% if(!notes.length){ %><p class="muted">No internal notes yet.</p><% } notes.forEach(n=>{ %><div class="note"><small><%=office.day.format(n.created_at)%></small><p class="prose"><%=n.note_text%></p></div><% }) %>
 <% if(user.role!=='viewer'){ %><% if(!item.first_response_at){ %><form method="post"><button class="secondary" name="action" value="responded">Record phone or email response</button></form><% } %><form method="post"><input type="hidden" name="action" value="note"><label>Internal note<textarea name="note" required></textarea></label><button class="secondary">Add note</button></form><% } %></div></section></div>
 <div class="stack"><section class="surface"><div class="surface-head"><h2>Contact details</h2></div><div class="inset">
+<%# Change the pipeline stage, type or owner of the inquiry. -%>
 <% if(user.role!=='viewer'){ %><form method="post"><input type="hidden" name="action" value="update"><label>Pipeline stage<select name="stage"><% stages.forEach(s=>{ %><option <%=s===item.pipeline_stage?'selected':''%>><%=s%></option><% }) %></select></label><label>Inquiry type<select name="type"><% roleTypes.forEach(s=>{ %><option <%=s===item.inquiry_type?'selected':''%>><%=s%></option><% }) %></select></label><label>Owner<select name="owner"><option value="">Unassigned</option><% staff.forEach(s=>{ %><option value="<%=s.staff_id%>" <%=s.staff_id===item.owner_staff_id?'selected':''%>><%=s.first_name%> <%=s.last_name%></option><% }) %></select></label><button>Save changes</button></form><% }else{ %><p><%=item.inquiry_type%> · <%=item.pipeline_stage%></p><p>Owner · <%=staff.find(s=>s.staff_id===item.owner_staff_id)?.first_name||'Unassigned'%></p><% } %></div>
 <% if(user.role!=='viewer'){ %>
 <% if(item.submitted_profile && Object.keys(item.submitted_profile).length){ %><details class="record"><summary>Changed details submitted</summary><dl class="inset"><% for(const [label,value] of Object.entries(item.submitted_profile)){ %><dt><%=label.replaceAll('_',' ')%></dt><dd><%=value%></dd><% } %></dl></details><% } %>
 <details class="record"><summary>Change primary email</summary><form method="post" action="/admin/crm/<%=item.inquiry_id%>/change-email" class="record-body"><label>New email<input type="email" name="email" required></label><button>Send confirmation</button></form></details>
 <details class="record"><summary>Edit contact information</summary>
   <form class="record-body" method="post">
+    <%# contactVersion makes sure nobody else edited this contact since the page was opened. -%>
     <input type="hidden" name="action" value="profile"><input type="hidden" name="contactVersion" value="<%=item.contact_version%>">
     <% const profileFields=[['First name','first','first_name',50,true],['Last name','last','last_name',50,true],
       ['Phone','phone','phone',30,false],['Organization','organization','org_name',150,false],
@@ -31,6 +37,7 @@
     <button>Save contact information</button>
   </form>
 </details><% } %>
+<%# The AI triage suggestion. Staff can accept it or change any of the fields before saving. -%>
 <details class="record"><summary>Triage suggestion</summary><div class="record-body"><p><%=item.ai_state==='rules'?'Suggested from form answers':item.ai_state==='manual'?'Manual triage':suggestion?'AI suggestion available':'Awaiting triage'%></p><% if(suggestion&&item.ai_state!=='manual'){ %><p><%=[suggestion.suggested_type,suggestion.pillar_name,suggestion.suggested_value,suggestion.suggested_spam?'Potential spam':'Standard review',suggestion.owner||'No suggested owner'].filter(Boolean).join(' · ')%></p><% } if(item.routing_reason){ %><p>Initial assignment · <%=item.routing_reason%></p><% } if(lastReview){ %><p>Reviewed · <%=office.day.format(lastReview.created_at)%> · <%=lastReview.reviewed.priority%></p><% } if(user.role!=='viewer'){ const v=lastReview?.reviewed||{}, guess=item.ai_state==='manual'?{}:(suggestion||{}); %>
 <form method="post" action="/admin/crm/<%=item.inquiry_id%>/review-triage">
 <label>Type<select name="type"><% roleTypes.forEach(t=>{ %><option <%=(v.type??guess.suggested_type??item.inquiry_type)===t?'selected':''%>><%=t%></option><% }) %></select></label>
@@ -38,6 +45,7 @@
 <label>Priority<select name="priority"><% ['routine','follow-up','strategic'].forEach(p=>{ %><option <%=(v.priority??guess.suggested_value)===p?'selected':''%>><%=p%></option><% }) %></select></label>
 <label>Assigned to<select name="owner"><option value="">Unassigned</option><% staff.filter(s=>['admin','editor'].includes(s.role_name)).forEach(s=>{ %><option value="<%=s.staff_id%>" <%=s.staff_id===item.owner_staff_id?'selected':''%>><%=s.first_name%> <%=s.last_name%></option><% }) %></select></label>
 <label class="check"><input name="spam" value="yes" type="checkbox" <%=(v.spam??guess.suggested_spam)?'checked':''%>>Flag for spam review</label><button>Save triage review</button></form><% } if(user.role!=='viewer'&&ai){ %><form action="/admin/crm/<%=item.inquiry_id%>/triage" method="post"><button class="secondary">Refresh suggestion</button></form><% } %></div></details></section>
+<%# Other people at the same organization. -%>
 <section class="surface"><div class="surface-head"><h2>Additional contacts</h2><span class="count"><%=people.length%></span></div><% if(!people.length){ %><p class="empty">No additional contacts.</p><% } people.forEach(p=>{ %><div class="plain-row"><strong><%=p.first_name%> <%=p.last_name%></strong><small><%=p.email%></small></div><% }) %>
 <% if(user.role!=='viewer'){ %><details class="record"><summary>Add a contact</summary><form class="record-body" method="post"><input type="hidden" name="action" value="person"><label>First name<input required name="first"></label><label>Last name<input required name="last"></label><label>Email<input type="email" required name="email"></label><label>Role<input name="role"></label><button>Save contact</button></form></details><% } %></section></div></div>
 <%- include('end') %>

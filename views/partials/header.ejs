@@ -1,17 +1,23 @@
+<%# Shared top of every page: the HTML head, the logo, and the main menu. Pages pull it in with include('../partials/header'). -%>
+<%# In EJS, the equals tag prints a value (HTML-escaped so user text can't inject code) and the plain tag runs JavaScript like ifs and loops. -%>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12332a"><title><%= title %> | Solomon Rise &amp; Care</title><link rel="icon" href="/assets/srca-logo-icon-color.svg"><link rel="stylesheet" href="/css/styles.css"><% if (typeof fieldPage !== 'undefined') { %><link rel="manifest" href="/field/manifest.webmanifest"><% } %><% if(typeof publicPage!=='undefined'&&publicPage){ %><link rel="stylesheet" href="/css/editorial.css"><% } %><link rel="stylesheet" href="/css/controls.css"><% if(typeof publicPage!=='undefined'&&publicPage){ %><link rel="stylesheet" href="/css/v4.css"><% } %></head><body class="<%=typeof publicPage!=='undefined'&&publicPage?'public-site page-'+(typeof slug==='string'?slug:'other'):''%>">
 <a class="skip" href="#main">Skip to content</a>
+<%# Figures out which page we're on so the menu can highlight it, and builds the Donate link. -%>
 <% const currentSlug=typeof slug==='string'?slug:'';
 const donorLayout=typeof publicPage!=='undefined'&&publicPage;
 const navItems=[['about','/about','Our story'],['impact','/impact','Impact map'],['accountability','/accountability','Accountability'],['partner','/get-involved','Get involved']];
 const primary=['education','water','jobs','work'].includes(currentSlug)?'about':currentSlug;
 const giveUrl='/contact?type=Donor'+(currentSlug?'&from='+currentSlug:'');
 %>
+<%# The home page uses a see-through header that sits on top of the big photo. -%>
 <header class="mast <%=currentSlug==='home'?'mast--over':''%>"><div class="frame mast-inner">
   <a href="/" aria-label="Solomon Rise and Care home"><img class="wordmark" src="/assets/srca-logo-full-<%=typeof publicPage!=='undefined'&&publicPage?'white':'color'%>.svg" alt="Solomon Rise &amp; Care" width="172" height="54"></a>
+  <%# Main menu. aria-current tells screen readers which page you're on. -%>
   <nav aria-label="Main navigation">
     <% navItems.forEach(([key,href,label])=>{ %><a href="<%=href%>" <% if(primary===key){ %>aria-current="<%=key===currentSlug?'page':'location'%>"<% } %>><%=label%></a><% }) %>
     <% if(!donorLayout){ %><a class="cta" href="<%=giveUrl%>">Donate</a><% } %>
   </nav>
+  <%# The donor site has a full dropdown menu. Other pages get a simpler mobile menu. -%>
   <% if(donorLayout){ %>
   <a class="cta" href="<%=giveUrl%>">Donate</a>
   <details class="pulldown"><summary><span class="burger" aria-hidden="true"></span>Menu</summary>

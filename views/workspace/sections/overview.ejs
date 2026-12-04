@@ -1,3 +1,6 @@
+<%# The dashboard staff see after logging in (GET /admin). These are our logged-in metrics: -%>
+<%# new inquiries, field reports waiting for review, and reports published to the public. -%>
+<%# The counts come from COUNT queries in routes/admin.js, and each number links to that filtered list. -%>
 <section class="surface workload"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'overview'}) %></span><h2>Work queues</h2></div>
 <div class="metrics"><% [
   ['New inquiries',counts.inquiries,'/admin/crm?stage=New','crm'],
@@ -6,6 +9,7 @@
 ].forEach(([label,count,url,icon])=>{ %>
   <a href="<%=url%>"><%- include('../icon',{name:icon}) %><strong><%=count%></strong><span><%=label%> <i aria-hidden="true">↗</i></span></a>
 <% }) %></div></section>
+<%# The oldest items still waiting for a response, so nothing gets forgotten. -%>
 <div class="triage-grid">
   <section class="surface next-work"><div class="surface-head"><h2>Waiting for review</h2><small class="push">Oldest first</small></div>
     <% if(!waiting.length){ %><div class="empty"><strong>You’re caught up.</strong><p>New inquiries and synced field reports will appear here.</p></div><% } %>
@@ -18,6 +22,7 @@
       </a>
     <% }) %>
   </section>
+  <%# Recent team activity from the audit log. -%>
   <section class="surface"><div class="surface-head"><h2>Recent team activity</h2><a class="text-link push" href="/admin/operations">View all →</a></div><%- include('../activity') %></section>
 </div>
 <section class="surface"><div class="surface-head"><h2>Program tools</h2></div>

@@ -1,3 +1,4 @@
+<%# Top half of every staff workspace page: head, sidebar, breadcrumb and the "Saved" notice. end.ejs closes it. -%>
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -10,4 +11,5 @@
 <div class="office-page">
 <header class="office-top"><div class="crumb"><a href="/admin">Staff workspace</a><span aria-hidden="true">/</span><% if(typeof detail!=='undefined'&&detail){ %><a href="/admin/<%=section%>"><%=office.areas[section]%></a><span aria-hidden="true">/</span><strong><%=detail%></strong><% }else{ %><strong><%=office.areas[section]%></strong><% } %></div></header>
 <main id="main" tabindex="-1">
+<%# The one-time success message saved by saved() in routes/admin.js. -%>
 <% if(typeof notice==='string'){ %><p class="save-notice" role="status"><%=notice%></p><% } %>

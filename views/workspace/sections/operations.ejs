@@ -1,6 +1,8 @@
+<%# Operations page: service status, donor update tool, team access (admins only) and the audit log. -%>
 <p><a class="text-link" href="/login/device">Change my field passcode</a></p>
 <div class="ops-grid">
   <section class="surface">
+    <%# Quick status check for the database, email (AWS SES), the AI assistant (AWS Bedrock) and field sync. -%>
     <div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'signal'}) %></span><h2>Service status</h2></div>
     <dl class="status-list">
       <div><dt>Database<small>PostgreSQL</small></dt><dd><%- include('../pill',{label:'Connected'}) %></dd></div>
@@ -20,6 +22,7 @@
     </div>
   </section>
 </div>
+<%# Team access is admin-only. Admins invite office staff by email (they set their own password) or add field officers with a passcode. -%>
 <% if(user.role==='admin'){ %><details class="surface action-disclosure" id="team-access">
   <summary><span class="tile-icon"><%- include('../icon',{name:'people'}) %></span><span><strong>Team access</strong><small>Invite a teammate or manage field sign-in.</small></span></summary>
   <form class="inset" method="post" action="/admin/operations/team-access" data-team-form>
@@ -44,6 +47,7 @@
     </form></details><% } %>
   </div><% } %></div>
 </details><% } %>
+<%# The audit log: the last 25 actions staff took in the system. -%>
 <section class="surface"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'log'}) %></span><h2>Recent audit activity</h2><small class="push">Honiara time</small></div>
   <%- include('../activity') %>
 </section>

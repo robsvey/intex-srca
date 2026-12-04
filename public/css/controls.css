@@ -1,3 +1,4 @@
+/* Makes dropdown menus (select boxes) look the same in every browser, with our own arrow icon. */
 /* Leave listboxes and multi-selects to the browser. */
 select:not([multiple]):not([size]), select[size="1"]:not([multiple]) {
   appearance: none;
@@ -9,6 +10,7 @@ select:not([multiple]):not([size]), select[size="1"]:not([multiple]) {
   text-overflow: ellipsis;
 }
 select:not([multiple]):not([size]):dir(rtl), select[size="1"]:not([multiple]):dir(rtl) { background-position: left 12px center; }
+/* In high-contrast mode, go back to the browser's normal dropdown so it stays readable. */
 @media (forced-colors: active) {
   select:not([multiple]):not([size]), select[size="1"]:not([multiple]) {
     appearance: auto;

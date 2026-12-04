@@ -1,3 +1,5 @@
+<%# General message page used for errors, 404s and simple "done" messages. -%>
+<%# Logged-in staff see it inside the staff workspace, everyone else sees it with the public header and footer. -%>
 <% if(typeof office!=='undefined' && user && office.titles[user.role]){ %>
   <%- include('workspace/start',{section:errorArea.key,detail:'Request'}) %>
   <section class="surface inset receipt">

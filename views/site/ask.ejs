@@ -1,6 +1,9 @@
+<%# The "Ask SR&C" chat box on public pages. ask-srca.js sends the question to /api/ask-srca and shows the answer. -%>
+<%# The button stays hidden until the JavaScript loads, so it never shows up broken. -%>
 <button type="button" class="ask-launch" id="ask-launch" aria-haspopup="dialog" aria-controls="ask-dialog" hidden>
   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 1-8 8H8l-5 3 1.5-6A8 8 0 1 1 20 11Z"/><path d="M8 10h7m-7 4h4"/></svg>Ask SR&amp;C
 </button>
+<%# A dialog element is a built-in popup. aria-live makes screen readers read new answers out loud. -%>
 <dialog id="ask-dialog" class="ask-dialog" aria-labelledby="ask-title">
   <div class="ask-layout">
     <header><h2 id="ask-title">Ask SR&amp;C</h2><button type="button" data-close aria-label="Close chat" autofocus>×</button></header>

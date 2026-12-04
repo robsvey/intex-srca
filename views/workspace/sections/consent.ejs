@@ -1,3 +1,4 @@
+<%# Consent register: every photo and story and whether the people in it gave permission. Staff can verify or withdraw. -%>
 <form class="query-tools" role="search"><label>Find permission<input type="search" name="q" value="<%=search%>" placeholder="Name, guardian, project or date"></label><button>Search</button></form>
 <nav class="section-jumps" aria-label="Consent sections"><a href="#photos">Photo permissions</a><a href="#stories">Field stories</a></nav>
 <section class="surface" id="photos"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'consent'}) %></span><h2>Photo permissions</h2><span class="count"><%=rows.length%></span></div>

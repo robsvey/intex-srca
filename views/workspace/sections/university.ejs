@@ -1,3 +1,4 @@
+<%# University projects: score and approve team applications, post projects, and review milestone reports. -%>
 <nav class="section-jumps" aria-label="University sections"><a href="#applications">Applications</a><a href="#projects">Projects</a><a href="#milestones">Milestones</a></nav>
 <section class="surface" id="applications"><div class="surface-head"><span class="tile-icon"><%- include('../icon',{name:'university'}) %></span><h2>Applications</h2><span class="count"><%=apps.length%></span></div>
 <% if(!apps.length){ %><div class="empty"><strong>No university applications yet</strong><p>Applications arrive here when a university team applies for an open project.</p></div><% } apps.forEach(a=>{ %><details class="record"><summary><span><strong><%=a.university%></strong><small><%=a.title%></small></span><%- include('../pill',{label:a.decision}) %></summary><div class="record-body"><p><a href="/admin/crm/<%=a.inquiry_id%>">Read application →</a></p>

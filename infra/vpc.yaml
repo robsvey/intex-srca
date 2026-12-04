@@ -1,3 +1,5 @@
+# CloudFormation template: running it in AWS builds our network (VPC, subnets, security groups)
+# so the database sits in private subnets and only our app servers can reach it.
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   SRCA INTEX - foundational network. VPC 10.20.0.0/16 (does not overlap the

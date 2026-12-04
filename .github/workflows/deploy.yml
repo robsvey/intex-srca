@@ -29,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # The steps GitHub runs each time we merge to main.
       - name: Check out code
         uses: actions/checkout@v4
 
@@ -41,6 +42,7 @@ jobs:
       - name: Install dependencies (fails fast if package-lock is broken)
         run: npm ci
 
+      # Checks every file loads and runs our tests first, so a broken change never gets deployed.
       - name: Sanity check - app files load without syntax errors
         run: node --check index.js && for f in routes/*.js db/*.js; do node --check "$f"; done
 
@@ -49,6 +51,7 @@ jobs:
           export PATH="$(pg_config --bindir):$PATH"
           npm test
 
+      # From here on it logs in to AWS, uploads the code and tells Elastic Beanstalk to switch to the new version.
       - name: Log in to AWS (temporary credentials)
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -76,6 +79,7 @@ jobs:
           aws elasticbeanstalk update-environment --environment-name "$EB_ENV" --version-label "$VERSION"
           aws elasticbeanstalk wait environment-updated --environment-names "$EB_ENV"
 
+      # After deploying, checks the live site is up and still protected before calling the deploy a success.
       - name: Verify deploy
         env:
           PUBLIC_PRESENTATION_EXPECTED: ${{ vars.PUBLIC_PRESENTATION_EXPECTED }}
