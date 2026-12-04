@@ -1,3 +1,4 @@
+<%# Shown once after an admin adds a field officer, so they can give the passcode to the officer in person. It isn't stored in plain text. -%>
 <%- include('start',{section:'operations',detail:'Field passcode'}) %>
 <section class="surface inset receipt"><h1>Field officer added</h1><p>Share this passcode privately with the officer. It is shown once.</p>
 <dl><dt>Field email</dt><dd><%=address%></dd><dt>Device passcode</dt><dd><code class="secret"><%=pin%></code></dd></dl>

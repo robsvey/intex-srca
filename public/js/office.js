@@ -1,3 +1,5 @@
+// Small helpers for the staff workspace pages.
+// Opens and closes the sidebar menu on phones.
 const menu = document.querySelector('.rail-toggle');
 const rail = document.querySelector('.office-rail');
 const small = window.matchMedia('(max-width: 800px)');
@@ -13,6 +15,7 @@ if (menu) {
     if(event.key==='Escape' && rail.classList.contains('menu-open')) {setMenu(false);menu.focus();}
   });
 }
+// If a link points to a collapsed section, open it automatically.
 function revealAnchor() {
   const target = document.getElementById(location.hash.slice(1));
   if (target instanceof HTMLDetailsElement) target.open=true;
@@ -23,10 +26,12 @@ document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('c
   if(target instanceof HTMLDetailsElement) target.open=true;
 }));
 revealAnchor();
+// Print button for the donor update worksheet.
 document.querySelector('[data-print]')?.addEventListener('click',()=>window.print());
 const intro=document.querySelector('[data-print-source]');
 const output=document.querySelector('[data-print-copy]');
 if(intro && output) intro.addEventListener('input',()=>{output.textContent=intro.value;});
+// On the "add a project or business" form, only show the fields for the type that's picked.
 const kind = document.querySelector('select[name="kind"]');
 if (kind) {
   function showFields() {
@@ -42,6 +47,7 @@ if (kind) {
   showFields();
 }
 
+// Live donor preview on the field review form: as staff type the public summary, the preview card updates.
 document.querySelectorAll('.donor-review').forEach(form => {
   const preview = form.querySelector('.donor-preview');
   const fields = form.elements;
@@ -64,6 +70,7 @@ document.querySelectorAll('.donor-review').forEach(form => {
   updatePreview();
 });
 
+// Team access form: field officers get a passcode field, office staff get an email invitation instead.
 const teamForm=document.querySelector('[data-team-form]');
 if(teamForm){
   function updateTeamForm(){

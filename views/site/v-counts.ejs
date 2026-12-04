@@ -1,6 +1,9 @@
+<%# The row of big numbers on the home page. "results" is calculated in lib/records.js from approved field reports, -%>
+<%# so the numbers update by themselves when staff approve new reports. -%>
 <section class="v6-counts" aria-label="Program results">
   <div class="frame v6-counts-row">
     <% for(const result of Object.values(results)){ %>
+      <%# data-count lets site.js animate the number counting up. -%>
       <div><b><% if(result.value!=null){ %><span data-count="<%=result.value%>"><%=result.value.toLocaleString('en-US')%></span><% }else{ %>—<% } %></b>
         <span><%=result.label%></span><small><a href="/impact#program-results"><%=result.date?'Through '+result.date:'Awaiting a reported count'%></a></small></div>
     <% } %>

@@ -1,3 +1,5 @@
+<%# The shared site password page (from lib/site-access.js). It's a standalone page with its own styles -%>
+<%# because it shows before the visitor is allowed to load anything else from the site. -%>
 <!doctype html>
 <html lang="en"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -17,6 +19,7 @@
   <header>Solomon Rise &amp; Care</header>
   <h1>Enter the site password</h1>
   <p>Use the password shared by the team to continue.</p>
+  <%# The password is posted to /site-access and checked with bcrypt on the server. "next" is the page to go back to afterwards. -%>
   <form method="post" action="/site-access">
     <input type="hidden" name="next" value="<%=next%>">
     <label>Site password<input type="password" name="password" autocomplete="current-password" required <% if(error){ %>aria-describedby="access-error"<% } %>></label>

@@ -1,1 +1,3 @@
+<%# Simple confirm page with one button. Used for the email-change confirmation and the unsubscribe link (see lib/relationships.js). -%>
+<%# It's a POST button instead of a plain link so email scanners that open links can't confirm by accident. -%>
 <%- include('../partials/header') %><section class="frame field-reports"><h1><%=title%></h1><form method="post"><button class="button"><%=action%></button></form></section><%- include('../partials/footer') %>

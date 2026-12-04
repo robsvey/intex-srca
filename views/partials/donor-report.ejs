@@ -1,6 +1,8 @@
+<%# One approved field report card (province, date, summary and photos). Used in lists of reports. -%>
 <article class="donor-report-card">
   <small><span data-donor-province><%=report.province%></span> · <time datetime="<%=report.day%>"><%=report.day%></time></small>
   <h3 data-donor-title><%=report.target%></h3>
   <p data-donor-summary><%=report.summary || report.kind.replaceAll('_',' ')%></p>
+  <%# Photos load from our /media route, which only sends photos with verified consent. -%>
   <% for(const photo of report.photos){ %><img class="field-photo" loading="lazy" width="320" src="<%=mediaPath%><%=photo%>" alt="Photograph for the reviewed field report"><% } %>
 </article>

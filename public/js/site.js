@@ -1,3 +1,5 @@
+// Browser code for the public site. Everything here is extra; the pages still work without JavaScript.
+// Contact form: splits it into two steps and checks fields before sending. The server checks everything again anyway.
 const inquiry=document.querySelector('[data-inquiry]');
 if(inquiry){
   const role=inquiry.elements.type;
@@ -7,6 +9,7 @@ if(inquiry){
   const context=document.querySelector('[data-form-heading]'),explanation=document.querySelector('[data-role-copy]');
   let step=0,supportEdited=false;
   const regionList=inquiry.querySelector('#region-list');
+  // Shows the right state/province list for the chosen country.
   function updateRegion(){
     const country=inquiry.elements.country;
     const recognized=[...document.querySelector('#country-list').options].find(opt=>opt.value.toLowerCase()===country.value.trim().toLowerCase());
@@ -27,6 +30,7 @@ if(inquiry){
   inquiry.elements.state.addEventListener('input',updateRegion);
   inquiry.elements.country.addEventListener('input',updateRegion);updateRegion();
   inquiry.elements.organizationKind.addEventListener('change',orgFields);
+  // Shows or hides fields depending on who is contacting us (donor, university, business...).
   function setRole(changed=false){
     const selected=role.value;
     inquiry.querySelectorAll('[data-types]').forEach(group=>{
@@ -74,6 +78,7 @@ if(inquiry){
     consent:'Give the team permission to reply.',university:'Enter your university.',program:'Enter your academic program.',
     organization:'Enter your organization.',role:'Enter your role.'
   };
+  // Shows friendly error messages next to each field and moves focus to the first problem (helps screen reader users).
   function updateErrors(stage){
     stage.querySelectorAll('[data-choice-group]').forEach(group=>{
       const first=group.querySelector('input:enabled');
@@ -135,6 +140,7 @@ if(inquiry){
   });
   next.addEventListener('click',()=>{if(validate(stages[0]))show(1,true);});
   back.addEventListener('click',()=>show(0,true));
+  // On submit: check step 1, move to step 2, then check step 2 before the form is actually sent.
   inquiry.addEventListener('submit',event=>{
     if(!validate(stages[0])){event.preventDefault();return;}
     if(step===0){event.preventDefault();show(1,true);return;}
@@ -149,6 +155,8 @@ if(printReports){
   printReports.addEventListener('click',()=>window.print());
 }
 
+// Counting-up animation for the big numbers, using the GSAP animation library.
+// It's skipped if the visitor turned on reduced motion or is on a slow connection.
 const counts=[...document.querySelectorAll('[data-count]')];
 const heading=document.querySelector('.mission h1,.editorial-intro h1,.audience-choices h1');
 if((counts.length||heading)&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'')){
@@ -175,6 +183,7 @@ if((counts.length||heading)&&!matchMedia('(prefers-reduced-motion: reduce)').mat
 }
 
 
+// The home page video only loads from YouTube/Vimeo when someone clicks play, so the page stays fast.
 const videoLink = document.querySelector('[data-video-player]');
 videoLink?.addEventListener('click', event => {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -189,11 +198,13 @@ videoLink?.addEventListener('click', event => {
   player.focus();
 });
 
+// Province filter on the Impact page submits as soon as you pick a province.
 const provinceFilter=document.querySelector('[data-province-filter]');
 if(provinceFilter){
   provinceFilter.querySelector('button').hidden=true;
   provinceFilter.elements.province.addEventListener('change',()=>provinceFilter.requestSubmit());
 }
+// Shows 6 reports at first (2 on phones) with a "Show more reports" button.
 const reportList=document.getElementById('report-list');
 if(reportList){
   const toggle=document.querySelector('.report-toggle');

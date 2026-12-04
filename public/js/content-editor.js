@@ -1,3 +1,5 @@
+// Browser code for the page editor in the staff workspace.
+// Search box on the list of website pages.
 const searchLabel=document.querySelector('[data-page-search]');
 if(searchLabel){
   const rows=[...document.querySelectorAll('.cms-page-row')];
@@ -9,6 +11,7 @@ if(searchLabel){
   });
 }
 
+// Everything below runs on the page editor screen: phone/desktop preview, adding sections, and live preview.
 const editor=document.getElementById('page-editor');
 if(editor){
   const frame=document.querySelector('.cms-viewport iframe');
@@ -26,6 +29,7 @@ if(editor){
     workspace.dataset.panel=choice.dataset.panel;
     for(const button of panels.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button===choice));
   });
+  // Shrinks the preview so a full desktop-sized page fits in the panel.
   function fitPreview(){
     const available=viewport.clientWidth;
     if(!available)return;
@@ -45,6 +49,7 @@ if(editor){
     fitPreview();
   });
   new ResizeObserver(fitPreview).observe(viewport);
+  // Stops clicks on links and buttons inside the preview, so staff don't leave the editor by accident.
   function bindPreview(){
     const doc=frame.contentDocument;
     if(!doc)return;
@@ -55,6 +60,7 @@ if(editor){
   frame.addEventListener('load',bindPreview);
   bindPreview();
 
+  // Add, move and remove sections, and refresh the preview a moment after staff stop typing.
   const add=editor.querySelector('[data-add-section]');
   if(add){
     const list=editor.querySelector('[data-block-list]');
@@ -73,6 +79,7 @@ if(editor){
         linkText.closest('label').hidden=!block.querySelector('[name="link"]').value;
       }
     }
+    // Sends the unsaved form to the preview route and shows the result. Nothing is saved until staff click Save or Publish.
     async function refreshPreview(){
       if(!editor.checkValidity())return;
       const current=revision;
@@ -99,6 +106,7 @@ if(editor){
     }
     add.hidden=false;
     syncControls();
+    // "Add section" copies the hidden template from content-editor.ejs (up to 8 sections).
     add.addEventListener('click',()=>{
       if(list.children.length>=limit)return;
       const block=document.getElementById('cms-block-template').content.cloneNode(true);

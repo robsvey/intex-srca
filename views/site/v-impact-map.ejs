@@ -4,6 +4,7 @@
 const provincePhoto={Malaita:'malaita'};
 // Nudge crowded pins apart on the map (Honiara office, Guadalcanal and Central sit close together).
 const nudge={Guadalcanal:[505,372],Central:[468,272]}; %>
+<%# If someone opened one report from a link, show that report next to the map. Otherwise show the intro and map key. -%>
 <section id="report-map" class="v-impact-hero<%=mapReport?' showing-report':''%>" aria-labelledby="impact-title">
   <div class="frame v-impact-grid">
     <div class="v-impact-copy">
@@ -23,6 +24,7 @@ const nudge={Guadalcanal:[505,372],Central:[468,272]}; %>
       <div class="v5-actions" style="justify-content:flex-start"><a class="button donate" href="/contact?type=Donor&amp;from=impact">Donate</a><a class="v5-ghost" href="<%=hasPublishedReports?'#records':'#program-results'%>"><%=hasPublishedReports?'Read field reports':'See program results'%></a></div>
       <% } %>
     </div>
+    <%# The map image with a pin for the Honiara office and one pin per province that has published reports. -%>
     <div class="v-impact-map">
       <img class="v6-coast" src="/css/atlas-night.svg" width="800" height="560" alt="Map of the Solomon Islands">
       <a class="v-pin v-pin-office" style="left:<%=418/8%>%;top:<%=318/5.6%>%" href="/about">
@@ -30,6 +32,7 @@ const nudge={Guadalcanal:[505,372],Central:[468,272]}; %>
         <span class="v-pin-card" aria-hidden="true"><b>Honiara office</b><span>Guadalcanal · where every field report is checked before it’s published</span><span class="v-pin-more">Meet the team →</span></span>
         <span class="sr-only">Honiara office, Guadalcanal</span>
       </a>
+      <%# footprint has one row per province (from provinceResults in lib/records.js). The x/y numbers become percentages to place each pin. -%>
       <% footprint.forEach(row=>{ const photo=provincePhoto[row.name]; const [px,py]=nudge[row.name]||[row.x,row.y]; %>
         <a class="v-pin <%=mapReport?.province===row.name?'report-pin':''%> <%=photo?'':'v-pin-count'%>" style="left:<%=px/8%>%;top:<%=py/5.6%>%" href="/impact?province=<%=encodeURIComponent(row.name)%>#records" aria-label="<%=row.name%>: <%=row.count%> published <%=row.count===1?'report':'reports'%>">
           <% if(photo){ %><img src="/assets/<%=photo%>-small.webp" alt=""><% }else{ %><span class="v-pin-num"><%=row.count%></span><% } %>

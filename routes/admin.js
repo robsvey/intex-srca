@@ -1,3 +1,5 @@
+// Routes for the staff workspace at /admin (only for logged-in staff). This is where most of our CRUD happens:
+// the inquiry CRM, reviewing field reports, editing website pages, consent records, university projects and staff accounts.
 const crypto=require('node:crypto');
 const {provinces}=require('../lib/field-capture');
 const express=require('express');
@@ -5,8 +7,11 @@ const {db,wrap,fail,text,id,email,transaction,audit,allowed,tokenHash}=require('
 const {stages,roleTypes,pages}=require('../lib/site');
 const {donorCardSQL,programProvinceSQL,published,metrics}=require('../lib/records');
 const router=express.Router();
+// Role checks (see allowed() in lib/common.js):
+// read = admins, editors and viewers can look, write = only admins and editors can change things, admin = admins only.
 const read=allowed('admin','editor','viewer'),write=allowed('admin','editor'),admin=allowed('admin');
 const office=require('../lib/office');
+// Runs before every /admin page. It figures out which sidebar tab to highlight and shows any "Saved" message.
 router.use('/admin',(req,res,next)=>{
   res.locals.office=office;
   const [,area,detail]=req.path.split('/');
@@ -21,21 +26,28 @@ router.use('/admin',(req,res,next)=>{
   }
   next();
 });
+// saved() stores a short success message in the session, then redirects. The next page shows it once and deletes it.
+// Redirecting after a POST means refreshing the page won't submit the form again.
 function saved(req,res,path,message){
   req.session.officeNotice={path:path.split(/[?#]/)[0],message};
   res.redirect(303,path);
 }
+// view() renders the main workspace layout (views/workspace/admin.ejs) with the right section.
 function view(res,section,values={}){return res.render('workspace/admin',{section,title:office.areas[section],stages,roleTypes,pages,...values});}
+// READ the latest rows from audit_log for the activity feed, with the staff member's first name from a JOIN.
 async function recentActivity(limit,includeSignIns=true){
   const {rows}=await db.query(`SELECT a.action,a.table_name,a.created_at,s.first_name
     FROM audit_log a JOIN staff s USING(staff_id) WHERE ($2 OR a.action NOT IN ('login','password login'))
     ORDER BY audit_id DESC LIMIT $1`,[limit,includeSignIns]);
   return rows;
 }
+// GET /admin is the dashboard staff see right after they log in.
+// These are our logged-in metrics: new inquiries, field reports waiting for review, and reports published to the public.
 router.get('/admin',read,wrap(async(req,res)=>{
   const {rows:[counts]}=await db.query(`SELECT (SELECT count(*) FROM inquiry WHERE pipeline_stage='New') inquiries,
     (SELECT count(*) FROM field_entry WHERE review_status='pending' AND NOT superseded AND cardinality(missing_details)=0) pending,
     (SELECT count(*) FROM field_entry WHERE review_status='approved' AND public_verified) published`);
+  // Also show the 5 oldest items still waiting (inquiries and field reports) and the 5 latest staff actions.
   const [{rows:waiting},log]=await Promise.all([
     db.query(`SELECT * FROM (
       (SELECT 'crm' kind,i.inquiry_id id,concat_ws(' ',c.first_name,c.last_name) label,i.inquiry_type detail,i.submitted_at waiting_since
@@ -49,12 +61,15 @@ router.get('/admin',read,wrap(async(req,res)=>{
   ]);
   view(res,'overview',{counts,waiting,log});
 }));
+// GET /admin/crm is the READ (list) page of our CRM. It shows inquiries with search, filters and paging.
 router.get('/admin/crm',read,wrap(async(req,res)=>{
   const value=k=>typeof req.query[k]==='string'?req.query[k].slice(0,80):'';
   const filter=Object.fromEntries(['q','stage','type','owner','pillar'].map(key=>[key,value(key).trim()]));
   filter.queue=['mine','unassigned','due'].includes(req.query.queue)?req.query.queue:'';
   if(['mine','unassigned'].includes(filter.queue))filter.owner='';
   const page=office.pageNumber(req.query.page);
+  // One query with optional filters. Each "($1='' OR ...)" means "only filter if the user picked something".
+  // "stale" flags inquiries nobody has answered after 5 business days.
   const result=await db.query(`SELECT * FROM (
     SELECT i.inquiry_id,i.inquiry_type,i.pipeline_stage,i.owner_staff_id,i.submitted_at,c.first_name,c.last_name,c.email,c.org_name,
       concat_ws(' ',s.first_name,s.last_name) owner,
@@ -66,13 +81,17 @@ router.get('/admin/crm',read,wrap(async(req,res)=>{
       AND ($5='' OR strpos(lower(concat_ws(' ',c.first_name,c.last_name,c.email,c.org_name)),lower($5))>0)
     ) contacts WHERE ($6='' OR ($6='mine' AND owner_staff_id=$7) OR ($6='unassigned' AND owner_staff_id IS NULL) OR ($6='due' AND stale))
     ORDER BY submitted_at DESC,inquiry_id DESC LIMIT $8 OFFSET $9`,
+    // We ask for 26 rows when we only show 25. If we get 26 back we know there's a next page.
     [filter.stage,filter.type,filter.owner,filter.pillar,filter.q,filter.queue,req.user.id,office.pageSize+1,(page-1)*office.pageSize]);
   const rows=result.rows.slice(0,office.pageSize);
   const {rows:staff}=await db.query("SELECT staff_id,first_name,last_name,role_name FROM staff JOIN staff_role USING(role_id) WHERE is_active AND password_hash LIKE '$2%' ORDER BY first_name");
   const {rows:pillars}=await db.query('SELECT * FROM pillar ORDER BY pillar_id');
   view(res,'crm',{rows,staff,pillars,filter,page,more:result.rows.length>office.pageSize});
 }));
+// GET /admin/crm/:id is the READ (detail) page for one inquiry. We JOIN contact to get the person's info,
+// then load their notes, extra contacts, staff list, and the AI triage suggestion.
 router.get('/admin/crm/:id(\\d+)',read,wrap(async(req,res)=>{
+  // xmin is a hidden Postgres version number. We use it to catch two staff editing the same contact at the same time.
   const {rows:[item]}=await db.query('SELECT i.*,c.first_name,c.last_name,c.email,c.phone,c.org_name,c.org_role,c.country,c.state,c.xmin::text AS contact_version FROM inquiry i JOIN contact c USING(contact_id) WHERE inquiry_id=$1',[id(req.params.id)]);
   if(!item)fail(404,'Inquiry unavailable.');
   const {rows:[interests]}=await db.query(`SELECT
@@ -86,11 +105,13 @@ router.get('/admin/crm/:id(\\d+)',read,wrap(async(req,res)=>{
   const {rows:[lastReview]}=await db.query('SELECT reviewed,created_at FROM triage_review WHERE inquiry_id=$1 ORDER BY id DESC LIMIT 1',[item.inquiry_id]);
   res.render('workspace/inquiry',{suggestion,pillars,lastReview,interests,delivery:require('../lib/mail').enabled(),title:'Inquiry '+item.inquiry_id,item,staff,notes,people,stages,roleTypes,ai:!!process.env.BEDROCK_MODEL_ID});
 }));
+// POST /admin/crm/:id is the UPDATE route for one inquiry. The form's "action" field says which button was clicked.
 router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
   const n=id(req.params.id),b=req.body;
   await transaction(async c=>{
     const {rows:[q]}=await c.query('SELECT * FROM inquiry WHERE inquiry_id=$1 FOR UPDATE',[n]);
     if(!q)fail(404,'Inquiry unavailable.');
+    // Edit the contact's name, phone, organization, etc. The xmin check means it only saves if nobody else changed it first.
     if(b.action==='profile'){
       const profile=await c.query(`UPDATE contact SET first_name=$1,last_name=$2,phone=$3,org_name=$4,
         org_role=$5,country=$6,state=$7 WHERE contact_id=$8 AND xmin::text=$9`,
@@ -100,6 +121,7 @@ router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
       await audit(c,req.user.id,'update','contact',q.contact_id);
       return;
     }
+    // Move the inquiry to a new pipeline stage, change its type, or assign a different owner.
     if(b.action==='update'){
       if(!stages.includes(b.stage)||!roleTypes.includes(b.type))fail(400,'Choose a listed stage and inquiry type.');
       const owner=b.owner?id(b.owner):null;
@@ -107,12 +129,16 @@ router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
       const status=({New:'new',Contacted:'responded','In conversation':'in_progress','Partner/Donor':'responded',Closed:'closed'})[b.stage];
       await c.query("UPDATE inquiry SET pipeline_stage=$2,status=$3,owner_staff_id=$4,inquiry_type=$5 WHERE inquiry_id=$1",[n,b.stage,status,owner,b.type]);
       await c.query('UPDATE ai_triage SET overridden=true WHERE inquiry_id=$1 AND suggested_type<>$2',[n,b.type]);
+    // Mark that we responded (used for the "no reply after 5 days" warning).
     }else if(b.action==='responded'){
       await c.query('UPDATE inquiry SET first_response_at=coalesce(first_response_at,now()) WHERE inquiry_id=$1',[n]);
+    // CREATE a staff note on this contact.
     }else if(b.action==='note'){
       await c.query('INSERT INTO contact_note(contact_id,staff_id,note_text) VALUES($1,$2,$3)',[q.contact_id,req.user.id,text(b.note,3000)]);
+    // CREATE an extra person at the same organization.
     }else if(b.action==='person'){
       await c.query('INSERT INTO additional_contact(contact_id,first_name,last_name,email,role_title) VALUES($1,$2,$3,$4,$5)',[q.contact_id,text(b.first,50),text(b.last,50),email(b.email),text(b.role,100,false)]);
+    // Save a reply draft, or send it. Sending puts the email in mail_outbox and lib/mail.js sends it through AWS SES.
     }else if(b.action==='draft'||b.action==='send'){
       const draft=text(b.draft,5000);
       await c.query('UPDATE inquiry SET draft_reply=$2,draft_approved_by=$3 WHERE inquiry_id=$1',[n,draft,b.action==='send'?req.user.id:null]);
@@ -122,10 +148,13 @@ router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
         await c.query("INSERT INTO mail_outbox(inquiry_id,recipient,subject,body,kind) SELECT $1,email,$2,$3,'reply' FROM contact WHERE contact_id=$4 ON CONFLICT(inquiry_id,kind) DO NOTHING",[n,'Your inquiry to Solomon Rise & Care',draft+'\n\n'+req.user.name+' · Solomon Rise & Care',q.contact_id]);
       }
     }else fail(400,'Unknown action.');
+    // Every change is written to the audit log.
     await audit(c,req.user.id,'update','inquiry',n);
   });saved(req,res,'/admin/crm/'+n,({responded:'Response recorded.',profile:'Contact information saved.',update:'Contact details saved.',note:'Staff note added.',person:'Contact added.',draft:'Reply draft saved.',send:'Reply queued for delivery.'})[b.action]);
 }));
+// Re-run the AI triage for one inquiry.
 router.post('/admin/crm/:id/triage',write,wrap(async(req,res)=>{await require('../lib/assistant').triage(id(req.params.id));saved(req,res,'/admin/crm/'+id(req.params.id),'Triage refreshed.');}));
+// Ask the AI (AWS Bedrock) to write a reply draft. Staff read and edit it before sending, it never sends on its own.
 router.post('/admin/crm/:id/ai',write,wrap(async(req,res)=>{
   const n=id(req.params.id);let draft;
   try{draft=await require('../lib/assistant').suggest(n);}catch{}
@@ -133,6 +162,8 @@ router.post('/admin/crm/:id/ai',write,wrap(async(req,res)=>{
   await transaction(async c=>{await c.query('UPDATE inquiry SET draft_reply=$2,draft_approved_by=NULL WHERE inquiry_id=$1',[n,draft]);await audit(c,req.user.id,'draft','inquiry',n);});
   saved(req,res,'/admin/crm/'+n,'Reply suggestion saved.');
 }));
+// GET /admin/field is the review queue for reports sent in from the field app. Staff approve or reject each one
+// before anything shows on the public site.
 router.get('/admin/field',read,wrap(async(req,res)=>{
   const queue=['pending','approved','rejected','public','missing','filed','archive'].includes(req.query.queue)?req.query.queue:'';
   const entry=req.query.entry?id(req.query.entry):null;
@@ -147,6 +178,7 @@ router.get('/admin/field',read,wrap(async(req,res)=>{
     WHERE ($5::int IS NULL OR f.project_id=$5) AND ($2::int=f.field_entry_id OR ($2 IS NULL AND (NOT f.superseded OR $1='archive'))) AND ($1='' OR ($1='archive' AND f.superseded) OR ($1='missing' AND cardinality(f.missing_details)>0) OR ($1='filed' AND f.filed) OR (f.review_status=$1 AND NOT f.filed AND cardinality(f.missing_details)=0) OR ($1='public' AND f.review_status='approved' AND f.public_verified))
     ORDER BY (f.review_status='pending') DESC, f.synced_at DESC,f.field_entry_id DESC LIMIT $3 OFFSET $4`,[queue,entry,office.pageSize+1,(page-1)*office.pageSize,project]);
   const {rows:conflicts}=await db.query('SELECT x.*,f.note,f.monthly_revenue,f.hours_worked,f.employees,f.people_served,f.operating_cost FROM entry_conflict x JOIN field_entry f USING(field_entry_id) WHERE NOT resolved ORDER BY x.created_at');
+  // Find projects that look like duplicates (same name or same village) so staff can merge them.
   const {rows:similar}=await db.query(`SELECT a.project_id a_id,b.project_id b_id,a.project_name a_name,b.project_name b_name,a.village a_place,b.village b_place
     FROM project a JOIN project b ON a.project_id<b.project_id AND a.pillar_id=b.pillar_id
     AND (lower(trim(a.project_name))=lower(trim(b.project_name)) OR (length(a.village)>0 AND lower(a.village)=lower(b.village)))
@@ -155,6 +187,7 @@ router.get('/admin/field',read,wrap(async(req,res)=>{
   const {rows:businessList}=await db.query('SELECT business_id,business_name,province FROM business ORDER BY business_name');
   view(res,'field',{similar,provinces,businessList,project,rows:result.rows.slice(0,office.pageSize),conflicts,queue,entry,page,more:result.rows.length>office.pageSize});
 }));
+// Merge two duplicate projects, or mark them as different.
 router.post('/admin/field-projects/reconcile',write,wrap(async(req,res)=>{
   const first=id(req.body.first),second=id(req.body.second);
   if(first>=second)fail(400,'Choose two different projects.');
@@ -171,6 +204,8 @@ router.post('/admin/field-projects/reconcile',write,wrap(async(req,res)=>{
   });
   saved(req,res,'/admin/field','Project directory updated.');
 }));
+// POST /admin/field/:id saves the review decision (approved, rejected, pending) for one field report.
+// The version number makes sure nobody else reviewed it at the same time.
 router.post('/admin/field/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id),b=req.body;
   if(!['approved','rejected','pending'].includes(b.status))fail(400,'Choose a review decision.');
@@ -188,6 +223,8 @@ router.post('/admin/field/:id',write,wrap(async(req,res)=>{
         await c.query('UPDATE field_entry SET business_id=$2,missing_details=$3 WHERE field_entry_id=$1',[n,business,record.missing_details]);
       }
       if(b.status==='approved'&&record.missing_details.length)fail(400,'Complete the missing details before approval.');
+      // For school fee receipts, staff enter the verified amount and reference number. We check the same receipt
+      // wasn't already counted, so donors don't see the same payment twice.
       if(record.entry_type==='school_payment'&&b.status==='approved'){
         const category=text(b.feeClass,30);
         if(!['School fee','Uniform','Books','Supplies','Other'].includes(category))fail(400,'Classify this receipt.');
@@ -199,10 +236,12 @@ router.post('/admin/field/:id',write,wrap(async(req,res)=>{
         if(category==='School fee'&&rowCount)fail(409,'This school payment was already verified.');
         await c.query('UPDATE field_entry SET fee_class=$2,payment_sbd=$3,payment_reference=$4 WHERE field_entry_id=$1',[n,category,amount,reference]);
       }
+      // Save a copy of the old record in field_revision before changing it, so changes can be traced.
       await c.query('INSERT INTO field_revision(entry_id,previous_record) VALUES($1,$2)',[n,record]);
       if(b.province&&!provinces.includes(b.province))fail(400,'Choose a public province.');
       await c.query('UPDATE field_entry SET filed=false,public_province=$2 WHERE field_entry_id=$1',[n,b.province||null]);
     }
+    // UPDATE the review status. public_verified=true is what allows a report to show on the public site.
     const result=await c.query('UPDATE field_entry SET review_status=$2,public_verified=$3,public_summary=$4,review_note=$5,reviewed_by=$6,reviewed_at=now(),version=version+1 WHERE field_entry_id=$1 AND version=$7',[n,b.status,b.status==='approved'&&b.publish==='yes',text(b.summary,750,false),text(b.note,1500,false),req.user.id,id(b.version)]);
     if(!result.rowCount)fail(409,'The record changed. Reload it and review the newest version.');
     await audit(c,req.user.id,'review','field_entry',n);
@@ -210,6 +249,7 @@ router.post('/admin/field/:id',write,wrap(async(req,res)=>{
   if(b.status==='approved' && b.publish==='yes') return saved(req,res,'/admin/field?entry='+n,'Public reporting decision saved.');
   saved(req,res,'/admin/field','Review decision saved.');
 }));
+// When the same report was edited in two places, staff choose which version to keep.
 router.post('/admin/conflicts/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id);
   await transaction(async c=>{
@@ -234,6 +274,7 @@ router.post('/admin/conflicts/:id',write,wrap(async(req,res)=>{
 const cms=require('../lib/page-content');
 const renderPage=require('../lib/render-page');
 const {photos}=require('../lib/editorial');
+// GET /admin/content lists every public page and whether it has a draft or published version.
 router.get('/admin/content',read,wrap(async(req,res)=>{
   const [{rows:versions},{rows:businesses},{rows:pillars},{rows:projects}]=await Promise.all([
     db.query("SELECT DISTINCT ON (p.slug) p.slug,v.status,v.created_at FROM page p JOIN page_version v USING(page_id) WHERE v.status IN ('published','draft') ORDER BY p.slug,v.version_no DESC"),
@@ -243,6 +284,7 @@ router.get('/admin/content',read,wrap(async(req,res)=>{
   ]);
   view(res,'content',{cms,versions,businesses,pillars,projects});
 }));
+// All saved versions of one page (newest first) and who edited each one.
 async function revisions(slug){
   if(!Object.hasOwn(cms.paths,slug))fail(404,'Page unavailable.');
   return (await db.query(`SELECT v.page_version_id AS id,v.version_no,v.status,v.created_at,s.first_name,s.last_name
@@ -260,6 +302,7 @@ async function selectedContent(slug,history,version){
   const raw=record?office.pageText(record):null;
   return {selected,raw,copy:cms.contentFor(slug,raw)};
 }
+// GET /admin/content/:slug opens the page editor for one page.
 router.get('/admin/content/:slug',read,wrap(async(req,res)=>{
   const slug=req.params.slug,history=await revisions(slug);
   const page=await selectedContent(slug,history,req.query.version);
@@ -268,6 +311,7 @@ router.get('/admin/content/:slug',read,wrap(async(req,res)=>{
     title:cms.labels[slug],detail:cms.labels[slug],edit:req.user.role!=='viewer'
   });
 }));
+// Preview a page version exactly how donors will see it, before publishing.
 router.get('/admin/content/:slug/preview',read,wrap(async(req,res)=>{
   const slug=req.params.slug,history=await revisions(slug),{raw}=await selectedContent(slug,history,req.query.version);
   res.locals.cmsPreview=true;
@@ -283,6 +327,8 @@ router.post('/admin/content/:slug/preview',write,wrap(async(req,res)=>{
   res.set({'Cache-Control':'private, no-store','X-SRCA-Preview':'page','X-Robots-Tag':'noindex'});
   return renderPage(req,res,slug,cms.fromForm(slug,req.body));
 }));
+// POST /admin/content saves the page editor. We never overwrite old text: every save INSERTs a new
+// page_version row as a draft, and publishing marks one version as published. That gives us full history.
 router.post('/admin/content',write,wrap(async(req,res)=>{
   const b=req.body,slug=b.slug;
   if(!Object.hasOwn(cms.paths,slug))fail(400,'Choose a public page.');
@@ -290,6 +336,7 @@ router.post('/admin/content',write,wrap(async(req,res)=>{
   await transaction(async c=>{
     const {rows:[p]}=await c.query('INSERT INTO page(slug,title) VALUES($1,$2) ON CONFLICT(slug) DO UPDATE SET slug=excluded.slug RETURNING page_id',[slug,pages[slug][0]]);
     const {rows:history}=await c.query('SELECT page_version_id AS id,version_no,status,body FROM page_version WHERE page_id=$1 ORDER BY version_no DESC',[p.page_id]);
+    // If someone else saved this page after you opened it, you have to reload so you don't erase their changes.
     if(b.base!==undefined&&b.base!==revisionKey(history))fail(409,'Another editor changed this page. Open the latest version before saving your changes.');
     const active=history.find(v=>v.status!=='archived');
     if(slug==='home' && active && !Object.hasOwn(copy,'videoUrl')){
@@ -314,11 +361,13 @@ router.post('/admin/content',write,wrap(async(req,res)=>{
   });
   saved(req,res,'/admin/content/'+slug,publish?'Page published.':'Draft saved.');
 }));
+// Publishing archives the old published version and marks the new one published. The site always shows the published one.
 async function publishVersion(c,pageId,versionId,staffId){
   await c.query("UPDATE page_version SET status='archived' WHERE page_id=$1 AND status='published' AND page_version_id<>$2",[pageId,versionId]);
   const result=await c.query("UPDATE page_version SET status='published',published_at=now() WHERE page_version_id=$1 AND status<>'published'",[versionId]);
   if(result.rowCount)await audit(c,staffId,'publish','page_version',versionId);
 }
+// Publish an older version again (used to roll back a page).
 router.post('/admin/content/:id/publish',write,wrap(async(req,res)=>{
   const n=id(req.params.id);
   const slug=await transaction(async c=>{
@@ -328,6 +377,7 @@ router.post('/admin/content/:id/publish',write,wrap(async(req,res)=>{
     return v.slug;
   });saved(req,res,'/admin/content/'+slug,'Page published.');
 }));
+// CREATE a new project or business that field reports can be linked to. Province and map location are required.
 router.post('/admin/targets',write,wrap(async(req,res)=>{
   const b=req.body,name=text(b.name,150),province=text(b.province,50),description=text(b.description,3000);
   if(!['Central','Choiseul','Guadalcanal','Isabel','Makira-Ulawa','Malaita','Rennell and Bellona','Temotu','Western'].includes(province))fail(400,'Choose a Solomon Islands province.');
@@ -343,6 +393,8 @@ router.post('/admin/targets',write,wrap(async(req,res)=>{
     }else fail(400,'Choose a target type.');
   });saved(req,res,'/admin/content#programs','Field program added.');
 }));
+// GET /admin/consent lists photos and stories with the people in them and whether they gave permission.
+// ILIKE is a case-insensitive search.
 router.get('/admin/consent',read,wrap(async(req,res)=>{
   const search=String(req.query.q||'').trim().slice(0,100),page=office.pageNumber(req.query.page);
   const limit=office.pageSize,offset=(page-1)*limit;
@@ -361,6 +413,7 @@ router.get('/admin/consent',read,wrap(async(req,res)=>{
     ORDER BY story_id DESC LIMIT $2 OFFSET $3`,[search,limit+1,offset]);
   view(res,'consent',{rows:rows.slice(0,limit),stories:stories.slice(0,limit),page,search,more:rows.length>limit||stories.length>limit});
 }));
+// Shows the signed permission record (names, guardian, date, signature) for a photo or story.
 router.get('/admin/permission/:kind/:id',read,wrap(async(req,res)=>{
   const isPhoto=req.params.kind==='photo';
   if(!isPhoto&&req.params.kind!=='story')fail(404,'Permission record unavailable.');
@@ -371,6 +424,7 @@ router.get('/admin/permission/:kind/:id',read,wrap(async(req,res)=>{
     WHERE c.${source}_id=$1 ORDER BY cp.person_id`,[id(req.params.id)]);
   res.set('Cache-Control','private, no-store').render('workspace/permission',{title:'Signed permission',rows,source});
 }));
+// Staff can withdraw a photo from public use (which also pulls any stories with the same people), or mark consent as checked.
 router.post('/admin/consent/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id);await transaction(async c=>{
     if(req.body.action==='withdraw'){
@@ -388,7 +442,10 @@ router.post('/admin/consent/:id',write,wrap(async(req,res)=>{
     await audit(c,req.user.id,'consent','photo',n);
   });saved(req,res,'/admin/consent',req.body.action==='verify'?'Photo consent verified.':'Public use withdrawn.');
 }));
+// Staff-only photo viewer. Photos are private, so they're only sent through this route after a role check.
 router.get('/admin/media/:id',read,wrap(async(req,res)=>{const {rows:[p]}=await db.query('SELECT image_bytes,file_key,mime_type FROM photo WHERE photo_id=$1 AND withdrawn_at IS NULL',[id(req.params.id)]);await require('../lib/media').respond(res,p);}));
+// Public photo route. A photo only shows on the donor site if the report was approved, consent was verified,
+// and nobody withdrew their permission.
 router.get('/media/:id',wrap(async(req,res)=>{
   const {rows:[p]}=await db.query(`SELECT p.image_bytes,p.file_key,p.mime_type FROM photo p JOIN field_entry f USING(field_entry_id)
     WHERE p.photo_id=$1 AND f.review_status='approved' AND f.public_verified AND p.consent_verified AND p.withdrawn_at IS NULL AND p.original_kind='public'
@@ -396,6 +453,7 @@ router.get('/media/:id',wrap(async(req,res)=>{
     AND NOT EXISTS(SELECT 1 FROM photo_consent pc WHERE pc.photo_id=p.photo_id AND pc.consent_withdrawn_at IS NOT NULL)`,[id(req.params.id)]);
   res.set('Cache-Control','no-store');await require('../lib/media').respond(res,p);
 }));
+// University projects: READ the open projects, team applications, milestone plans and reports.
 router.get('/admin/university',read,wrap(async(req,res)=>{
   const {rows:calls}=await db.query('SELECT * FROM university_call ORDER BY id DESC');
   const {rows:apps}=await db.query('SELECT a.*,c.title,i.university FROM university_application a JOIN university_call c ON c.id=a.call_id JOIN inquiry i USING(inquiry_id) ORDER BY a.id DESC');
@@ -403,6 +461,7 @@ router.get('/admin/university',read,wrap(async(req,res)=>{
   const {rows:plans}=await db.query('SELECT *,due_date::text AS day FROM milestone_plan ORDER BY due_date,id');
   view(res,'university',{calls,apps,reports,plans});
 }));
+// CREATE a new university project.
 router.post('/admin/university',write,wrap(async(req,res)=>{
   await transaction(async c=>{const {rows:[call]}=await c.query('INSERT INTO university_call(title,body,open) VALUES($1,$2,$3) RETURNING id',[text(req.body.title,150),text(req.body.body,4000),req.body.open==='yes']);await audit(c,req.user.id,'create','university_call',call.id);});saved(req,res,'/admin/university','Project saved.');
 }));
@@ -415,6 +474,8 @@ router.post('/admin/university/:id/call-status',write,wrap(async(req,res)=>{
   });
   saved(req,res,'/admin/university','Project updated.');
 }));
+// Staff score a university team's application (fit, feasibility, impact) and approve or decline it.
+// Approved teams get a private link to send progress reports. We only save a hash of it, so we show the link once here.
 router.post('/admin/university/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id),decision=req.body.decision;
   const scores=['fit','feasibility','impact'].map(key=>req.body[key]);
@@ -435,6 +496,7 @@ router.post('/admin/university/:id',write,wrap(async(req,res)=>{
   if(token)return res.render('workspace/team-link',{title:'Team milestone link',privateCredential:true,link:'/milestone/'+token});
   saved(req,res,'/admin/university','Application decision saved.');
 }));
+// Schedule a milestone (due date and payment amount) for an approved team.
 router.post('/admin/university/:id/plan',write,wrap(async(req,res)=>{
   const n=id(req.params.id),amount=positiveAmount(req.body.amount),due=req.body.due;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(due)||!Number.isFinite(Date.parse(due))||new Date(due).toISOString().slice(0,10)!==due)fail(400,'Choose a valid due date.');
@@ -448,6 +510,7 @@ function positiveAmount(value){
   if(!/^\d{1,8}(?:\.\d{1,2})?$/.test(String(value))||Number(value)<=0)fail(400,'Enter a positive amount in SBD.');
   return value;
 }
+// Accept a milestone report or ask the team for changes.
 router.post('/admin/milestones/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id),status=req.body.status;
   if(!['Accepted','Changes requested'].includes(status))fail(400,'Choose a status.');
@@ -457,6 +520,7 @@ router.post('/admin/milestones/:id',write,wrap(async(req,res)=>{
     await audit(c,req.user.id,'review','milestone_report',n);
   });saved(req,res,'/admin/university','Milestone review saved.');
 }));
+// Only admins can approve releasing money for a milestone, and then record the payment. This keeps two steps for spending.
 router.post('/admin/milestones/:id/approve-release',admin,wrap(async(req,res)=>{
   const n=id(req.params.id);
   await transaction(async c=>{
@@ -475,6 +539,7 @@ router.post('/admin/milestones/:id/funding',admin,wrap(async(req,res)=>{
     await audit(c,req.user.id,'record funding','milestone_report',n);
   });saved(req,res,'/admin/university','Payment recorded.');
 }));
+// Operations page: system status, the full activity log, and (for admins) the team list.
 router.get('/admin/operations',read,wrap(async(req,res)=>{
   const {rows:[stats]}=await db.query('SELECT now() db_time,(SELECT count(*) FROM mail_outbox WHERE sent_at IS NULL) waiting,(SELECT count(*) FROM entry_conflict WHERE NOT resolved) conflicts');
   const log=await recentActivity(25);
@@ -489,6 +554,8 @@ router.get('/admin/operations',read,wrap(async(req,res)=>{
 }));
 const access=require('../lib/staff-access');
 const teamPath='/admin/operations#team-access';
+// Admins add teammates here. Office staff get an email invite to set their own password, so admins never know anyone's password.
+// Field officers get an 8-digit passcode instead.
 router.post('/admin/operations/team-access',admin,wrap(async(req,res)=>{
   const {first,last,email:address,role}=req.body;
   if(!['field','viewer','editor'].includes(role))fail(400,'Choose a team access level.');
@@ -506,6 +573,7 @@ router.post('/admin/operations/team-access',admin,wrap(async(req,res)=>{
   if(pin && !req.body.pin)return res.set('Cache-Control','private, no-store').render('workspace/staff-access',{title:'Field passcode',address:recipient,pin});
   saved(req,res,teamPath,role==='field'?'Field officer added.':'Invitation queued for '+recipient+'.');
 }));
+// Resend an invitation email.
 router.post('/admin/operations/team-access/:id/resend',admin,wrap(async(req,res)=>{
   await transaction(async c=>{
     const {rows:[u]}=await c.query('SELECT staff_id,email FROM staff WHERE staff_id=$1 AND is_active AND invitation_pending FOR UPDATE',[id(req.params.id)]);
@@ -515,6 +583,7 @@ router.post('/admin/operations/team-access/:id/resend',admin,wrap(async(req,res)
   });
   saved(req,res,teamPath,'Invitation queued.');
 }));
+// Turns on or off the email code for field officers when they sign in.
 router.post('/admin/operations/field-verification',admin,wrap(async(req,res)=>{
   await transaction(async c=>{
     await c.query('UPDATE field_access_policy SET require_email=$1 WHERE singleton',[req.body.requireEmail==='on']);
@@ -522,6 +591,7 @@ router.post('/admin/operations/field-verification',admin,wrap(async(req,res)=>{
   });
   saved(req,res,teamPath,'Field sign-in setting saved.');
 }));
+// Change a field officer's passcode or email setting. A new passcode signs them out on their old devices.
 router.post('/admin/operations/team-access/:id/field',admin,wrap(async(req,res)=>{
   const n=id(req.params.id),hash=req.body.pin?await access.passcodeHash(req.body.pin):null;
   await transaction(async c=>{
@@ -535,6 +605,8 @@ router.post('/admin/operations/team-access/:id/field',admin,wrap(async(req,res)=
   });
   saved(req,res,teamPath,'Field officer access saved.');
 }));
+// Builds a draft donor update for a date range from approved results and published stories.
+// The AI only writes the thank-you opening. All numbers come straight from our database.
 router.post('/admin/operations/donor-update',write,wrap(async(req,res)=>{
   const {start,end}=req.body;
   const isDay=value=>typeof value==='string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -557,6 +629,7 @@ router.post('/admin/operations/donor-update',write,wrap(async(req,res)=>{
   await audit(db,req.user.id,'prepare donor update','field_entry',0);
   res.render('workspace/donor-update',{title:'Donor update draft',start,end,intro,entries,stories});
 }));
+// Admins can download the CRM or approved field data as a CSV file to open in Excel.
 router.get('/admin/export/:kind',admin,wrap(async(req,res)=>{
   const kind=req.params.kind;
   const sql={crm:`SELECT i.inquiry_id,first_name,last_name,email,inquiry_type,pipeline_stage,submitted_at,organization_kind,
@@ -564,6 +637,7 @@ router.get('/admin/export/:kind',admin,wrap(async(req,res)=>{
     FROM inquiry i JOIN contact USING(contact_id) ORDER BY i.inquiry_id`,field:"SELECT field_entry_id,entry_date,entry_type,people_served,employees,hours_worked,monthly_revenue,reviewed_at FROM field_entry WHERE review_status='approved' AND NOT superseded AND NOT filed AND cardinality(missing_details)=0 ORDER BY field_entry_id"};
   if(!Object.hasOwn(sql,kind))fail(404,'Unknown export.');
   const data=await transaction(async c=>{const result=await c.query(sql[kind]);await audit(c,req.user.id,'export',kind,0);return result;});
+  // Puts every value in quotes, and adds a ' in front of anything starting with = + - @ so Excel won't run it as a formula.
   const keys=data.fields.map(f=>f.name), cell=v=>{let s=v instanceof Date?v.toISOString():String(v??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
   res.attachment('srca-'+kind+'.csv').type('text/csv').send([keys.map(cell).join(','),...data.rows.map(r=>keys.map(k=>cell(r[k])).join(','))].join('\r\n'));
 }));

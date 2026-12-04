@@ -1,18 +1,25 @@
+<%# The landing page (home page). page.ejs includes this when the slug is "home". -%>
+<%# The headline and intro text come from the database, so staff can change them in the page editor without touching code. -%>
 <section class="v6-hero" aria-labelledby="home-title">
+  <%# Big hero photo. The <source> line loads a smaller photo on phones so it loads faster. -%>
   <picture class="v6-hero-photo">
     <source media="(max-width: 760px)" srcset="/assets/<%=heroPhoto%>-small.webp">
     <img src="/assets/<%=heroPhoto%>.webp" alt="<%=photos[heroPhoto]%>" width="1200" height="1600" fetchpriority="high">
   </picture>
   <div class="frame v6-hero-copy">
+    <%# Splits the headline after the first sentence so the second half can be styled differently. -%>
     <% const split=title.indexOf('. '); %>
     <h1 id="home-title"><% if(split>0){ %><%=title.slice(0,split+1)%> <em><%=title.slice(split+2)%></em><% }else{ %><%=title%><% } %></h1>
     <p class="v5-lead"><%=lead%></p>
+    <%# The main buttons: Donate and See where it goes. -%>
     <div class="v5-actions"><a class="button donate v5-big" href="#give">Donate</a><a class="v5-ghost" href="/about#programs">See where it goes</a></div>
   </div>
 </section>
 
+<%# The big numbers (students, water stations, jobs), counted live from approved field reports. -%>
 <%- include('v-counts') %>
 
+<%# Donate section. Donations go through the contact form; the site doesn't take payments. -%>
 <section class="v5-give" id="give" aria-labelledby="give-title">
   <div class="frame v5-give-inner">
     <div>
@@ -29,6 +36,7 @@
   </div>
 </section>
 
+<%# Photo grid of the people the programs support. -%>
 <section class="v-people" aria-labelledby="people-title">
   <div class="frame">
     <div class="v-people-head"><div>

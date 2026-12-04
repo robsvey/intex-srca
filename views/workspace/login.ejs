@@ -1,3 +1,4 @@
+<%# Staff sign-in page. One template handles every step of logging in; lib/auth.js sends "step" to say which form to show. -%>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#163d36"><title><%=title%> | Solomon Rise &amp; Care</title><link rel="icon" href="/assets/srca-logo-icon-color.svg"><link rel="stylesheet" href="/css/office.css"></head>
 <body class="office"><a class="skip" href="#main">Skip to content</a>
 <main class="signin" id="main"><div class="signin-card">
@@ -5,6 +6,7 @@
 <div class="signin-form"><a href="/" aria-label="SRCA public website"><img src="/assets/srca-logo-full-color.svg" alt="Solomon Rise &amp; Care" width="150" height="48"></a>
 <h1><%=title%></h1>
 <% if(typeof error==='string'){ %><p role="alert" class="form-error"><%=error%></p><% } %>
+<%# Step 1: email and password. Posts to /login. type="password" hides what's typed, and autocomplete helps password managers. -%>
 <% if(step==='password'){ %>
   <p>Enter your password. We’ll email you a six-digit sign-in code.</p>
   <form method="post" action="/login"><input type="hidden" name="next" value="<%=next%>">
@@ -13,14 +15,17 @@
     <button>Continue</button>
   </form><a class="text-link" href="/login/forgot">Forgot password?</a>
   <a class="text-link" href="/field">Sign in with a field passcode</a>
+<%# Step 2: the 6-digit code we emailed (two-step verification). Posts to /login/verify. -%>
 <% }else if(step==='email'){ %>
   <p>Enter the six-digit code we emailed you. It expires in 10 minutes.</p>
   <form method="post" action="/login/verify"><label>Email code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus></label><button>Verify and sign in</button></form>
   <form method="post" action="/login/resend"><button class="secondary">Send a new code</button></form>
+<%# Forgot password: we email a reset link that lasts 30 minutes. -%>
 <% }else if(step==='forgot'){ %>
   <form method="post" action="/login/forgot"><label>Staff email<input type="email" name="email" autocomplete="email" required></label><button>Email reset link</button></form>
 <% }else if(step==='requested'){ %>
   <p>If that address belongs to an active office account, a password reset link is on its way. It expires in 30 minutes.</p>
+<%# Invite, reset and device steps: pick a new password (at least 14 characters) and/or an 8-digit field passcode. -%>
 <% }else if(['invite','reset','device'].includes(step)){ %>
   <form method="post" action="/login/<%=step%>">
     <% if(step==='device' && changing){ %><label>Current office password<input type="password" name="password" autocomplete="current-password" required></label><% } %>

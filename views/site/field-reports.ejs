@@ -1,3 +1,4 @@
+<%# List of approved field reports on the Impact and Accountability pages. On Impact you can filter by province. -%>
 <section id="records" class="frame field-reports">
   <div class="spread-heading"><h2><%=province?province+' field reports':'Published field reports'%></h2>
     <% if(slug==='impact' && footprint.length){ %><form data-province-filter method="get" action="/impact#records" class="inline"><label>Province<select name="province">

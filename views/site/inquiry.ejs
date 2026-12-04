@@ -1,8 +1,11 @@
+<%# The contact / donation inquiry form. This is how the public CREATES a record in our CRM. -%>
+<%# It posts to /inquiries in routes/public.js, which checks everything again on the server before saving. -%>
 <% const givingType=['Donor','Institutional funder'].includes(preselected);
 const presetPillar=({'/work/education':'Education','/work/water':'Basic Human Needs','/work/jobs':'Job Creation'})[source];
 const firstSupport=preselected==='University'?'Student project':givingType?'Funding':'';
 const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:inquiryCopy[preselected])||[title,lead];
 %>
+<%# Left side: heading and photo. The text changes depending on who is contacting us (donor, university, business...). -%>
 <section class="frame giving-form-layout" id="giving-form">
   <aside class="giving-context">
     <h1 data-form-heading><%=formTitle%></h1>
@@ -14,11 +17,14 @@ const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:
     <% } %>
   </aside>
   <noscript><style>.enhanced-role{display:none}</style></noscript>
+  <%# The form. requestId stops a double click from saving twice. "website" is a hidden trap field that only bots fill in. -%>
   <form id="inquiry-sheet" class="inquiry-sheet" action="/inquiries" method="post" data-inquiry>
     <input type="hidden" name="requestId" value="<%=requestId%>"><input type="hidden" name="source" value="<%=source%>">
     <label hidden>Website<input name="website" tabindex="-1" autocomplete="off"></label>
     <ol class="form-progress" hidden aria-label="Form progress"><li aria-current="step">Your interests</li><li>Your details</li></ol>
+    <%# Step 1: what they're interested in. The program and support choices come from the database (pillar and support_type tables). -%>
     <section data-step="1"><h2 tabindex="-1">Your interests</h2>
+      <%# Without JavaScript, the type can be changed with plain links instead of the dropdown. -%>
       <noscript><p>Contacting us as <strong><%=preselected%></strong>. Change your role</p>
         <nav class="role-links" aria-label="Inquiry type"><% roleTypes.filter(t=>t!==preselected).forEach(t=>{ %><a href="/contact?<%=new URLSearchParams({type:t,from:sourceSlug}).toString()%>#inquiry-sheet"><%=t%></a><% }) %></nav>
       </noscript>
@@ -30,6 +36,7 @@ const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:
       <label>Your message to the team<textarea name="message" required maxlength="4500" rows="3"><%=inquiryMessage%></textarea></label>
       <button type="button" class="button donate" data-next hidden>Continue to your details →</button>
     </section>
+    <%# Step 2: contact details. These become the contact row in our database. -%>
     <section data-step="2"><h2 tabindex="-1">Your details</h2>
       <div class="request-summary" data-request-summary hidden>
         <div><strong>Your selections</strong><button type="button" data-edit-choices>Edit interests</button></div>
@@ -44,6 +51,7 @@ const [formTitle,formLead]=(contactOverride&&preselected==='Donor'?[title,lead]:
       <label data-org data-types="Business|Institutional funder|Other" <%= ['Business','Institutional funder'].includes(preselected)?'':'hidden'%>>Organization<input name="organization" maxlength="150" autocomplete="organization" data-required-for="Business|Institutional funder"></label>
       <details class="optional-fields"><summary>Additional contact details (optional)</summary><label>Phone<input name="phone" maxlength="30" type="tel" autocomplete="tel"></label></details>
       <label data-job data-types="Business|Institutional funder|University|Other">Your role<input name="role" maxlength="100" autocomplete="organization-title"></label>
+      <%# They must agree to be contacted. The newsletter checkbox is optional and saved as newsletter_opt_in. -%>
       <label class="check"><input type="checkbox" name="consent" value="yes" required>I agree to be contacted about this inquiry.</label>
       <label class="check"><input type="checkbox" name="newsletter" value="yes">Send me occasional program updates.</label>
       <div class="form-actions"><button type="button" data-back hidden>← Back</button><button class="donate" data-submit><%=givingType?'Send gift inquiry':'Send inquiry'%></button></div>
