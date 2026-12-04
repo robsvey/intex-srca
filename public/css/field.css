@@ -800,3 +800,38 @@ dialog::backdrop {
   color: white;
   flex: 2;
 }
+
+#draft-section { margin-bottom: 1.5rem; }
+#draft-section .visit-list { margin-bottom: 0; }
+#draft-status:empty { display: none; }
+#draft-status { margin: .5rem 0; color: var(--muted); }
+#reauth { margin-bottom: 1rem; }
+#sync:disabled { color: var(--muted); background: var(--paper); border-color: var(--line); cursor: default; }
+#local-list > .receipt-row { display: block; }
+#local-list summary, #draft-list li { display: flex; align-items: center; gap: .7rem; }
+#local-list summary { min-height: 48px; }
+#local-list summary::after { content: "+"; margin-left: auto; font-size: 1.3rem; }
+#local-list details[open] > summary::after { content: "−"; }
+#local-list summary strong, #local-list summary small { display: block; }
+#draft-list li { flex-wrap: wrap; }
+#draft-list .draft-actions { display: flex; gap: .25rem; margin-left: auto; }
+.queue-detail { margin: .65rem 0 0; }
+.queue-detail dt { font-weight: 650; }
+.queue-detail dd { margin: 0 0 .5rem; }
+.previews li .photo-preview { display: block; position: static; height: auto; width: auto; padding: .25rem; background: var(--white); color: var(--green); border: 1px solid var(--line); font-size: .9rem; }
+.photo-preview img { object-fit: contain; background: var(--paper); }
+.photo-preview span { display: block; }
+#photo-viewer { width: min(94vw, 50rem); max-height: 96dvh; padding: 1rem; }
+.viewer-tools { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+#viewer-frame { display: grid; align-items: start; overflow: auto; max-height: 65vh; background: var(--paper); }
+#viewer-image { margin-inline: auto; display: block; max-width: 100%; max-height: 64vh; object-fit: contain; }
+#viewer-frame.zoomed { display: block; }
+#viewer-frame.zoomed #viewer-image { width: max(175%, var(--photo-width)); max-width: none; max-height: none; }
+#local-list .previews li { border: 0; padding: 0; }
+
+#photo-removal:not(:empty) { margin: .7rem 0 .35rem; }
+#photo-recovery { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+#photo-recovery button:disabled { color: var(--muted); background: var(--paper); cursor: default; }
+#sample-receipt, #practice-review { margin-block: .5rem; }
+.practice-strip #practice-receipt { display: block; margin-top: .6rem; }
+body[data-practice] .notebook-title { flex-wrap: wrap; }

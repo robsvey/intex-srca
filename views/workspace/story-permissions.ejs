@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#163f35"><title>Story permissions | Field notebook</title>
+<link rel="icon" href="/assets/srca-logo-icon-color.svg"><link rel="stylesheet" href="/css/field.css?v=9">
+<link rel="stylesheet" href="/css/story-permissions.css"><script src="/js/story-permissions.js" defer></script>
+</head><body class="story-permissions">
+<%- include('field-icons') %><a class="skip" href="#main" data-pijin="Go long buk">Skip to content</a>
+<header class="field-bar"><div class="bar-inner"><a href="/field" aria-label="Field notebook / Buk blong filwok"><img src="/assets/srca-logo-full-white.svg" width="133" height="43" alt="Solomon Rise &amp; Care"></a>
+<div class="language" role="group" aria-label="Language / Langwis"><button type="button" lang="en" data-lang="en" aria-pressed="true">English</button><button type="button" lang="pis" data-lang="pis" aria-pressed="false">Pijin</button></div></div></header>
+<main id="main" tabindex="-1">
+  <nav class="permission-nav" aria-label="Field notebook / Buk blong filwok">
+    <a href="/field" data-pijin="Gobak long buk">Back to notebook</a>
+    <a href="/field#queue" data-pijin="Long fon">On phone</a><a href="/field#history" data-pijin="Send finis">Sent</a>
+  </nav>
+  <div class="notebook-title"><h1 data-pijin="Pamis fo serem stori">Story permissions</h1>
+    <span class="signal" id="permission-network" role="status"><svg class="glyph" aria-hidden="true"><use href="#i-online"></use></svg><span data-pijin="Online">Online</span></span></div>
+  <div id="permission-status" role="status" data-initial-error="<%= error||'' %>">
+    <% if(error==='changed'){ %>This version is no longer available. Review the current story.
+    <% }else if(error==='grant'){ %>Confirm permission before signing.
+    <% }else if(error){ %>Enter the full name of the signer shown.<% } %>
+  </div>
+  <a class="text-link" id="permission-reload" href="/field/story-permissions" hidden data-pijin="Openem stori moa">Reopen latest stories</a>
+  <div id="permissions">
+  <p id="no-stories" <%=rows.length?'hidden':''%> data-pijin="No eni stori wea nidim niu saen distaem.">No revised stories need a signature.</p>
+  <% rows.forEach(r=>{ %><article class="sheet" data-story>
+    <h2 lang="" dir="auto"><%= r.title %></h2><p class="permission-wording" lang="" dir="auto"><%= r.body %></p>
+    <form method="post" action="/field/story-permissions" autocomplete="off">
+      <input type="hidden" name="revision" value="<%= r.id %>"><input type="hidden" name="person" value="<%= r.person_id %>">
+      <p><strong><span data-pijin="Saen blong">Signature of</span> <%= r.signer %></strong><% if(r.is_minor){ %> · <span data-pijin="Gadien blong">Guardian for</span> <%= r.full_name %><% } %></p>
+      <label><span data-pijin="Taepem ful nem blong iu fo saen">Type your full name to sign</span><input name="signature" required maxlength="100" autocomplete="off"></label>
+      <label class="check"><input type="checkbox" name="grant" value="yes" required><span data-pijin="Mi agri fo SRCA i serem nem blong stori an olketa toktok blong stori wea mi lukim long hia long pablik.">I give SRCA permission to publish the title and the exact story shown above.</span></label>
+      <button type="submit" class="primary" data-pijin="Saen fo disfala stori">Sign this version</button>
+    </form>
+  </article><% }); %></div>
+</main></body></html>

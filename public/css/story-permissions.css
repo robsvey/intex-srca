@@ -1,0 +1,9 @@
+.story-permissions main { max-width:48rem; }
+.permission-nav { display:flex; align-items:center; flex-wrap:wrap; gap:.3rem 1.2rem; margin-bottom:1rem; }
+.permission-nav a { display:inline-flex; align-items:center; min-height:44px; }
+.story-permissions .notebook-title { flex-wrap:wrap; }
+.story-permissions .sheet { max-width:none; margin:1.25rem 0; overflow-wrap:anywhere; }
+.permission-wording { white-space:pre-wrap; line-height:1.6; }
+.story-permissions form { border-top:1px solid var(--line); margin-top:1.5rem; padding-top:1rem; }
+.story-permissions .check { align-items:flex-start; margin:1rem 0; }
+.story-permissions #permission-status:not(:empty) { margin:1rem 0; }

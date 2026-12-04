@@ -38,7 +38,7 @@
     <small>Officers using the team setting follow this choice on their next connection.</small><button>Save team setting</button>
   </form>
   <div class="inset"><h3>Teammates</h3>
-  <% for(const person of team){ %><div class="team-person"><strong><%=person.first_name%> <%=person.last_name%></strong> · <%=office.titles[person.role_name]||'Field officer'%>
+  <% for(const person of team){ %><div class="team-person" id="teammate-<%=person.staff_id%>"><strong><%=person.first_name%> <%=person.last_name%></strong> · <%=office.titles[person.role_name]||'Field officer'%>
     <small><%=person.email%></small>
     <% if(person.invitation_pending){ %><form method="post" action="/admin/operations/team-access/<%=person.staff_id%>/resend"><small>Invitation pending</small><button class="secondary">Resend invitation</button></form>
     <% }else if(person.role_name==='field'){ %><details><summary>Edit field sign-in</summary><form method="post" action="/admin/operations/team-access/<%=person.staff_id%>/field">

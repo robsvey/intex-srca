@@ -10,10 +10,10 @@ initdb -D "$scratch/cluster" -U srca_test_owner -A trust --no-locale --encoding=
 pg_ctl -D "$scratch/cluster" -l "$scratch/postgres.log" -o "-h '' -p $PGPORT -k $PGHOST" start >/dev/null
 export PGUSER=srca_test_owner
 createdb "$PGDATABASE"
-for migration in db/migrations/002_*.sql db/migrations/003_*.sql db/migrations/004_*.sql db/migrations/005_*.sql db/migrations/007_office_workflows.sql db/migrations/008_audit_permissions.sql db/migrations/009_teammate_access.sql; do
+for migration in db/migrations/002_*.sql db/migrations/003_*.sql db/migrations/004_*.sql db/migrations/005_*.sql db/migrations/007_office_workflows.sql db/migrations/008_audit_permissions.sql db/migrations/009_teammate_access.sql db/migrations/010_milestone_feedback.sql db/migrations/011_receipt_evidence.sql; do
   psql -X -v ON_ERROR_STOP=1 -f "$migration" >/dev/null
 done
 export DB_HOST="$PGHOST" DB_PORT="$PGPORT" DB_NAME="$PGDATABASE" DB_USER="$PGUSER" DB_SSL=false NODE_ENV=test
 export SESSION_SECRET="$(node -p 'require("node:crypto").randomBytes(48).toString("hex")')"
 export MAIL_FROM='' BEDROCK_MODEL_ID=''
-node --test --test-concurrency=1 tests/production.test.js tests/site-access.test.js
+node --test --test-concurrency=1 tests/production.test.js tests/site-access.test.js tests/field-practice.test.js

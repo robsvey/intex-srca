@@ -3,7 +3,7 @@
 <%- include('start') %><header class="page-title"><h1>Public directory</h1></header>
 <% for(const kind of kinds){const entries=items.filter(i=>i.kind===kind); %>
 <section class="surface"><div class="surface-head"><h2><%=({Document:'Governance documents',Leader:'Leadership',Partner:'Partners','Donor contact':'Donor contact'})[kind]%></h2><span class="count"><%=entries.length%></span></div>
-<% for(const item of (edit?[...entries,null]:entries)){ %><details class="record"><summary><%=item?item.title:'Add '+kind.toLowerCase()%> <% if(item){ %><small><%=item.published?'Published':'Private'%></small><% } %></summary>
+<% for(const item of (edit?[...entries,null]:entries)){ %><details class="record" <% if(item){ %>id="directory-<%=item.id%>"<% } %>><summary><%=item?item.title:'Add '+kind.toLowerCase()%> <% if(item){ %><small><%=item.published?'Published':'Private'%></small><% } %></summary>
 <%# enctype multipart/form-data is needed because this form can upload a PDF file. -%>
 <% if(edit){ %><form method="post" enctype="multipart/form-data" class="record-body">
 <input type="hidden" name="kind" value="<%=kind%>"><% if(item){ %><input name="id" type="hidden" value="<%=item.id%>"><input name="version" type="hidden" value="<%=item.version%>"><% } %>

@@ -2,15 +2,17 @@
 // the inquiry CRM, reviewing field reports, editing website pages, consent records, university projects and staff accounts.
 const crypto=require('node:crypto');
 const {provinces}=require('../lib/field-capture');
+const {loadConflicts}=require('../lib/field-conflicts');
 const express=require('express');
 const {db,wrap,fail,text,id,email,transaction,audit,allowed,tokenHash}=require('../lib/common');
 const {stages,roleTypes,pages}=require('../lib/site');
-const {donorCardSQL,programProvinceSQL,published,metrics}=require('../lib/records');
+const {verifiedPhotoSQL,publicRecordSQL,donorCardSQL,programProvinceSQL,published,metrics}=require('../lib/records');
 const router=express.Router();
 // Role checks (see allowed() in lib/common.js):
 // read = admins, editors and viewers can look, write = only admins and editors can change things, admin = admins only.
 const read=allowed('admin','editor','viewer'),write=allowed('admin','editor'),admin=allowed('admin');
 const office=require('../lib/office');
+const {eligibleOwnerSQL,eligibleOwners,validateOwner}=require('../lib/relationships');
 // Runs before every /admin page. It figures out which sidebar tab to highlight and shows any "Saved" message.
 router.use('/admin',(req,res,next)=>{
   res.locals.office=office;
@@ -36,9 +38,23 @@ function saved(req,res,path,message){
 function view(res,section,values={}){return res.render('workspace/admin',{section,title:office.areas[section],stages,roleTypes,pages,...values});}
 // READ the latest rows from audit_log for the activity feed, with the staff member's first name from a JOIN.
 async function recentActivity(limit,includeSignIns=true){
-  const {rows}=await db.query(`SELECT a.action,a.table_name,a.created_at,s.first_name
-    FROM audit_log a JOIN staff s USING(staff_id) WHERE ($2 OR a.action NOT IN ('login','password login'))
-    ORDER BY audit_id DESC LIMIT $1`,[limit,includeSignIns]);
+  const {rows}=await db.query(`WITH recent AS (
+    SELECT * FROM audit_log WHERE $2 OR action NOT IN ('login','password login','email code login','field sign in')
+    ORDER BY audit_id DESC LIMIT $1
+  )
+  SELECT a.action,a.table_name,a.record_id,a.created_at,s.first_name,s.last_name,pg.slug,
+    ph.field_entry_id AS photo_report,x.field_entry_id AS conflict_report,x.alternative_id,
+    (SELECT i.inquiry_id FROM inquiry i WHERE a.table_name='contact' AND i.contact_id=a.record_id
+       ORDER BY i.submitted_at DESC,i.inquiry_id DESC LIMIT 1) AS contact_inquiry,
+    teammate.staff_id AS team_record
+  FROM recent a JOIN staff s USING(staff_id)
+  LEFT JOIN page_version v ON a.table_name='page_version' AND v.page_version_id=a.record_id
+  LEFT JOIN page pg ON pg.page_id=v.page_id
+  LEFT JOIN photo ph ON a.table_name='photo' AND ph.photo_id=a.record_id
+  LEFT JOIN entry_conflict x ON a.table_name='entry_conflict' AND x.conflict_id=a.record_id
+  LEFT JOIN staff teammate ON a.table_name='staff' AND teammate.staff_id=a.record_id AND teammate.is_active
+    AND (teammate.invitation_pending OR teammate.field_passcode_hash IS NOT NULL OR teammate.password_hash LIKE '$2%')
+  ORDER BY a.audit_id DESC`,[limit,includeSignIns]);
   return rows;
 }
 // GET /admin is the dashboard staff see right after they log in.
@@ -46,6 +62,7 @@ async function recentActivity(limit,includeSignIns=true){
 router.get('/admin',read,wrap(async(req,res)=>{
   const {rows:[counts]}=await db.query(`SELECT (SELECT count(*) FROM inquiry WHERE pipeline_stage='New') inquiries,
     (SELECT count(*) FROM field_entry WHERE review_status='pending' AND NOT superseded AND cardinality(missing_details)=0) pending,
+    (SELECT count(*) FROM field_entry WHERE NOT superseded AND cardinality(missing_details)>0) missing,
     (SELECT count(*) FROM field_entry WHERE review_status='approved' AND public_verified) published`);
   // Also show the 5 oldest items still waiting (inquiries and field reports) and the 5 latest staff actions.
   const [{rows:waiting},log]=await Promise.all([
@@ -72,10 +89,10 @@ router.get('/admin/crm',read,wrap(async(req,res)=>{
   // "stale" flags inquiries nobody has answered after 5 business days.
   const result=await db.query(`SELECT * FROM (
     SELECT i.inquiry_id,i.inquiry_type,i.pipeline_stage,i.owner_staff_id,i.submitted_at,c.first_name,c.last_name,c.email,c.org_name,
-      concat_ws(' ',s.first_name,s.last_name) owner,
+      concat_ws(' ',s.first_name,s.last_name) owner,s.staff_id IS NOT NULL AND NOT (${eligibleOwnerSQL}) AS needs_reassignment,
       (i.pipeline_stage<>'Closed' AND i.first_response_at IS NULL AND
        srca_business_days(i.submitted_at,now())>=5) stale
-    FROM inquiry i JOIN contact c USING(contact_id) LEFT JOIN staff s ON s.staff_id=i.owner_staff_id
+    FROM inquiry i JOIN contact c USING(contact_id) LEFT JOIN staff s ON s.staff_id=i.owner_staff_id LEFT JOIN staff_role r ON r.role_id=s.role_id
     WHERE ($1='' OR pipeline_stage=$1) AND ($2='' OR inquiry_type=$2) AND ($3='' OR owner_staff_id::text=$3)
       AND ($4='' OR EXISTS(SELECT 1 FROM inquiry_pillar ip WHERE ip.inquiry_id=i.inquiry_id AND ip.pillar_id::text=$4))
       AND ($5='' OR strpos(lower(concat_ws(' ',c.first_name,c.last_name,c.email,c.org_name)),lower($5))>0)
@@ -84,7 +101,10 @@ router.get('/admin/crm',read,wrap(async(req,res)=>{
     // We ask for 26 rows when we only show 25. If we get 26 back we know there's a next page.
     [filter.stage,filter.type,filter.owner,filter.pillar,filter.q,filter.queue,req.user.id,office.pageSize+1,(page-1)*office.pageSize]);
   const rows=result.rows.slice(0,office.pageSize);
-  const {rows:staff}=await db.query("SELECT staff_id,first_name,last_name,role_name FROM staff JOIN staff_role USING(role_id) WHERE is_active AND password_hash LIKE '$2%' ORDER BY first_name");
+  const {rows:staff}=await db.query(`SELECT s.staff_id,s.first_name,s.last_name,NOT (${eligibleOwnerSQL}) AS needs_reassignment
+    FROM staff s JOIN staff_role r USING(role_id)
+    WHERE (${eligibleOwnerSQL}) OR EXISTS(SELECT 1 FROM inquiry i WHERE i.owner_staff_id=s.staff_id)
+    ORDER BY s.first_name,s.last_name`);
   const {rows:pillars}=await db.query('SELECT * FROM pillar ORDER BY pillar_id');
   view(res,'crm',{rows,staff,pillars,filter,page,more:result.rows.length>office.pageSize});
 }));
@@ -92,22 +112,24 @@ router.get('/admin/crm',read,wrap(async(req,res)=>{
 // then load their notes, extra contacts, staff list, and the AI triage suggestion.
 router.get('/admin/crm/:id(\\d+)',read,wrap(async(req,res)=>{
   // xmin is a hidden Postgres version number. We use it to catch two staff editing the same contact at the same time.
-  const {rows:[item]}=await db.query('SELECT i.*,c.first_name,c.last_name,c.email,c.phone,c.org_name,c.org_role,c.country,c.state,c.xmin::text AS contact_version FROM inquiry i JOIN contact c USING(contact_id) WHERE inquiry_id=$1',[id(req.params.id)]);
+  const {rows:[item]}=await db.query('SELECT i.*,c.first_name,c.last_name,c.email,c.phone,c.org_name,c.org_role,c.country,c.state,c.xmin::text AS contact_version,concat_ws(\' \',s.first_name,s.last_name) AS owner_name FROM inquiry i JOIN contact c USING(contact_id) LEFT JOIN staff s ON s.staff_id=i.owner_staff_id WHERE inquiry_id=$1',[id(req.params.id)]);
   if(!item)fail(404,'Inquiry unavailable.');
   const {rows:[interests]}=await db.query(`SELECT
     ARRAY(SELECT p.pillar_name FROM inquiry_pillar ip JOIN pillar p USING(pillar_id) WHERE ip.inquiry_id=$1 ORDER BY p.pillar_id) programs,
     ARRAY(SELECT s.support_type_name FROM inquiry_support i JOIN support_type s USING(support_type_id) WHERE i.inquiry_id=$1 ORDER BY s.support_type_id) contributions`,[item.inquiry_id]);
   const {rows:notes}=await db.query('SELECT note_text,created_at FROM contact_note WHERE contact_id=$1 ORDER BY created_at DESC',[item.contact_id]);
   const {rows:people}=await db.query('SELECT first_name,last_name,email,role_title FROM additional_contact WHERE contact_id=$1 ORDER BY additional_contact_id',[item.contact_id]);
-  const {rows:staff}=await db.query("SELECT staff_id,first_name,last_name,role_name FROM staff JOIN staff_role USING(role_id) WHERE is_active AND password_hash LIKE '$2%' ORDER BY first_name");
+  const staff=await eligibleOwners(db);
+  const {rows:[reply]}=await db.query("SELECT body,sent_at,recipient FROM mail_outbox WHERE inquiry_id=$1 AND kind='reply'",[item.inquiry_id]);
   const {rows:[suggestion]}=await db.query('SELECT a.*,p.pillar_name,s.first_name owner FROM ai_triage a LEFT JOIN pillar p ON p.pillar_id=a.suggested_pillar_id LEFT JOIN staff s ON s.staff_id=a.suggested_owner_id WHERE a.inquiry_id=$1',[item.inquiry_id]);
   const {rows:pillars}=await db.query('SELECT pillar_id,pillar_name FROM pillar ORDER BY pillar_id');
   const {rows:[lastReview]}=await db.query('SELECT reviewed,created_at FROM triage_review WHERE inquiry_id=$1 ORDER BY id DESC LIMIT 1',[item.inquiry_id]);
-  res.render('workspace/inquiry',{suggestion,pillars,lastReview,interests,delivery:require('../lib/mail').enabled(),title:'Inquiry '+item.inquiry_id,item,staff,notes,people,stages,roleTypes,ai:!!process.env.BEDROCK_MODEL_ID});
+  res.render('workspace/inquiry',{suggestion,pillars,lastReview,interests,reply,delivery:require('../lib/mail').enabled(),title:'Inquiry '+item.inquiry_id,item,staff,notes,people,stages,roleTypes,ai:!!process.env.BEDROCK_MODEL_ID});
 }));
 // POST /admin/crm/:id is the UPDATE route for one inquiry. The form's "action" field says which button was clicked.
 router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
   const n=id(req.params.id),b=req.body;
+  let replyNotice;
   await transaction(async c=>{
     const {rows:[q]}=await c.query('SELECT * FROM inquiry WHERE inquiry_id=$1 FOR UPDATE',[n]);
     if(!q)fail(404,'Inquiry unavailable.');
@@ -124,8 +146,9 @@ router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
     // Move the inquiry to a new pipeline stage, change its type, or assign a different owner.
     if(b.action==='update'){
       if(!stages.includes(b.stage)||!roleTypes.includes(b.type))fail(400,'Choose a listed stage and inquiry type.');
+      if(b.owner==='unavailable')fail(400,'Choose a new owner or select Unassigned.');
       const owner=b.owner?id(b.owner):null;
-      if(owner&&!(await c.query('SELECT 1 FROM staff WHERE staff_id=$1 AND is_active',[owner])).rowCount)fail(400,'Choose an active owner.');
+      await validateOwner(c,owner);
       const status=({New:'new',Contacted:'responded','In conversation':'in_progress','Partner/Donor':'responded',Closed:'closed'})[b.stage];
       await c.query("UPDATE inquiry SET pipeline_stage=$2,status=$3,owner_staff_id=$4,inquiry_type=$5 WHERE inquiry_id=$1",[n,b.stage,status,owner,b.type]);
       await c.query('UPDATE ai_triage SET overridden=true WHERE inquiry_id=$1 AND suggested_type<>$2',[n,b.type]);
@@ -141,16 +164,33 @@ router.post('/admin/crm/:id(\\d+)',write,wrap(async(req,res)=>{
     // Save a reply draft, or send it. Sending puts the email in mail_outbox and lib/mail.js sends it through AWS SES.
     }else if(b.action==='draft'||b.action==='send'){
       const draft=text(b.draft,5000);
-      await c.query('UPDATE inquiry SET draft_reply=$2,draft_approved_by=$3 WHERE inquiry_id=$1',[n,draft,b.action==='send'?req.user.id:null]);
+      let approvedBy=null;
       if(b.action==='send'){
-        if(!require('../lib/mail').enabled())fail(409,'Delivery is paused. Save the draft until the sender has production access.');
-        if(!q.consent_to_contact)fail(409,'This contact has not consented to a reply.');
-        await c.query("INSERT INTO mail_outbox(inquiry_id,recipient,subject,body,kind) SELECT $1,email,$2,$3,'reply' FROM contact WHERE contact_id=$4 ON CONFLICT(inquiry_id,kind) DO NOTHING",[n,'Your inquiry to Solomon Rise & Care',draft+'\n\n'+req.user.name+' · Solomon Rise & Care',q.contact_id]);
+        const {rows:[existing]}=await c.query("SELECT sent_at,body FROM mail_outbox WHERE inquiry_id=$1 AND kind='reply'",[n]);
+        if(existing){
+          const status=existing.sent_at?'The initial reply has already been sent.':'The initial reply is already queued.';
+          // Replies in the outbox include the approving staff member’s sign-off. A replay
+          // of the original approval must never overwrite a newer, unsent draft.
+          const signoff=existing.body.lastIndexOf('\n\n');
+          const queuedDraft=signoff<0?existing.body:existing.body.slice(0,signoff);
+          if(draft===queuedDraft){
+            replyNotice=status;
+            return;
+          }
+          replyNotice=status+' Your edits were saved as a draft.';
+        }else{
+          if(!require('../lib/mail').enabled())fail(409,'Email delivery is paused. Save your draft and try again when delivery resumes.');
+          if(!q.consent_to_contact)fail(409,'This contact has not consented to a reply.');
+          await c.query("INSERT INTO mail_outbox(inquiry_id,recipient,subject,body,kind) SELECT $1,email,$2,$3,'reply' FROM contact WHERE contact_id=$4",[n,'Your inquiry to Solomon Rise & Care',draft+'\n\n'+req.user.name+' · Solomon Rise & Care',q.contact_id]);
+          approvedBy=req.user.id;
+          replyNotice='Reply queued for delivery.';
+        }
       }
+      await c.query('UPDATE inquiry SET draft_reply=$2,draft_approved_by=$3 WHERE inquiry_id=$1',[n,draft,approvedBy]);
     }else fail(400,'Unknown action.');
     // Every change is written to the audit log.
     await audit(c,req.user.id,'update','inquiry',n);
-  });saved(req,res,'/admin/crm/'+n,({responded:'Response recorded.',profile:'Contact information saved.',update:'Contact details saved.',note:'Staff note added.',person:'Contact added.',draft:'Reply draft saved.',send:'Reply queued for delivery.'})[b.action]);
+  });saved(req,res,'/admin/crm/'+n,replyNotice||({responded:'Response recorded.',profile:'Contact information saved.',update:'Contact details saved.',note:'Staff note added.',person:'Contact added.',draft:'Reply draft saved.'})[b.action]);
 }));
 // Re-run the AI triage for one inquiry.
 router.post('/admin/crm/:id/triage',write,wrap(async(req,res)=>{await require('../lib/assistant').triage(id(req.params.id));saved(req,res,'/admin/crm/'+id(req.params.id),'Triage refreshed.');}));
@@ -164,20 +204,38 @@ router.post('/admin/crm/:id/ai',write,wrap(async(req,res)=>{
 }));
 // GET /admin/field is the review queue for reports sent in from the field app. Staff approve or reject each one
 // before anything shows on the public site.
-router.get('/admin/field',read,wrap(async(req,res)=>{
-  const queue=['pending','approved','rejected','public','missing','filed','archive'].includes(req.query.queue)?req.query.queue:'';
-  const entry=req.query.entry?id(req.query.entry):null;
-  const project=req.query.project?id(req.query.project):null;
-  const page=office.pageNumber(req.query.page);
+function fieldListFilters(query){
+  const queue=['pending','approved','rejected','public','missing','filed','archive'].includes(query.queue)?query.queue:'';
+  const project=query.project?id(query.project):null;
+  const q=text(query.q,100,false)||'';
+  const page=office.pageNumber(query.page);
+  const from=query.from==='all' && !queue && !project && !q && page===1?'all':'';
+  return {queue,project,q,page,from};
+}
+async function renderFieldReview(req,res,invalidReview=null){
+  const entry=invalidReview?id(req.params.id):req.query.entry?id(req.query.entry):null;
+  const filters=fieldListFilters(invalidReview?req.body:req.query);
+  const {queue,project,q,page}=filters;
   const result=await db.query(`SELECT f.*,row_to_json(card) donor, ${programProvinceSQL} program_province, nullif(p.province,'') project_province,
     coalesce(f.school_name,p.project_name,b.business_name,f.business_hint,replace(f.entry_type,'_',' ')) target,s.first_name officer,
     (f.review_status='pending' AND f.synced_at<now()-interval '7 days') stale,
-    ARRAY(SELECT photo_id FROM photo ph WHERE ph.field_entry_id=f.field_entry_id) photos
+    (${publicRecordSQL}) report_public,
+    ARRAY(SELECT json_build_object('id',ph.photo_id,'kind',ph.original_kind,'caption',ph.caption,
+                    'withdrawn',ph.withdrawn_at,'source',ph.field_entry_id)
+          FROM (SELECT photo_id FROM photo WHERE field_entry_id=f.field_entry_id
+                UNION SELECT ref.photo_id FROM receipt_evidence_reference ref
+                      JOIN photo original USING(photo_id)
+                      WHERE ref.field_entry_id=f.field_entry_id AND original.original_kind='paper') evidence
+          JOIN photo ph USING(photo_id) ORDER BY ph.photo_id) photos
     FROM field_entry f LEFT JOIN project p USING(project_id) LEFT JOIN business b USING(business_id) JOIN staff s ON s.staff_id=f.recorded_by
     CROSS JOIN LATERAL (SELECT ${donorCardSQL}) card
-    WHERE ($5::int IS NULL OR f.project_id=$5) AND ($2::int=f.field_entry_id OR ($2 IS NULL AND (NOT f.superseded OR $1='archive'))) AND ($1='' OR ($1='archive' AND f.superseded) OR ($1='missing' AND cardinality(f.missing_details)>0) OR ($1='filed' AND f.filed) OR (f.review_status=$1 AND NOT f.filed AND cardinality(f.missing_details)=0) OR ($1='public' AND f.review_status='approved' AND f.public_verified))
-    ORDER BY (f.review_status='pending') DESC, f.synced_at DESC,f.field_entry_id DESC LIMIT $3 OFFSET $4`,[queue,entry,office.pageSize+1,(page-1)*office.pageSize,project]);
-  const {rows:conflicts}=await db.query('SELECT x.*,f.note,f.monthly_revenue,f.hours_worked,f.employees,f.people_served,f.operating_cost FROM entry_conflict x JOIN field_entry f USING(field_entry_id) WHERE NOT resolved ORDER BY x.created_at');
+    WHERE $2::int=f.field_entry_id OR ($2 IS NULL AND ($5::int IS NULL OR f.project_id=$5) AND (NOT f.superseded OR $1='archive')
+      AND ($6::text='' OR strpos(lower(f.school_name),lower($6))>0 OR strpos(lower(p.project_name),lower($6))>0
+        OR strpos(lower(f.village),lower($6))>0 OR to_char(f.entry_date,'YYYY-MM-DD')=$6
+        OR lower(to_char(f.entry_date,'FMDD Mon YYYY'))=lower($6) OR f.field_entry_id::text=regexp_replace($6,'^#',''))
+      AND ($1='' OR ($1='archive' AND f.superseded) OR ($1='missing' AND cardinality(f.missing_details)>0) OR ($1='filed' AND f.filed) OR ($1='rejected' AND f.review_status='rejected') OR (f.review_status=$1 AND NOT f.filed AND cardinality(f.missing_details)=0) OR ($1='public' AND f.review_status='approved' AND f.public_verified)))
+    ORDER BY (f.review_status='pending') DESC, f.synced_at DESC,f.field_entry_id DESC LIMIT $3 OFFSET $4`,[queue,entry,office.pageSize+1,entry?0:(page-1)*office.pageSize,project,q]);
+  const conflicts=entry?[]:await loadConflicts(db);
   // Find projects that look like duplicates (same name or same village) so staff can merge them.
   const {rows:similar}=await db.query(`SELECT a.project_id a_id,b.project_id b_id,a.project_name a_name,b.project_name b_name,a.village a_place,b.village b_place
     FROM project a JOIN project b ON a.project_id<b.project_id AND a.pillar_id=b.pillar_id
@@ -185,8 +243,9 @@ router.get('/admin/field',read,wrap(async(req,res)=>{
     WHERE (a.field_uuid IS NOT NULL OR b.field_uuid IS NOT NULL) AND a.merged_into IS NULL AND b.merged_into IS NULL
     AND NOT EXISTS(SELECT 1 FROM field_project_distinct d WHERE d.first_id=a.project_id AND d.second_id=b.project_id) ORDER BY a.project_id LIMIT 25`);
   const {rows:businessList}=await db.query('SELECT business_id,business_name,province FROM business ORDER BY business_name');
-  view(res,'field',{similar,provinces,businessList,project,rows:result.rows.slice(0,office.pageSize),conflicts,queue,entry,page,more:result.rows.length>office.pageSize});
-}));
+  view(res,'field',{filters,q,invalidReview,similar,provinces,businessList,project,rows:result.rows.slice(0,office.pageSize),conflicts,queue,entry,page,more:result.rows.length>office.pageSize});
+}
+router.get('/admin/field',read,wrap((req,res)=>renderFieldReview(req,res)));
 // Merge two duplicate projects, or mark them as different.
 router.post('/admin/field-projects/reconcile',write,wrap(async(req,res)=>{
   const first=id(req.body.first),second=id(req.body.second);
@@ -206,48 +265,70 @@ router.post('/admin/field-projects/reconcile',write,wrap(async(req,res)=>{
 }));
 // POST /admin/field/:id saves the review decision (approved, rejected, pending) for one field report.
 // The version number makes sure nobody else reviewed it at the same time.
-router.post('/admin/field/:id',write,wrap(async(req,res)=>{
-  const n=id(req.params.id),b=req.body;
+function reviewError(field,message,status=400){
+  throw Object.assign(new Error(message),{status,reviewField:field});
+}
+async function saveFieldReview(n,b,reviewer){
   if(!['approved','rejected','pending'].includes(b.status))fail(400,'Choose a review decision.');
   await transaction(async c=>{
     const {rows:[record]}=await c.query('SELECT * FROM field_entry WHERE field_entry_id=$1 FOR UPDATE',[n]);
-    if(!record||record.superseded||record.version!==id(b.version))fail(409,'This report changed. Reload it.');
+    if(!record)fail(404,'This report is unavailable.');
+    if(record.superseded)reviewError('version','Staff have archived this copy. Your entries are shown below for reference. Open the field review queue to find the active report.',409);
+    if(record.version!==id(b.version))reviewError('version','Someone updated this report while you were reviewing it. Open the current version to compare it with your entries below.',409);
+    if(String(b.note||'').trim().length>1500)reviewError('note','Keep the officer note within 1,500 characters.');
+    if(String(b.summary||'').trim().length>750)reviewError('summary','Keep the public summary within 750 characters.');
     if(record.capture_version===2){
-      if(b.status==='rejected'&&!text(b.note,1500,false))fail(400,'Tell the officer what to correct.');
+      if(b.status==='rejected'&&!text(b.note,1500,false))reviewError('note','Tell the officer what to correct.');
       if(record.business_hint && b.business){
         const business=id(b.business);
         await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['business-month:'+business+':'+record.entry_date.toISOString().slice(0,7)]);
         const {rowCount}=await c.query("SELECT 1 FROM field_entry WHERE business_id=$1 AND entry_type='business_metrics' AND NOT superseded AND date_trunc('month',entry_date)=date_trunc('month',$2::date) AND field_entry_id<>$3",[business,record.entry_date,n]);
-        if(rowCount)fail(409,'This business already has a report for this month. Return this report to the officer to select the matching business.');
+        if(rowCount)reviewError('business','This business already has a report for this month. Return this report to the officer to select the matching business.',409);
         record.missing_details=record.missing_details.filter(v=>v!=='Business match');
         await c.query('UPDATE field_entry SET business_id=$2,missing_details=$3 WHERE field_entry_id=$1',[n,business,record.missing_details]);
       }
-      if(b.status==='approved'&&record.missing_details.length)fail(400,'Complete the missing details before approval.');
+      if(b.status==='approved'&&record.missing_details.length)reviewError('note','Before approval, resolve these missing details or tell the officer what to correct: '+record.missing_details.join(', ')+'.');
       // For school fee receipts, staff enter the verified amount and reference number. We check the same receipt
       // wasn't already counted, so donors don't see the same payment twice.
       if(record.entry_type==='school_payment'&&b.status==='approved'){
-        const category=text(b.feeClass,30);
-        if(!['School fee','Uniform','Books','Supplies','Other'].includes(category))fail(400,'Classify this receipt.');
+        const evidence=await c.query(`SELECT p.photo_id FROM field_entry_evidence e JOIN photo p USING(photo_id)
+          WHERE e.field_entry_id=$1 AND p.original_kind='paper' AND p.withdrawn_at IS NULL LIMIT 1 FOR SHARE OF p`,[n]);
+        if(!evidence.rowCount)reviewError('note','The receipt photo is unavailable. Return this report and ask the officer for a new photo.');
+        const category=b.feeClass;
+        if(!['School fee','Uniform','Books','Supplies','Other'].includes(category))reviewError('feeClass','Choose the purchase type shown on the receipt.');
         const amount=String(b.amount||'');
-        if(!/^\d{1,10}(?:\.\d{1,2})?$/.test(amount)||Number(amount)<=0)fail(400,'Enter the verified payment amount.');
-        const reference=text(b.reference,120);
+        if(!/^\d{1,10}(?:\.\d{1,2})?$/.test(amount)||Number(amount)<=0)reviewError('amount','Enter a positive receipt amount in SBD with up to two decimal places.');
+        const reference=String(b.reference||'').trim();
+        if(!reference||reference.length>120)reviewError('reference','Enter the school payment reference (up to 120 characters).');
         await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[record.school_id+':'+reference.toLowerCase()]);
         const {rowCount}=await c.query("SELECT 1 FROM field_entry WHERE school_id=$1 AND lower(payment_reference)=lower($2) AND review_status='approved' AND fee_class='School fee' AND NOT superseded AND field_entry_id<>$3",[record.school_id,reference,n]);
-        if(category==='School fee'&&rowCount)fail(409,'This school payment was already verified.');
+        if(category==='School fee'&&rowCount)reviewError('reference','This school payment was already verified. Check its reference against the receipt.',409);
         await c.query('UPDATE field_entry SET fee_class=$2,payment_sbd=$3,payment_reference=$4 WHERE field_entry_id=$1',[n,category,amount,reference]);
       }
       // Save a copy of the old record in field_revision before changing it, so changes can be traced.
       await c.query('INSERT INTO field_revision(entry_id,previous_record) VALUES($1,$2)',[n,record]);
-      if(b.province&&!provinces.includes(b.province))fail(400,'Choose a public province.');
+      if(b.province&&!provinces.includes(b.province))reviewError('province','Choose a province from the list.');
       await c.query('UPDATE field_entry SET filed=false,public_province=$2 WHERE field_entry_id=$1',[n,b.province||null]);
     }
     // UPDATE the review status. public_verified=true is what allows a report to show on the public site.
-    const result=await c.query('UPDATE field_entry SET review_status=$2,public_verified=$3,public_summary=$4,review_note=$5,reviewed_by=$6,reviewed_at=now(),version=version+1 WHERE field_entry_id=$1 AND version=$7',[n,b.status,b.status==='approved'&&b.publish==='yes',text(b.summary,750,false),text(b.note,1500,false),req.user.id,id(b.version)]);
+    const result=await c.query('UPDATE field_entry SET review_status=$2,public_verified=$3,public_summary=$4,review_note=$5,reviewed_by=$6,reviewed_at=now(),version=version+1 WHERE field_entry_id=$1 AND version=$7',[n,b.status,b.status==='approved'&&b.publish==='yes',text(b.summary,750,false),text(b.note,1500,false),reviewer,id(b.version)]);
     if(!result.rowCount)fail(409,'The record changed. Reload it and review the newest version.');
-    await audit(c,req.user.id,'review','field_entry',n);
+    const decision=b.status==='rejected'?'returned':b.status==='approved'?(b.publish==='yes'?'approved public':'approved private'):'set pending';
+    await audit(c,reviewer,decision,'field_entry',n);
   });
-  if(b.status==='approved' && b.publish==='yes') return saved(req,res,'/admin/field?entry='+n,'Public reporting decision saved.');
-  saved(req,res,'/admin/field','Review decision saved.');
+}
+router.post('/admin/field/:id',write,wrap(async(req,res)=>{
+  const entry=id(req.params.id);
+  const filters=fieldListFilters(req.body);
+  try {
+    await saveFieldReview(entry,req.body,req.user.id);
+  } catch(err) {
+    if(!err.reviewField)throw err;
+    res.status(err.status);
+    return renderFieldReview(req,res,{field:err.reviewField,message:err.message,draft:req.body});
+  }
+  const published=req.body.status==='approved' && req.body.publish==='yes';
+  saved(req,res,office.listUrl('/admin/field',{entry,...filters}),published?'Public reporting decision saved.':'Review decision saved.');
 }));
 // When the same report was edited in two places, staff choose which version to keep.
 router.post('/admin/conflicts/:id',write,wrap(async(req,res)=>{
@@ -257,9 +338,18 @@ router.post('/admin/conflicts/:id',write,wrap(async(req,res)=>{
     if(!x)fail(409,'The conflict is already resolved.');
     if(x.alternative_id){
       if(!['field','current'].includes(req.body.choice))fail(400,'Choose a report.');
+      const {rows:[old]}=await c.query('SELECT * FROM field_entry WHERE field_entry_id=$1 FOR UPDATE',[x.field_entry_id]);
+      if(!old||old.superseded)fail(409,'The office copy changed. Refresh the review.');
+      if(old.entry_type==='school_payment'){
+        const [comparison]=await loadConflicts(c,n);
+        if(comparison.receipt){
+          if(req.body.reviewToken!==comparison.reviewToken)fail(409,'This receipt changed. Reopen the conflict to compare the latest copies.');
+          if(req.body.choice==='field'&&!comparison.sameEvidence&&req.body.evidence!=='field'){
+            fail(400,'Compare the receipt photos and confirm which evidence to use.');
+          }
+        }
+      }
       if(req.body.choice==='field'){
-        const {rows:[old]}=await c.query('SELECT * FROM field_entry WHERE field_entry_id=$1 FOR UPDATE',[x.field_entry_id]);
-        if(!old||old.superseded)fail(409,'The office copy changed. Refresh the review.');
         await c.query('UPDATE field_entry SET superseded=true,public_verified=false WHERE field_entry_id=$1',[x.field_entry_id]);
         await c.query("UPDATE field_entry SET superseded=false,review_status='pending',public_verified=false WHERE field_entry_id=$1",[x.alternative_id]);
         await c.query('UPDATE entry_conflict SET field_entry_id=$1 WHERE field_entry_id=$2 AND conflict_id<>$3 AND NOT resolved',[x.alternative_id,x.field_entry_id,n]);
@@ -268,7 +358,7 @@ router.post('/admin/conflicts/:id',write,wrap(async(req,res)=>{
       const p=x.submitted_data;
       await c.query("UPDATE field_entry SET note=$2,people_served=$3,employees=$4,hours_worked=$5,monthly_revenue=$6,operating_cost=$7,version=version+1,review_status='pending',public_verified=false WHERE field_entry_id=$1",[x.field_entry_id,p.note,p.people,p.employees,p.hours,p.revenue,p.cost]);
     }else if(req.body.choice!=='current')fail(400,'Choose the version to keep.');
-    await c.query('UPDATE entry_conflict SET resolved=true WHERE conflict_id=$1',[n]);await audit(c,req.user.id,'resolve','entry_conflict',n);
+    await c.query('UPDATE entry_conflict SET resolved=true WHERE conflict_id=$1',[n]);await audit(c,req.user.id,req.body.choice==='field'?'use field copy':'keep office copy','entry_conflict',n);
   });saved(req,res,'/admin/field','Conflicting edits resolved.');
 }));
 const cms=require('../lib/page-content');
@@ -280,7 +370,7 @@ router.get('/admin/content',read,wrap(async(req,res)=>{
     db.query("SELECT DISTINCT ON (p.slug) p.slug,v.status,v.created_at FROM page p JOIN page_version v USING(page_id) WHERE v.status IN ('published','draft') ORDER BY p.slug,v.version_no DESC"),
     db.query('SELECT business_id,business_name,description,published FROM business ORDER BY business_name'),
     db.query('SELECT pillar_id,pillar_name FROM pillar ORDER BY pillar_id'),
-    db.query('SELECT project_name,province FROM project ORDER BY project_name')
+    db.query('SELECT project_id,project_name,province FROM project ORDER BY project_name')
   ]);
   view(res,'content',{cms,versions,businesses,pillars,projects});
 }));
@@ -398,15 +488,16 @@ router.post('/admin/targets',write,wrap(async(req,res)=>{
 router.get('/admin/consent',read,wrap(async(req,res)=>{
   const search=String(req.query.q||'').trim().slice(0,100),page=office.pageNumber(req.query.page);
   const limit=office.pageSize,offset=(page-1)*limit;
-  const {rows}=await db.query(`SELECT p.photo_id,p.caption,p.original_kind,p.withdrawn_at,p.consent_verified,p.signature IS NOT NULL signed,
+  const {rows}=await db.query(`SELECT ph.photo_id,f.field_entry_id,(${publicRecordSQL}) AS report_public,ph.caption,ph.original_kind,ph.withdrawn_at,ph.consent_verified,ph.signature IS NOT NULL signed,
+    (${publicRecordSQL}) AND (${verifiedPhotoSQL}) AS photo_public,
     coalesce(pr.project_name,b.business_name,f.school_name,f.village) target,f.entry_date::text AS day,
     ARRAY(SELECT cp.full_name || CASE WHEN cp.is_minor THEN ' · guardian: '||cp.guardian_name ELSE '' END
-      FROM photo_consent pc JOIN consent_person cp USING(person_id) WHERE pc.photo_id=p.photo_id) people
-    FROM photo p JOIN field_entry f USING(field_entry_id) LEFT JOIN project pr USING(project_id) LEFT JOIN business b USING(business_id)
-    WHERE $1='' OR concat_ws(' ',p.caption,pr.project_name,f.school_name,f.village,b.business_name,f.entry_date) ILIKE '%'||$1||'%'
-      OR EXISTS(SELECT 1 FROM photo_consent pc JOIN consent_person cp USING(person_id) WHERE pc.photo_id=p.photo_id AND concat_ws(' ',cp.full_name,cp.guardian_name) ILIKE '%'||$1||'%')
+      FROM photo_consent pc JOIN consent_person cp USING(person_id) WHERE pc.photo_id=ph.photo_id) people
+    FROM photo ph JOIN field_entry f USING(field_entry_id) LEFT JOIN project pr USING(project_id) LEFT JOIN business b USING(business_id)
+    WHERE $1='' OR concat_ws(' ',ph.caption,pr.project_name,f.school_name,f.village,b.business_name,f.entry_date) ILIKE '%'||$1||'%'
+      OR EXISTS(SELECT 1 FROM photo_consent pc JOIN consent_person cp USING(person_id) WHERE pc.photo_id=ph.photo_id AND concat_ws(' ',cp.full_name,cp.guardian_name) ILIKE '%'||$1||'%')
     ORDER BY photo_id DESC LIMIT $2 OFFSET $3`,[search,limit+1,offset]);
-  const {rows:stories}=await db.query(`SELECT s.story_id,s.title,s.body,s.status,f.review_status,f.public_verified,
+  const {rows:stories}=await db.query(`SELECT s.story_id,s.title,s.body,s.status,s.withdrawn_at,f.review_status,f.public_verified,
     ARRAY(SELECT concat_ws(' · ',cp.full_name,cp.guardian_name,sc.consent_given_at::text) FROM story_consent sc JOIN consent_person cp USING(person_id) WHERE sc.story_id=s.story_id) people
     FROM story s JOIN field_entry f USING(field_entry_id) LEFT JOIN project pr USING(project_id) WHERE $1='' OR
     concat_ws(' ',s.title,pr.project_name,f.village,f.entry_date) ILIKE '%'||$1||'%' OR EXISTS(SELECT 1 FROM story_consent sc JOIN consent_person cp USING(person_id) WHERE sc.story_id=s.story_id AND concat_ws(' ',cp.full_name,cp.guardian_name) ILIKE '%'||$1||'%')
@@ -419,38 +510,48 @@ router.get('/admin/permission/:kind/:id',read,wrap(async(req,res)=>{
   if(!isPhoto&&req.params.kind!=='story')fail(404,'Permission record unavailable.');
   const source=isPhoto?'photo':'story';
   const {rows}=await db.query(`SELECT cp.full_name,cp.guardian_name,cp.is_minor,c.consent_given_at::text AS day,
-    c.consent_withdrawn_at IS NOT NULL withdrawn,coalesce(cp.signature,s.signature) signature
+    c.consent_withdrawn_at::text AS withdrawn_day,coalesce(cp.signature,s.signature) signature
     FROM ${source}_consent c JOIN consent_person cp USING(person_id) JOIN ${source} s USING(${source}_id)
     WHERE c.${source}_id=$1 ORDER BY cp.person_id`,[id(req.params.id)]);
   res.set('Cache-Control','private, no-store').render('workspace/permission',{title:'Signed permission',rows,source});
 }));
 // Staff can withdraw a photo from public use (which also pulls any stories with the same people), or mark consent as checked.
 router.post('/admin/consent/:id',write,wrap(async(req,res)=>{
-  const n=id(req.params.id);await transaction(async c=>{
+  const n=id(req.params.id);
+  let publicEntry;
+  await transaction(async c=>{
     if(req.body.action==='withdraw'){
       if(!(await c.query("SELECT 1 FROM photo WHERE photo_id=$1 AND original_kind='public' FOR UPDATE",[n])).rowCount)fail(400,'This document is already private.');
       await c.query('UPDATE photo SET withdrawn_at=coalesce(withdrawn_at,now()), consent_verified=false,image_bytes=NULL WHERE photo_id=$1',[n]);
-      await c.query('UPDATE photo_consent SET consent_withdrawn_at=current_date WHERE photo_id=$1',[n]);
-      await c.query('UPDATE story_consent SET consent_withdrawn_at=current_date WHERE person_id IN(SELECT person_id FROM photo_consent WHERE photo_id=$1)',[n]);
-      await c.query("UPDATE story SET status='withdrawn',withdrawn_at=now() WHERE story_id IN (SELECT sc.story_id FROM story_consent sc JOIN photo_consent pc USING(person_id) WHERE pc.photo_id=$1)",[n]);
-    }else if(req.body.action==='verify'){
+      await c.query('UPDATE photo_consent SET consent_withdrawn_at=coalesce(consent_withdrawn_at,current_date) WHERE photo_id=$1',[n]);
+      await c.query('UPDATE story_consent SET consent_withdrawn_at=coalesce(consent_withdrawn_at,current_date) WHERE person_id IN(SELECT person_id FROM photo_consent WHERE photo_id=$1)',[n]);
+      await c.query("UPDATE story SET status='withdrawn',withdrawn_at=coalesce(withdrawn_at,now()) WHERE story_id IN (SELECT sc.story_id FROM story_consent sc JOIN photo_consent pc USING(person_id) WHERE pc.photo_id=$1)",[n]);
+    }else if(['verify','verify-and-publish'].includes(req.body.action)){
+      const {rows:[record]}=await c.query(`SELECT f.field_entry_id,(${publicRecordSQL}) AS report_public
+        FROM photo p JOIN field_entry f USING(field_entry_id) WHERE p.photo_id=$1 FOR UPDATE OF f,p`,[n]);
+      if(!record)fail(404,'Photo unavailable.');
+      if(record.report_public !== (req.body.action==='verify-and-publish')){
+        fail(409,'The report’s publication status changed. Reopen the photo permission to review its current public use.');
+      }
+      if(record.report_public)publicEntry=record.field_entry_id;
       const result=await c.query(`UPDATE photo p SET consent_verified=true WHERE photo_id=$1 AND original_kind='public' AND withdrawn_at IS NULL AND signature IS NOT NULL
         AND EXISTS(SELECT 1 FROM photo_consent WHERE photo_id=p.photo_id)
         AND NOT EXISTS(SELECT 1 FROM photo_consent WHERE photo_id=p.photo_id AND consent_withdrawn_at IS NOT NULL)`,[n]);
       if(!result.rowCount)fail(409,'A current signed consent record is required.');
     }else fail(400,'Choose a consent action.');
-    await audit(c,req.user.id,'consent','photo',n);
-  });saved(req,res,'/admin/consent',req.body.action==='verify'?'Photo consent verified.':'Public use withdrawn.');
+    const outcome=req.body.action==='withdraw'?'withdraw':publicEntry?'verify and publish':'verify';
+    await audit(c,req.user.id,outcome,'photo',n);
+  });
+  if(publicEntry)return saved(req,res,'/admin/field?entry='+publicEntry,'Photo permission verified. The photo is now on the published report.');
+  saved(req,res,'/admin/consent',req.body.action==='withdraw'?'Public use withdrawn.':'Photo consent verified. The report is private.');
 }));
 // Staff-only photo viewer. Photos are private, so they're only sent through this route after a role check.
 router.get('/admin/media/:id',read,wrap(async(req,res)=>{const {rows:[p]}=await db.query('SELECT image_bytes,file_key,mime_type FROM photo WHERE photo_id=$1 AND withdrawn_at IS NULL',[id(req.params.id)]);await require('../lib/media').respond(res,p);}));
 // Public photo route. A photo only shows on the donor site if the report was approved, consent was verified,
 // and nobody withdrew their permission.
 router.get('/media/:id',wrap(async(req,res)=>{
-  const {rows:[p]}=await db.query(`SELECT p.image_bytes,p.file_key,p.mime_type FROM photo p JOIN field_entry f USING(field_entry_id)
-    WHERE p.photo_id=$1 AND f.review_status='approved' AND f.public_verified AND p.consent_verified AND p.withdrawn_at IS NULL AND p.original_kind='public'
-    AND p.signature IS NOT NULL AND EXISTS(SELECT 1 FROM photo_consent pc WHERE pc.photo_id=p.photo_id)
-    AND NOT EXISTS(SELECT 1 FROM photo_consent pc WHERE pc.photo_id=p.photo_id AND pc.consent_withdrawn_at IS NOT NULL)`,[id(req.params.id)]);
+  const {rows:[p]}=await db.query(`SELECT ph.image_bytes,ph.file_key,ph.mime_type FROM photo ph JOIN field_entry f USING(field_entry_id)
+    WHERE ph.photo_id=$1 AND ${publicRecordSQL} AND ${verifiedPhotoSQL}`,[id(req.params.id)]);
   res.set('Cache-Control','no-store');await require('../lib/media').respond(res,p);
 }));
 // University projects: READ the open projects, team applications, milestone plans and reports.
@@ -490,7 +591,7 @@ router.post('/admin/university/:id',write,wrap(async(req,res)=>{
       token_hash=CASE WHEN $5<>'Approved' THEN NULL ELSE coalesce($7,token_hash) END,
       token_expires=CASE WHEN $5<>'Approved' THEN NULL WHEN $7 IS NOT NULL THEN now()+interval '180 days' ELSE token_expires END WHERE id=$8`,
       [...scores,total,decision,req.user.id,fresh?tokenHash(fresh):null,n]);
-    await audit(c,req.user.id,'review','university_application',n);
+    await audit(c,req.user.id,decision.toLowerCase(),'university_application',n);
     return fresh;
   });
   if(token)return res.render('workspace/team-link',{title:'Team milestone link',privateCredential:true,link:'/milestone/'+token});
@@ -515,9 +616,18 @@ router.post('/admin/milestones/:id',write,wrap(async(req,res)=>{
   const n=id(req.params.id),status=req.body.status;
   if(!['Accepted','Changes requested'].includes(status))fail(400,'Choose a status.');
   await transaction(async c=>{
-    const r=await c.query('UPDATE milestone_report SET status=$2 WHERE id=$1 AND release_approved_by IS NULL',[n,status]);
+    let note=null;
+    if(status==='Changes requested'){
+      note=typeof req.body.note==='string'?req.body.note.trim():'';
+      if(!note||note.length>1500)fail(400,'Describe the changes the university team needs to make in 1–1,500 characters.');
+    }
+    const r=await c.query(`UPDATE milestone_report SET status=$2,
+      review_note=coalesce($3,review_note),
+      review_requested_at=CASE WHEN $3::text IS NULL THEN review_requested_at ELSE now() END,
+      prior_body=CASE WHEN $3::text IS NULL THEN prior_body ELSE body END
+      WHERE id=$1 AND release_approved_by IS NULL`,[n,status,note]);
     if(!r.rowCount)fail(409,'This milestone is no longer available for review.');
-    await audit(c,req.user.id,'review','milestone_report',n);
+    await audit(c,req.user.id,status==='Accepted'?'accepted':'request changes','milestone_report',n);
   });saved(req,res,'/admin/university','Milestone review saved.');
 }));
 // Only admins can approve releasing money for a milestone, and then record the payment. This keeps two steps for spending.

@@ -10,6 +10,8 @@ export async function openNotebook(staffId) {
   });
   const vaultName = 'srca-device-vault:' + staffId;
   const stored = () => JSON.parse(localStorage.getItem(vaultName) || 'null');
+  // Legacy notebooks read numeric staff IDs as ready-to-send visits. Drafts stay in their own namespace.
+  const draftOwner = 'draft:' + staffId;
   let key, vaultIv;
   function store(operation, mode = 'readonly') {
     return new Promise((resolve, reject) => {
@@ -22,7 +24,7 @@ export async function openNotebook(staffId) {
   function withVaultLock(operation){
     return navigator.locks ? navigator.locks.request(vaultName,operation) : operation();
   }
-  async function writeRow(row) {
+  async function writeRow(row, { draft = false, expectedRevision } = {}) {
     if(!vaultIv || stored()?.iv!==vaultIv)throw Error('The phone passcode changed in another tab. Reopen the notebook before saving.');
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const data = await crypto.subtle.encrypt(
@@ -30,7 +32,31 @@ export async function openNotebook(staffId) {
       key,
       new TextEncoder().encode(JSON.stringify(row))
     );
-    await store((entries) => entries.put({ staffId, mutationId: row.mutationId, iv, data }), 'readwrite');
+    const envelope = { staffId: draft ? draftOwner : staffId, mutationId: row.mutationId, iv, data };
+    if (draft) envelope.revision = expectedRevision + 1;
+    if (expectedRevision === undefined) {
+      await store(entries => entries.put(envelope), 'readwrite');
+    } else {
+      await updateDraft(row.mutationId, expectedRevision, entries => entries.put(envelope));
+    }
+  }
+  function updateDraft(id, expectedRevision, update) {
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction('entries', 'readwrite');
+      const entries = transaction.objectStore('entries');
+      const request = entries.get(id);
+      request.onsuccess = () => {
+        const stored = request.result;
+        if (stored ? stored.staffId !== draftOwner || stored.revision !== expectedRevision : expectedRevision !== 0) {
+          transaction.abort();
+          reject(Object.assign(Error('This draft changed in another tab.'), { draftConflict: true }));
+          return;
+        }
+        update(entries);
+      };
+      transaction.oncomplete = resolve;
+      transaction.onerror = transaction.onabort = () => reject(transaction.error);
+    });
   }
   const algorithm = {name:'AES-GCM',length:256};
   const uses = ['encrypt','decrypt'];
@@ -55,7 +81,7 @@ export async function openNotebook(staffId) {
         if(!online || !version)throw Error('Connect to set up this phone.');
         // Preserve the existing data key when there are unsent visits, including legacy queues.
         const entries=await store(records=>records.getAll());
-        const hasLockedVisits=meta && entries.some(row=>row.staffId===staffId && row.iv);
+        const hasLockedVisits=meta && entries.some(row=>(row.staffId===staffId || row.staffId===draftOwner) && row.iv);
         let dataKey;
         if(hasLockedVisits){
           try{dataKey=await readKey(meta,previousPasscode || passcode);}
@@ -86,22 +112,27 @@ export async function openNotebook(staffId) {
       }
     });
   }
-  async function rows() {
+  async function rows(owner = staffId) {
     const entries = await store((records) => records.getAll());
     return Promise.all(
       entries
-        .filter((row) => row.staffId === staffId)
+        .filter((row) => row.staffId === owner)
         .map(async (row) => {
           const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: row.iv }, key, row.data);
-          return JSON.parse(new TextDecoder().decode(data));
+          const value = JSON.parse(new TextDecoder().decode(data));
+          if (owner === draftOwner) value.revision = row.revision;
+          return value;
         })
     );
   }
   return {
     exists: () => Boolean(stored()),
     unlock,
-    rows,
-    save: row => withVaultLock(()=>writeRow(row)),
+    rows: () => rows(),
+    drafts: () => rows(draftOwner),
+    saveDraft: (row, expectedRevision) => withVaultLock(() => writeRow(row, { draft: true, expectedRevision })),
+    deleteDraft: (id, revision) => withVaultLock(() => updateDraft(id, revision, entries => entries.delete(id))),
+    save: (row, expectedRevision) => withVaultLock(() => writeRow(row, { expectedRevision })),
     remove: (id) => store((entries) => entries.delete(id), 'readwrite')
   };
 }
