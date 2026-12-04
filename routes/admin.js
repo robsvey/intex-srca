@@ -555,11 +555,11 @@ router.get('/admin/operations',read,wrap(async(req,res)=>{
 const access=require('../lib/staff-access');
 const teamPath='/admin/operations#team-access';
 // Admins add teammates here. Office staff get an email invite to set their own password, so admins never know anyone's password.
-// Field officers get an 8-digit passcode instead.
+// Field officers get a 4-digit passcode instead.
 router.post('/admin/operations/team-access',admin,wrap(async(req,res)=>{
   const {first,last,email:address,role}=req.body;
   if(!['field','viewer','editor'].includes(role))fail(400,'Choose a team access level.');
-  const pin=role==='field'?(req.body.pin || String(crypto.randomInt(100000000)).padStart(8,'0')):null;
+  const pin=role==='field'?(req.body.pin || String(crypto.randomInt(10000)).padStart(4,'0')):null;
   const hash=pin && await access.passcodeHash(pin);
   const recipient=email(address);
   await transaction(async c=>{

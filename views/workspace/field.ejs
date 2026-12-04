@@ -5,7 +5,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#163f35"><title>Field notebook | Solomon Rise &amp; Care</title>
 <link rel="icon" href="/assets/srca-logo-icon-color.svg"><link rel="manifest" href="/field/manifest.webmanifest"><link rel="stylesheet" href="/css/field.css?v=7">
-<script type="module" src="/js/field-notebook.js?v=10"></script><script src="/js/session.js" defer></script><link rel="stylesheet" href="/css/controls.css"></head><body<% if(isPractice){ %> data-practice<% } %>>
+<script type="module" src="/js/field-notebook.js?v=11"></script><script src="/js/session.js" defer></script><link rel="stylesheet" href="/css/controls.css"></head><body<% if(isPractice){ %> data-practice<% } %>>
 <%- include('field-icons') %><a class="skip" href="#main" data-pijin="Go long buk">Skip to content</a>
 <header class="field-bar"><div class="bar-inner">
   <img src="/assets/srca-logo-full-white.svg" width="133" height="43" alt="Solomon Rise &amp; Care">
@@ -43,7 +43,8 @@
   <form id="device-lock" class="sheet lock-sheet" hidden><span class="big-icon"><%-icon('lock')%></span>
     <h2 id="lock-title" tabindex="-1"></h2><p id="lock-hint"></p>
     <label id="lock-address"><span data-pijin="Imel">Email</span><input name="email" type="email" autocomplete="username" required></label>
-    <label id="lock-pin"><span data-pijin="Paswod blong fon">Device passcode</span><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+    <label id="lock-pin"><span data-pijin="Paswod blong fon">Device passcode</span><input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}([0-9]{4})?" maxlength="8" autocomplete="current-password" required></label>
+    <label id="lock-replacement" hidden><span data-pijin="Niu paswod wetem foa namba">New four-digit passcode</span><input name="replacement" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" disabled></label>
     <label id="lock-old" hidden><span data-pijin="Olfala paswod blong fon">Previous phone passcode</span><input name="previous" type="password" autocomplete="off"></label>
     <label id="lock-code" hidden><span data-pijin="Kod long imel">Email code</span><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" disabled></label>
     <p id="lock-error" role="alert"></p>

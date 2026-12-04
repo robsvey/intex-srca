@@ -6,7 +6,7 @@ const sharp=require('sharp');
 const mail=require('../lib/mail');
 const originalSend=mail.send;
 let lastCode;
-const testPin='18470563';
+const testPin='0563';
 const db=require('../db/db');
 const app=require('../index');
 let server,base,admin,field,viewer,photo,jpeg,signature;
@@ -123,9 +123,11 @@ test('field officers can use assigned or generated passcodes and follow the admi
   const post=(url,form,cookie=admin.cookie)=>request(url,{method:'POST',form,cookie});
   const address='assigned-officer@srca.example';
   const details={first:'Field',last:'Tester',role:'field',email:address,pin:testPin};
+  for(const pin of ['123','12345','12345678','1a23'])
+    assert.equal((await post(path,{...details,pin})).status,400);
   assert.equal((await post(path,details)).status,303);
   const generated=await post(path,{...details,email:'second-officer@srca.example',pin:''});
-  assert.match(await generated.text(),/class="secret">[0-9]{8}</);
+  assert.match(await generated.text(),/class="secret">[0-9]{4}</);
   const signin=()=>request('/login/field',{method:'POST',body:{email:address,pin:testPin}});
   let start=await signin();
   assert.equal((await start.json()).destination,'/field');
@@ -144,12 +146,28 @@ test('field officers can use assigned or generated passcodes and follow the admi
   assert.equal((await passed.json()).destination,'/field');
   ctx=await (await request('/api/field/context',{cookie:verified})).json();
   assert.ok(ctx.staff.requireEmail && ctx.staff.offlineUntil>Date.now());
-  assert.equal((await post(path+'/'+ctx.staff.id+'/field',{verification:'off',pin:'93485670'})).status,303);
+  assert.equal((await post(path+'/'+ctx.staff.id+'/field',{verification:'off',pin:'0370'})).status,303);
   assert.equal((await request('/api/field/context',{cookie:verified})).status,401);
   assert.equal((await signin()).status,401);
-  const changed=await request('/login/field',{method:'POST',body:{email:address,pin:'93485670'}});
+  const changed=await request('/login/field',{method:'POST',body:{email:address,pin:'0370'}});
   assert.equal((await changed.json()).destination,'/field');
   assert.equal((await post(policy,{})).status,303);
+});
+test('eight-digit field sign-in switches to four only after required email verification',async()=>{
+  const email='legacy-pin@srca.example', old='84920173';
+  const {rows:[user]}=await db.query(`INSERT INTO staff(role_id,first_name,last_name,email,password_hash,field_passcode_hash,passcode_version,field_email_override)
+    SELECT role_id,'Legacy','Officer',$1,'!',$2,1,true FROM staff_role WHERE role_name='field' RETURNING staff_id`,[email,await bcrypt.hash(old,4)]);
+  const login=(pin,extra={})=>request('/login/field',{method:'POST',body:{email,pin,...extra}});
+  assert.equal((await (await login(old)).json()).step,'replace-pin');
+  assert.equal((await login(old,{replacement:old})).status,400);
+  const start=await login(old,{replacement:testPin});
+  assert.equal((await start.json()).step,'email');
+  assert.equal((await login(testPin)).status,401);
+  const check=await request('/login/verify',{method:'POST',cookie:start.headers.get('set-cookie').split(';')[0],body:{code:lastCode}});
+  assert.equal((await check.json()).destination,'/field');
+  assert.equal((await login(old)).status,401);
+  const row=(await db.query('SELECT passcode_version,field_passcode_hash FROM staff WHERE staff_id=$1',[user.staff_id])).rows[0];
+  assert.equal(row.passcode_version,2);assert.ok(await bcrypt.compare(testPin,row.field_passcode_hash));
 });
 test('triage keeps private messages local and gives uncertain cases to staff',async()=>{
   const {signals,reviewSuggestion}=require('../lib/assistant');

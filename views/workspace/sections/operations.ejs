@@ -29,7 +29,7 @@
     <div class="pair"><label>First name<input name="first" maxlength="50" required></label><label>Last name<input name="last" maxlength="50" required></label></div>
     <div class="pair"><label>Email address<input type="email" name="email" maxlength="255" required></label>
     <label>Access level<select name="role"><option value="viewer">Office viewer</option><option value="editor">Office editor</option><option value="field">Field officer</option></select></label></div>
-    <div class="pair" data-field-options><label>Field officer passcode (optional)<input type="password" name="pin" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="new-password"><small>Enter eight digits or leave blank to generate a passcode.</small></label>
+    <div class="pair" data-field-options><label>Field officer passcode (optional)<input type="password" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password"><small>Enter four digits or leave blank to generate a passcode.</small></label>
     <%- include('../field-verification',{choice:'default'}) %></div>
     <button data-team-submit>Add teammate</button>
   </form>
@@ -43,7 +43,7 @@
     <% if(person.invitation_pending){ %><form method="post" action="/admin/operations/team-access/<%=person.staff_id%>/resend"><small>Invitation pending</small><button class="secondary">Resend invitation</button></form>
     <% }else if(person.role_name==='field'){ %><details><summary>Edit field sign-in</summary><form method="post" action="/admin/operations/team-access/<%=person.staff_id%>/field">
       <%- include('../field-verification',{choice:person.field_email_override===null?'default':person.field_email_override?'on':'off'}) %>
-      <label>New passcode (optional)<input type="password" name="pin" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="new-password"></label><button>Save officer settings</button>
+      <label>New passcode (optional)<input type="password" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password"></label><button>Save officer settings</button>
     </form></details><% } %>
   </div><% } %></div>
 </details><% } %>

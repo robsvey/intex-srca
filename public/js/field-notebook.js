@@ -1,4 +1,4 @@
-import { openNotebook, sendVisit } from './field-storage.js?v=7';
+import { openNotebook, sendVisit } from './field-storage.js?v=8';
 import { photoControls } from './field-photos.js?v=7';
 
 const $ = (selector) => document.querySelector(selector);
@@ -63,21 +63,26 @@ function kindLabel(value) {
     t('Visit', 'Visit')
   );
 }
-let emailStep=false, switching=false;
+let lockStep='passcode', switching=false;
 function lockText() {
   const remembered=!switching && ctx?.staff.email;
-  $('#lock-title').textContent=emailStep?t('Check your email','Sekem imel'):t('Unlock notebook','Openem buk');
+  const emailStep=lockStep==='email', replace=lockStep==='replace-pin';
+  $('#lock-title').textContent=emailStep?t('Check your email','Sekem imel'):
+    replace?t('Update your passcode','Changem paswod'):t('Unlock notebook','Openem buk');
   $('#lock-hint').textContent=emailStep?t('Enter the six-digit code we sent.','Raetem sikis namba long imel.'):
+    replace?t('Choose four digits to open your notebook from now on.','Susim foa namba fo openem buk blong iu.'):
     remembered?ctx.staff.name:t('Use your field email and device passcode.','Iusim imel an paswod blong fon.');
-  $('#lock-address').hidden=Boolean(remembered)||emailStep;
-  lock.elements.email.disabled=Boolean(remembered)||emailStep;
-  $('#lock-switch').hidden=!remembered||emailStep||!connected();
-  $('#lock-pin').hidden=emailStep;
-  lock.elements.pin.disabled=emailStep;
+  $('#lock-address').hidden=Boolean(remembered)||lockStep!=='passcode';
+  lock.elements.email.disabled=$('#lock-address').hidden;
+  $('#lock-switch').hidden=!remembered||lockStep!=='passcode'||!connected();
+  $('#lock-pin').hidden=lock.elements.pin.disabled=lockStep!=='passcode';
+  $('#lock-replacement').hidden=lock.elements.replacement.disabled=!replace;
+  lock.elements.replacement.required=replace;
   $('#lock-code').hidden=$('#lock-resend').hidden=!emailStep;
   lock.elements.code.disabled=!emailStep;
   lock.elements.code.required=emailStep;
-  $('#lock-submit').textContent=emailStep?t('Verify code','Sekem kod'):t('Unlock','Openem');
+  $('#lock-submit').textContent=emailStep?t('Verify code','Sekem kod'):
+    replace?t('Continue','Gohed'):t('Unlock','Openem');
 }
 function remember(context){
   ctx=context;
@@ -619,7 +624,7 @@ for (const button of visitButtons) button.onclick = () => navigate('entry', butt
 for (const button of tabs) button.onclick = () => navigate(button.dataset.view);
 $('#open-queue').onclick = () => navigate('queue');
 $('#lock-back').onclick = () => {
-  emailStep=false;switching=false;lock.reset();$('#lock-error').textContent='';$('#lock-old').hidden=true;
+  lockStep='passcode';switching=false;lock.reset();$('#lock-error').textContent='';$('#lock-old').hidden=true;
   lockText();navigate('home');
 };
 $('#lock-now').onclick = () => location.reload();
@@ -632,7 +637,8 @@ $('#lock-resend').onclick=async()=>{
 };
 lock.onsubmit = async (event) => {
   event.preventDefault();
-  const pin=lock.elements.pin.value;
+  let pin=lock.elements.pin.value;
+  let previous=lock.elements.previous.value;
   $('#lock-submit').disabled=true;
   $('#lock-error').textContent='';
   try{
@@ -641,30 +647,47 @@ lock.onsubmit = async (event) => {
       const address=switching||!ctx?.staff.email?lock.elements.email.value:ctx.staff.email;
       let result;
       try{
-        result=emailStep?await authPost('/login/verify',{code:lock.elements.code.value}):await authPost('/login/field',{email:address,pin});
+        if(lockStep==='email'){
+          result=await authPost('/login/verify',{code:lock.elements.code.value});
+        }else{
+          const credentials={email:address,pin};
+          if(lockStep==='replace-pin')credentials.replacement=lock.elements.replacement.value;
+          result=await authPost('/login/field',credentials);
+        }
       }catch(err){
-        if(!(err instanceof TypeError) || emailStep || switching)throw err;
+        if(!(err instanceof TypeError) || lockStep!=='passcode' || switching)throw err;
         officeReachable=online=false;
+      }
+      if(result?.step==='replace-pin'){
+        lockStep='replace-pin';lockText();lock.elements.replacement.focus();return;
       }
       if(result?.step==='email'){
         if(ctx?.staff.email===address)remember({...ctx,staff:{...ctx.staff,requireEmail:true,offlineUntil:0}});
-        emailStep=true;lockText();lock.elements.code.focus();return;
+        lockStep='email';lockText();lock.elements.code.focus();return;
       }
       if(online){
+        if(lock.elements.replacement.value){
+          previous=previous || pin;
+          pin=lock.elements.replacement.value;
+          lock.elements.pin.value=pin;
+          lock.elements.replacement.value='';
+          lockStep='passcode';lockText();
+        }
         const response=await fetch('/api/field/context',{headers:{Accept:'application/json'}});
         if(!response.ok)throw Error('Sign in again to open the notebook.');
         const next=await response.json();
         if(next.staff.email.toLowerCase()!==address.toLowerCase())throw Error('Sign in again with your field email.');
         if(!notebook || next.staff.id!==ctx?.staff.id)notebook=await openNotebook(next.staff.id);
-        remember(next);switching=false;emailStep=false;authenticated=true;lockText();
+        remember(next);switching=false;lockStep='passcode';authenticated=true;lockText();
       }
     }
     if(!online){
+      if(lockStep!=='passcode')throw Error(t('Reconnect to finish signing in.','Konek moa fo saen in.'));
       if(switching || !notebook?.exists())throw Error(t('Connect once to set up this phone.','Konek fastaem fo redim fon.'));
       if(ctx.staff.requireEmail!==false && !(ctx.staff.offlineUntil>Date.now()))
         throw Error(t('Connect to verify your email before opening this notebook.','Konek fo sekem imel fastaem.'));
     }
-    await notebook.unlock(pin,{version:ctx.staff.pinVersion,online,previousPasscode:lock.elements.previous.value});
+    await notebook.unlock(pin,{version:ctx.staff.pinVersion,online,previousPasscode:previous});
     unlocked=true;lock.reset();$('#lock-old').hidden=true;$('#lock-now').hidden=false;$('#field-permissions').hidden=!online;
     if(location.pathname==='/field/offline')history.replaceState(null,'','/field');
     enableVisits();await refreshQueue();navigate(pending.view,pending.value);sync().catch(storageError);

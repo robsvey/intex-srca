@@ -70,7 +70,21 @@ export async function openNotebook(staffId) {
       vaultIv=stored().iv;
       for(const row of await store(records=>records.getAll()))if(row.staffId===staffId && !row.iv)await writeRow(row);
     }
-    await withVaultLock(open);
+    await withVaultLock(async()=>{
+      const attemptKey=vaultName+':attempts';
+      const attempts=JSON.parse(localStorage.getItem(attemptKey)||'null');
+      const failures=attempts?.until>Date.now()?attempts.count:0;
+      if(!online && failures>=8)throw Error('Too many passcode attempts. Try again in 15 minutes.');
+      try{
+        await open();
+        localStorage.removeItem(attemptKey);
+      }catch(err){
+        if(!online && err.name==='OperationError'){
+          localStorage.setItem(attemptKey,JSON.stringify({count:failures+1,until:Date.now()+15*60*1000}));
+        }
+        throw err;
+      }
+    });
   }
   async function rows() {
     const entries = await store((records) => records.getAll());
