@@ -25,12 +25,12 @@
   <form method="post" action="/login/forgot"><label>Staff email<input type="email" name="email" autocomplete="email" required></label><button>Email reset link</button></form>
 <% }else if(step==='requested'){ %>
   <p>If that address belongs to an active office account, a password reset link is on its way. It expires in 30 minutes.</p>
-<%# Invite, reset and device steps: pick a new password (at least 14 characters) and/or an 8-digit field passcode. -%>
+<%# Invite, reset and device steps: pick a new password (at least 14 characters) and/or a 4-digit field passcode. -%>
 <% }else if(['invite','reset','device'].includes(step)){ %>
   <form method="post" action="/login/<%=step%>">
     <% if(step==='device' && changing){ %><label>Current office password<input type="password" name="password" autocomplete="current-password" required></label><% } %>
     <% if(step!=='device'){ %><input type="hidden" name="key" value="<%=key%>"><label>New staff password<input type="password" name="password" autocomplete="new-password" minlength="14" required></label><small>Use at least 14 characters.</small><% } %>
-    <% if(step!=='reset'){ %><label>Field device passcode<input type="password" name="pin" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{8}" maxlength="8" required></label><small>Choose eight digits for signing in to the field notebook.</small><% } %>
+    <% if(step!=='reset'){ %><label>Field device passcode<input type="password" name="pin" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4}" maxlength="4" required></label><small>Choose four digits for signing in to the field notebook.</small><% } %>
     <button><%=step==='invite'?'Accept invitation':step==='reset'?'Save password':'Save passcode'%></button>
   </form>
 <% }else if(step==='ready'){ %><p>Sign in with your staff email and password.</p><% } %>

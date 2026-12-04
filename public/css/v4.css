@@ -312,7 +312,7 @@
 .v-founders-arches{position:relative;min-height:clamp(360px,40vw,520px)}
 .v-arch-big,.v-arch-small{position:absolute;margin:0;overflow:hidden;box-shadow:0 20px 40px rgba(13,38,32,.25)}
 .v-arch-big{left:0;top:0;width:72%;height:92%;border-radius:999px 999px 18px 18px;border:6px solid var(--paper)}
-.v-arch-small{right:0;bottom:0;width:40%;height:62%;border-radius:999px 999px 18px 18px;border:6px solid var(--green)}
+.v-arch-small{right:0;bottom:0;width:40%;aspect-ratio:4/5;max-height:70%;border-radius:999px 999px 18px 18px;border:6px solid var(--green)}
 .v-arch-big img,.v-arch-small img{width:100%;height:100%;object-fit:cover}
 .v-arch-big img{object-position:50% 45%}
 .v-founders-badge{position:absolute;left:58%;top:6%;width:120px;height:120px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-content:center;text-align:center;font-size:.78rem;line-height:1.2;padding:12px;transform:rotate(-8deg);box-shadow:0 10px 24px rgba(0,0,0,.25)}
@@ -540,3 +540,22 @@
 .public-site .report-figures dd{order:-1}
 .public-site .report-figures small{margin-top:.3rem}
 .public-site #report-list>[id]{scroll-margin-top:5rem}
+
+.public-site .cookie-notice {
+  position:fixed;
+  inset:auto auto max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  z-index:31;
+  width:min(330px,calc(100% - 32px));
+  padding:15px 18px;
+  border:1px solid #b7c7bb;
+  border-radius:14px;
+  background:#faf9f4;
+  color:#16362b;
+  box-shadow:0 4px 20px #10291f2a;
+}
+.cookie-notice p {margin:0 0 8px;font:500 .94rem/1.4 var(--body)}
+.cookie-notice div {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cookie-notice a {font-size:.88rem;color:#19503d;text-decoration:underline}
+.public-site .cookie-notice button {min-height:44px;padding:5px 16px;border:0;border-radius:8px;background:#19503d;color:white;font:700 .9rem var(--body)}
+@media(max-width:520px){.public-site .cookie-notice{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 52px)}}
+@media print{.public-site .cookie-notice{display:none}}
