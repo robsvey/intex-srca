@@ -1,18 +1,74 @@
-<%# Printable donor update draft built from approved reports in a date range. Staff check it before sharing. -%>
-<%- include('start',{section:'operations',detail:'Worksheet'}) %>
-<header class="page-title"><div><h1>Donor update draft</h1><p><%=start%> – <%=end%></p></div></header><section class="surface inset worksheet">
-<% if(!entries.length){ %><p class="empty">No public field reports fall in this period.</p>
+<%- include('start',{section:'operations',detail:'Donor update'}) %>
+<%
+  const asDate = day => new Date(day+'T12:00:00Z');
+  const dates = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+  const period = dates.formatRange(asDate(start),asDate(end));
+  const source = id => '/impact?report='+encodeURIComponent(id)+'#report-map';
+  const counted = entries.filter(entry=>entry.people_served!=null);
+  const headcount = counted.reduce((sum,entry)=>sum+Number(entry.people_served),0);
+%>
+<% if(!entries.length){ %>
+  <section class="surface inset donor-empty">
+    <h1>No field reports for this period</h1>
+    <p>No public field reports were verified for visits dated <%=period%>. Choose another date range.</p>
+    <%- include('donor-period',{start,end,actionLabel:'Prepare donor update'}) %>
+    <a class="text-link" href="/admin/operations#donor-update">Back to operations</a>
+  </section>
 <% }else{ %>
-<label class="print-hide">Opening paragraph<textarea data-print-source rows="4"><%=intro%></textarea></label><p class="print-only prose" data-print-copy><%=intro%></p>
-<h2>Verified field reports</h2>
-<% const counted=entries.filter(entry=>entry.people_served!=null); %><p><%=counted.length%> of <%=entries.length%> reports include a headcount.<% if(counted.length){ %> Recorded across visits: <strong><%=counted.reduce((sum,entry)=>sum+Number(entry.people_served),0)%></strong>. A person can appear on several visits.<% } %></p>
-<% entries.forEach(entry=>{ %>
-<article class="note"><h3><%=entry.target%></h3><p><%=entry.summary||entry.kind.replaceAll('_',' ')%></p>
-<% if(entry.people_served!=null){ %><p>People served: <%=entry.people_served%></p><% } %>
-<% if(entry.employees!=null){ %><p>Employees reported: <%=entry.employees%></p><% } %>
-<a class="print-hide" href="/admin/field?entry=<%=entry.id%>">Check supporting report</a> <a href="/impact#entry-<%=entry.id%>">Source field report · <%=entry.day%></a></article>
-<% }); %>
-<% if(stories.length){ %><h2>Stories cleared for publication</h2><% stories.forEach(s=>{ %><article class="note"><h3><%=s.title%></h3><p><%=s.body%></p><a href="/impact#entry-<%=s.field_entry_id%>">Source field report</a></article><% }); } %>
-<p>Review the wording, figures and source links before sharing.</p><button type="button" data-print>Print draft</button>
-<% } %><p><a href="/admin/operations">Back to operations</a></p></section>
+  <header class="report-toolbar print-hide">
+    <div><h1>Review donor update</h1><p>Check the figures and opening paragraph before sharing.</p></div>
+    <button type="button" data-print>Print or save PDF</button>
+  </header>
+  <div class="report-controls print-hide">
+    <details><summary>Edit opening paragraph</summary>
+      <label>Opening paragraph<textarea rows="4" data-print-source aria-describedby="opening-note"><%=intro%></textarea></label>
+      <small id="opening-note">Edits appear in this copy and its PDF.</small>
+    </details>
+    <details><summary>Change reporting period</summary>
+      <%- include('donor-period',{start,end,actionLabel:'Prepare new draft'}) %>
+    </details>
+  </div>
+  <article class="donor-letter" aria-labelledby="letter-title">
+    <header class="letter-head">
+      <img src="/assets/srca-logo-full-color.svg" width="154" alt="Solomon Rise &amp; Care">
+      <h2 id="letter-title">Donor update</h2>
+      <p class="letter-period"><%=period%></p>
+    </header>
+    <p class="letter-intro" data-print-copy><%=intro%></p>
+    <section class="letter-section" id="field-reports" aria-labelledby="reports-title">
+      <h3 id="reports-title">Field reports</h3>
+      <p class="letter-summary"><a href="#field-records"><%=entries.length%> verified <%=entries.length===1?'report':'reports'%></a> in this period.
+      <% if(counted.length){ %>Recorded headcount across visits: <a href="<%=counted.length===1?source(counted[0].id):'#field-records'%>"><strong><%=headcount.toLocaleString('en-GB')%></strong></a>.
+      <% if(counted.length!==entries.length){ %>Only <%=counted.length%> of the reports supplied a headcount.<% } %>
+      <% if(counted.length>1){ %>A person may be counted on more than one visit.<% } %><% } %>
+      <% if(entries.some(entry=>entry.demonstration)){ %>This period includes demonstration records, identified below.<% } %></p>
+      <div id="field-records">
+      <% for(const entry of entries){ %>
+        <article class="letter-entry">
+          <div class="letter-dateline"><time datetime="<%=entry.day%>"><%=office.day.format(asDate(entry.day))%></time>
+            <% if(entry.province){ %><span><%=entry.province%></span><% } %></div>
+          <div class="letter-entry-body">
+            <h4><%=entry.target===entry.kind.replaceAll('_',' ')?(visitLabels[entry.kind]||office.pretty(entry.kind)):entry.target%></h4>
+            <% if(entry.demonstration){ %><small>Demonstration record</small><% } %>
+            <% if(entry.summary){ %><p><%=entry.summary%></p><% } %>
+            <% if(entry.people_served!=null||entry.employees!=null){ %><ul class="entry-measures">
+              <% if(entry.people_served!=null){ %><li><a href="<%=source(entry.id)%>"><strong><%=entry.people_served%></strong> <%=Number(entry.people_served)===1?'person':'people'%> served</a></li><% } %>
+              <% if(entry.employees!=null){ %><li><a href="<%=source(entry.id)%>"><strong><%=entry.employees%></strong> <%=Number(entry.employees)===1?'employee':'employees'%> reported</a></li><% } %>
+            </ul><% } %>
+            <div class="letter-links"><a href="<%=source(entry.id)%>">View field report</a><a class="print-hide" href="/admin/field?entry=<%=entry.id%>">Review in workspace</a></div>
+          </div>
+        </article>
+      <% } %>
+      </div>
+    </section>
+    <% if(stories.length){ %>
+      <section class="letter-section" aria-labelledby="stories-title"><h3 id="stories-title">Stories from the field</h3>
+        <% for(const story of stories){ %><article class="letter-story">
+          <h4><%=story.title%></h4><p><%=story.body%></p>
+          <a href="<%=source(story.field_entry_id)%>">View field report</a>
+        </article><% } %>
+      </section>
+    <% } %>
+  </article>
+<% } %>
 <%- include('end') %>

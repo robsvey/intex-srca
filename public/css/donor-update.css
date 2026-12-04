@@ -1,0 +1,86 @@
+@font-face {
+  font-family: Fraunces;
+  src: url('/assets/fraunces-600.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
+.donor-panel { background: white; }
+.donor-panel .inset > p { max-width: 54ch; color: var(--muted); }
+.donor-period { max-width: 36rem; }
+.donor-period .pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px; }
+.donor-period label { min-width: 0; }
+.donor-period input { display: block; max-width: 100%; }
+.donor-totals { margin-top: 18px; border-top: 1px solid var(--line); }
+.donor-totals:first-child { margin-top: 0; border: 0; }
+.donor-totals summary, .report-controls summary { min-height: 44px; color: var(--green); font-size: .9rem; }
+.donor-totals .status-list { padding: 0; }
+.donor-totals .text-link { display: inline-block; margin-top: 12px; }
+.donor-empty { max-width: 42rem; }
+.donor-empty h1 { font-size: 2rem; }
+.donor-empty p { margin: 12px 0 20px; }
+.donor-empty > a { display: inline-block; margin-top: 18px; }
+
+.report-toolbar, .report-controls, .donor-letter { max-width: 58rem; margin-inline: auto; }
+.report-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.report-toolbar h1 { font-size: 2rem; }
+.report-toolbar p { margin-top: 5px; color: var(--muted); }
+.report-controls { display: flex; flex-wrap: wrap; gap: 0 24px; margin-block: 10px 18px; }
+.report-controls details[open] { flex: 1 0 100%; }
+.report-controls textarea { max-width: 65ch; background: white; }
+.report-controls details[open] { padding-bottom: 12px; }
+.report-controls small { display: block; margin-top: 5px; }
+
+.donor-letter {
+  border: 1px solid #d3dacc; background: white; color: var(--ink);
+  padding: clamp(22px, 5vw, 72px); overflow-wrap: anywhere;
+}
+.letter-head { border-bottom: 2px solid var(--green); padding-bottom: 20px; }
+.letter-head img { display: block; width: 148px; height: auto; margin-bottom: 28px; }
+.letter-head h2 { color: var(--deep); font: 600 clamp(2.7rem, 5vw, 4.25rem)/1.03 Fraunces, Georgia, serif; letter-spacing: -.035em; }
+.letter-period { margin-top: 8px; color: var(--muted); font-weight: 550; }
+.letter-intro { margin-block: 22px 28px; max-width: 65ch; font-size: 1.14rem; line-height: 1.6; white-space: pre-line; }
+.letter-intro:empty { display: none; }
+.letter-section { margin-top: 26px; }
+.letter-section > h3 { font: 600 1.65rem/1.16 Fraunces, Georgia, serif; }
+.letter-summary { max-width: 68ch; margin: 8px 0 15px; color: var(--muted); }
+.letter-entry { display: grid; grid-template-columns: minmax(7rem, .72fr) minmax(0, 3fr); gap: 18px; padding: 17px 0; border-top: 1px solid var(--line); }
+.letter-dateline { color: var(--muted); font-size: .84rem; }
+.letter-dateline time { display: block; color: var(--ink); font-weight: 650; }
+.donor-letter h4 { margin: 0 0 5px; font: 700 1.15rem/1.25 system-ui, sans-serif; letter-spacing: -.02em; }
+.letter-entry-body > p, .letter-story > p { white-space: pre-line; max-width: 68ch; }
+.entry-measures, .letter-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; padding: 0; font-size: .85rem; }
+.entry-measures { list-style: none; }
+.entry-measures a { color: var(--ink); text-decoration-color: #98afa2; }
+.letter-links a, .letter-story > a { font-size: .85rem; }
+.letter-links .print-hide { color: var(--muted); }
+.letter-story { border-top: 1px solid var(--line); padding: 16px 0; margin-top: 10px; }
+.letter-story > a { display: inline-block; margin-top: 8px; }
+@media screen and (max-width: 580px) {
+  .letter-entry { grid-template-columns: 1fr; gap: 5px; }
+  .letter-dateline { display: flex; flex-wrap: wrap; gap: 5px 12px; }
+  .letter-head img { width: 122px; margin-bottom: 18px; }
+  .letter-links a { display: inline-flex; align-items: center; min-height: 32px; }
+}
+@page donor-update {
+  margin: 16mm 18mm;
+  @bottom-left { content: "Solomon Rise & Care  ·  Donor update"; font: 8pt system-ui, sans-serif; color: #536961; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 8pt system-ui, sans-serif; color: #536961; }
+}
+@media print {
+  body:has(.donor-letter) { page: donor-update; }
+  .donor-letter { border: 0; padding: 0; max-width: none; font-size: 10.5pt; line-height: 1.45; }
+  .letter-head { padding-bottom: 12pt; }
+  .letter-head img { width: 100pt; margin-bottom: 14pt; }
+  .letter-head h2 { font-size: 34pt; }
+  .letter-period { margin-top: 4pt; }
+  .letter-intro { font-size: 12pt; margin: 13pt 0 16pt; }
+  .letter-section { margin-top: 14pt; }
+  .letter-section h3 { font-size: 17pt; }
+  .letter-section h3, .letter-summary, .donor-letter h4 { break-after: avoid; }
+  .letter-summary { margin: 4pt 0 8pt; }
+  .letter-entry { padding: 9pt 0; grid-template-columns: 82pt minmax(0, 1fr); break-inside: avoid; }
+  .letter-story p { orphans: 3; widows: 3; }
+  .letter-links { margin-top: 4pt; }
+}
+.letter-summary a { color: inherit; text-decoration-color: #98afa2; }

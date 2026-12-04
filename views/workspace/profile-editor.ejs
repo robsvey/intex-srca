@@ -1,17 +1,30 @@
 <%# Editor for a business profile or story. Save draft, publish or withdraw, plus the list of old versions. -%>
-<%- include('start',{section,detail:'Edit profile'}) %>
+<%- include('start',{section,detail:kind==='story'?'Edit story':'Edit profile'}) %>
 <header class="page-title"><h1><%=title%></h1></header>
-<section class="surface inset">
-<% const current=history[0]; if(!item.withdrawn_at){ %>
-<form method="post"><input type="hidden" name="version" value="<%=version%>">
-<% if(kind==='story'){ %><label>Public title<input name="title" maxlength="150" required value="<%=current?.title??item.title%>"></label><% }else{ %>
+<div class="content-editorial">
+  <section class="surface">
+    <div class="surface-head"><h2><%=kind==='story'?'Public story':'Business profile'%></h2></div>
+    <% const current=history[0]; if(!item.withdrawn_at){ %>
+    <form class="inset" method="post"><input type="hidden" name="version" value="<%=version%>">
+      <% if(kind==='story'){ %><label>Public title<input name="title" maxlength="150" required value="<%=current?.title??item.title%>"></label><% }else{ %>
 <label>Business name<input name="name" maxlength="150" required value="<%=details.name%>"></label>
 <div class="pair"><label>Province<select name="province" required><% for(const province of new Set([details.province,...provinces])){ %><option <%=province===details.province?'selected':''%>><%=province%></option><% } %></select></label>
 <label>Start date<input type="date" name="started" value="<%=details.started%>" required></label></div><% } %>
-<label><%=kind==='story'?'Story':'Business description'%><textarea name="body" rows="7" required><%=current?.body??item.description??item.body%></textarea></label>
-<div class="actions"><button name="action" value="draft">Save draft</button><button class="secondary" name="action" value="publish">Publish</button></div></form>
-<% if(kind==='story'){ %><p>For revised wording, save the draft. The recording officer can collect signatures under Story permissions in the notebook.</p><% } %>
-<details><summary>Withdraw public use</summary><form method="post"><input type="hidden" name="version" value="<%=version%>"><button class="danger" name="action" value="withdraw">Confirm withdrawal</button></form></details>
-<% }else{ %><p>Permission withdrawn.</p><% } %></section>
-<section class="surface inset"><h2>Revision history</h2><% for(const row of history){ %><details class="record"><summary><%=row.action%> · <%=office.day.format(row.created_at)%></summary><% if(row.details){ %><p><%=row.details.name%> · <%=row.details.province%> · <%=row.details.started%></p><% }else{ %><p><%=row.title%></p><% } %><p class="prose"><%=row.body%></p><% for(const sig of signatures.filter(s=>s.revision_id===row.id)){ %><p>Signed by <%=sig.signature%> · <%=office.day.format(sig.signed_at)%></p><% } %>
-<% if(!item.withdrawn_at){ %><form method="post"><input type="hidden" name="version" value="<%=version%>"><input type="hidden" name="revision" value="<%=row.id%>"><button name="action" value="restore">Restore as draft</button></form><% } %></details><% } %></section><%- include('end') %>
+      <label><%=kind==='story'?'Story':'Business description'%><textarea name="body" rows="7" required <%=kind==='story'?'aria-describedby=story-signatures':''%>><%=current?.body??item.description??item.body%></textarea></label>
+      <% if(kind==='story'){ %><p class="muted" id="story-signatures">For revised wording, save the draft. The recording officer can collect signatures under Story permissions in the notebook.</p><% } %>
+      <div class="actions"><button name="action" value="draft">Save draft</button><button class="secondary" name="action" value="publish">Publish</button></div>
+    </form>
+    <details class="record editorial-withdrawal"><summary>Withdraw public use</summary><form class="record-body" method="post"><input type="hidden" name="version" value="<%=version%>"><button class="danger" name="action" value="withdraw">Confirm withdrawal</button></form></details>
+    <% }else{ %><p class="inset">Permission withdrawn.</p><% } %>
+  </section>
+  <section class="surface"><div class="surface-head"><h2>Revision history</h2><span class="count"><%=history.length%></span></div>
+    <% if(!history.length){ %><p class="empty">No revisions yet.</p><% } %>
+    <% for(const row of history){ %><details class="record"><summary><strong><%=office.pretty(row.action)%></strong><time datetime="<%=row.created_at.toISOString()%>"><%=office.day.format(row.created_at)%></time></summary>
+      <div class="record-body"><% if(row.details){ %><p><strong><%=row.details.name%></strong> · <%=row.details.province%> · <%=row.details.started%></p><% }else if(row.title){ %><p><strong><%=row.title%></strong></p><% } %><p class="prose"><%=row.body%></p>
+        <% for(const sig of signatures.filter(s=>s.revision_id===row.id)){ %><p>Signed by <%=sig.signature%> · <%=office.day.format(sig.signed_at)%></p><% } %>
+        <% if(!item.withdrawn_at){ %><form method="post"><input type="hidden" name="version" value="<%=version%>"><input type="hidden" name="revision" value="<%=row.id%>"><button class="secondary" name="action" value="restore">Restore as draft</button></form><% } %>
+      </div>
+    </details><% } %>
+  </section>
+</div>
+<%- include('end') %>

@@ -6,9 +6,9 @@
     <div class="record-body conflict-review">
       <% if(c.current.review_note){ %><p><strong>Latest office feedback</strong><br><%= c.current.review_note %></p><% } %>
       <% if(c.differences.length){ %>
-      <table class="conflict-values"><caption>Changed visit details</caption>
+      <table class="conflict-values" role="table"><caption>Changed visit details</caption>
         <thead><tr><th scope="col">Detail</th><th scope="col">Office copy</th><th scope="col">Field changes</th></tr></thead>
-        <tbody><% c.differences.forEach(d=>{ %><tr><th scope="row"><%= d.label %></th><td><%= d.current ?? 'Not recorded' %></td><td><%= d.field ?? 'Not recorded' %></td></tr><% }) %></tbody>
+        <tbody><% c.differences.forEach(d=>{ %><tr><th scope="row"><%= d.label %></th><td><span class="copy-label" aria-hidden="true">Office copy</span><%= d.current ?? 'Not recorded' %></td><td><span class="copy-label" aria-hidden="true">Field changes</span><%= d.field ?? 'Not recorded' %></td></tr><% }) %></tbody>
       </table>
       <% }else{ %><p>No differences in the details compared here.</p><% } %>
       <% if(c.receipt){ %>

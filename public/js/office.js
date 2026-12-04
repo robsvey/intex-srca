@@ -26,7 +26,26 @@ function revealTarget(hash) {
 window.addEventListener('hashchange',()=>revealTarget(location.hash));
 document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('click',()=>revealTarget(link.hash)));
 revealTarget(location.hash);
-// Print button for the donor update worksheet.
+// Keep the second date valid when the reporting period changes.
+for (const form of document.querySelectorAll('[data-donor-period]')) {
+  const {start, end} = form.elements;
+  const button = form.querySelector('button');
+  const label = button.textContent;
+  function syncDates() { end.min = start.value; }
+  start.addEventListener('input', syncDates);
+  syncDates();
+  form.addEventListener('submit', () => {
+    form.setAttribute('aria-busy', 'true');
+    button.disabled = true;
+    button.textContent = 'Preparing update…';
+  });
+  window.addEventListener('pageshow', () => {
+    form.removeAttribute('aria-busy');
+    button.disabled = false;
+    button.textContent = label;
+  });
+}
+// The printed introduction mirrors the on-screen report.
 document.querySelector('[data-print]')?.addEventListener('click',()=>window.print());
 const intro=document.querySelector('[data-print-source]');
 const output=document.querySelector('[data-print-copy]');
