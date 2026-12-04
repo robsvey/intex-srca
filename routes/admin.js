@@ -1,7 +1,7 @@
 // Routes for the staff workspace at /admin (only for logged-in staff). This is where most of our CRUD happens:
 // the inquiry CRM, reviewing field reports, editing website pages, consent records, university projects and staff accounts.
 const crypto=require('node:crypto');
-const {provinces}=require('../lib/field-capture');
+const {provinces,labels:visitLabels}=require('../lib/field-capture');
 const {loadConflicts}=require('../lib/field-conflicts');
 const express=require('express');
 const {db,wrap,fail,text,id,email,transaction,audit,allowed,tokenHash}=require('../lib/common');
@@ -724,7 +724,7 @@ router.post('/admin/operations/donor-update',write,wrap(async(req,res)=>{
   if(!isDay(start)||!isDay(end)||start>end)fail(400,'Choose a valid reporting period.');
   const entries=(await published()).filter(row=>row.day>=start&&row.day<=end);
   const {rows:stories}=await db.query(`SELECT s.title,s.body,f.field_entry_id FROM story s JOIN field_entry f USING(field_entry_id)
-    WHERE f.entry_date BETWEEN $1::date AND $2::date AND NOT f.superseded AND f.public_verified AND f.review_status='approved'
+    WHERE f.entry_date BETWEEN $1::date AND $2::date AND ${publicRecordSQL}
     AND s.status='published' AND s.withdrawn_at IS NULL
     AND EXISTS(SELECT 1 FROM story_consent c WHERE c.story_id=s.story_id)
     AND NOT EXISTS(SELECT 1 FROM story_consent c WHERE c.story_id=s.story_id AND c.consent_withdrawn_at IS NOT NULL)
@@ -737,7 +737,7 @@ router.post('/admin/operations/donor-update',write,wrap(async(req,res)=>{
     }catch{/* The source-linked worksheet also works without the model. */}
   }
   await audit(db,req.user.id,'prepare donor update','field_entry',0);
-  res.render('workspace/donor-update',{title:'Donor update draft',start,end,intro,entries,stories});
+  res.render('workspace/donor-update',{title:'Donor update draft',start,end,intro,entries,stories,visitLabels});
 }));
 // Admins can download the CRM or approved field data as a CSV file to open in Excel.
 router.get('/admin/export/:kind',admin,wrap(async(req,res)=>{

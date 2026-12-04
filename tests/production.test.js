@@ -346,7 +346,11 @@ test('ten visits with photos survive replay and publish only with separate revie
   const publicPage=await (await request('/impact')).text();
   assert.match(publicPage,/Verified public visit/);assert.match(publicPage,/Approved story headline/);assert.ok(publicPage.includes(storyForm.body));
   const draft=await request('/admin/operations/donor-update',{method:'POST',cookie:admin.cookie,form:{start:'2026-12-01',end:'2026-12-31'}});
-  assert.equal(draft.status,200);assert.match(await draft.text(),new RegExp('/impact#entry-'+record.id));
+  assert.equal(draft.status,200);
+  const draftHtml=await draft.text();
+  assert.ok(draftHtml.includes('href="/impact?report='+record.id+'#report-map"'));
+  assert.ok(draftHtml.includes(storyForm.body));
+  assert.match(await (await request('/impact?report='+record.id)).text(),/showing-report/);
   assert.equal((await request('/admin/consent/'+photo,{method:'POST',cookie:admin.cookie,form:{action:'withdraw'}})).status,303);
   assert.doesNotMatch(await (await request('/impact')).text(),/Approved story headline/);
   assert.equal((await sign(field.cookie,latest.id)).status,409);
