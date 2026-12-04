@@ -254,7 +254,7 @@
       "i-agree-to-be-contacted-about-this": {"label": "Text · I agree to be contacted about", "value": "I agree to be contacted about this inquiry."},
       "send-me-occasional-program-updates": {"label": "Text · Send me occasional program updates", "value": "Send me occasional program updates."},
       "back": {"label": "Button · ← Back", "value": "← Back"},
-      "photo-janis-tank": {"label": "Inquiry photo", "value": "janis-tank", "kind": "photo"},
+      "photo-janis-tank": {"label": "Inquiry photo", "value": "girls-buckets", "kind": "photo"},
       "give-submit": {"label": "Submit button · Send gift inquiry", "value": "Send gift inquiry"},
       "send-submit": {"label": "Submit button · Send inquiry", "value": "Send inquiry"},
       "program-education": {"label": "Program description · education", "value": "School fees, uniforms and books"},
